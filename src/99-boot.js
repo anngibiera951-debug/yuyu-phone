@@ -10,7 +10,7 @@
       [ev.MESSAGE_RECEIVED || 'message_received', ev.MESSAGE_SENT || 'message_sent', ev.MESSAGE_EDITED || 'message_edited', ev.MESSAGE_SWIPED || 'message_swiped', ev.MESSAGE_UPDATED || 'message_updated'].forEach((n) => on(n, (id) => setTimeout(() => importInline(+id), 250)));
       // 删除楼层(包括"重新生成"时酒馆先删掉最后一楼): 参数是删除后的楼层数, 清掉这之后导入的手机内容
       on(ev.MESSAGE_DELETED || 'message_deleted', (len) => { const n = isNaN(+len) ? (ctx().chat || []).length : +len; if (D) purgeActs(n); if (purgeSrc((s) => s >= n)) afterPurge(); });
-      on(ev.MESSAGE_SENT || 'message_sent', touch);
+      on(ev.MESSAGE_SENT || 'message_sent', () => { touch(); tryDiary(); });
       // 用户这一楼是手机消息(从小手机发到正文的, 或正文里写了"发微信:…")时, 给这一次生成补一句格式提示; 生成结束后撤掉
       on(ev.MESSAGE_SENT || 'message_sent', (id) => { const m = (ctx().chat || [])[+id], t = m ? String(m.mes || '') : ''; USERLINE.lastIndex = 0; LINE.lastIndex = 0; hintOn = !!(m && m.is_user && inlineOn() && ((lastSent && t.trim() === lastSent) || USERLINE.test(t) || LINE.test(t))); USERLINE.lastIndex = 0; LINE.lastIndex = 0; syncInject(); });
       on(ev.GENERATION_ENDED || 'generation_ended', () => { if (hintOn) { hintOn = false; syncInject(); } });
