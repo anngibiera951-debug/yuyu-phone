@@ -5,7 +5,7 @@
     if (on) {
       const gb = fn('getButtonEvent');
       if (gb) { on(gb('手机显隐切换'), () => toggle()); on(gb('手机位置重置'), () => { S.x = S.y = S.mx = S.my = S.bx = S.by = null; saveS(); ball.style.cssText = ''; toggle(true); }); }
-      const ev = window.tavern_events || win.tavern_events || {};
+      const ev = window.tavern_events || win.tavern_events || API.tavern_events || {};
       on(ev.CHAT_CHANGED || 'chat_id_changed', () => { M.tog = null; setTimeout(boot, 300); });
       [ev.MESSAGE_RECEIVED || 'message_received', ev.MESSAGE_SENT || 'message_sent', ev.MESSAGE_EDITED || 'message_edited', ev.MESSAGE_SWIPED || 'message_swiped', ev.MESSAGE_UPDATED || 'message_updated'].forEach((n) => on(n, (id) => setTimeout(() => importInline(+id), 250)));
       // 删除楼层(包括"重新生成"时酒馆先删掉最后一楼): 参数是删除后的楼层数, 清掉这之后导入的手机内容

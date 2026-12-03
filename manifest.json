@@ -1,0 +1,11 @@
+{
+  "display_name": "鱼鱼小手机",
+  "loading_order": 200,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "author": "鱼鱼",
+  "version": "13.0.0",
+  "homePage": "https://github.com/anngibiera951-debug/yuyu-phone",
+  "auto_update": true
+}

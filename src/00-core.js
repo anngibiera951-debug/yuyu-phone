@@ -11,7 +11,9 @@
   if (old) old.remove();
 
   /* ---------- 小工具 ---------- */
-  const fn = (n) => (typeof window[n] === 'function' ? window[n] : typeof win[n] === 'function' ? win[n] : null);
+  // 作为酒馆扩展安装时(index.js), 酒馆助手的函数由扩展入口通过 __yuyuPhoneApi 传进来; 作为酒馆助手脚本运行时直接用脚本环境里的全局函数
+  const API = (() => { try { return win.__yuyuPhoneApi || {}; } catch (e) { return {}; } })();
+  const fn = (n) => (typeof API[n] === 'function' ? API[n] : typeof window[n] === 'function' ? window[n] : typeof win[n] === 'function' ? win[n] : null);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

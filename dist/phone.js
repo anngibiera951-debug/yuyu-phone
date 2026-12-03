@@ -11,7 +11,9 @@
   if (old) old.remove();
 
   /* ---------- 小工具 ---------- */
-  const fn = (n) => (typeof window[n] === 'function' ? window[n] : typeof win[n] === 'function' ? win[n] : null);
+  // 作为酒馆扩展安装时(index.js), 酒馆助手的函数由扩展入口通过 __yuyuPhoneApi 传进来; 作为酒馆助手脚本运行时直接用脚本环境里的全局函数
+  const API = (() => { try { return win.__yuyuPhoneApi || {}; } catch (e) { return {}; } })();
+  const fn = (n) => (typeof API[n] === 'function' ? API[n] : typeof window[n] === 'function' ? window[n] : typeof win[n] === 'function' ? win[n] : null);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1725,7 +1727,7 @@ X 上的内容用英文写,并在同一行后面加 || 和中文翻译,例如:�
     if (on) {
       const gb = fn('getButtonEvent');
       if (gb) { on(gb('手机显隐切换'), () => toggle()); on(gb('手机位置重置'), () => { S.x = S.y = S.mx = S.my = S.bx = S.by = null; saveS(); ball.style.cssText = ''; toggle(true); }); }
-      const ev = window.tavern_events || win.tavern_events || {};
+      const ev = window.tavern_events || win.tavern_events || API.tavern_events || {};
       on(ev.CHAT_CHANGED || 'chat_id_changed', () => { M.tog = null; setTimeout(boot, 300); });
       [ev.MESSAGE_RECEIVED || 'message_received', ev.MESSAGE_SENT || 'message_sent', ev.MESSAGE_EDITED || 'message_edited', ev.MESSAGE_SWIPED || 'message_swiped', ev.MESSAGE_UPDATED || 'message_updated'].forEach((n) => on(n, (id) => setTimeout(() => importInline(+id), 250)));
       // 删除楼层(包括"重新生成"时酒馆先删掉最后一楼): 参数是删除后的楼层数, 清掉这之后导入的手机内容

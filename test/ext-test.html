@@ -1,0 +1,47 @@
+<html><head></head><body><div id="chat"></div><pre id="out"></pre>
+<script>
+const errs = [], toasts = [], used = {}, evs = [];
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+console.warn = (...a) => errs.push('WARN ' + a.map((x) => x && x.stack || x).join(' '));
+console.error = (...a) => errs.push('ERROR ' + a.map((x) => x && x.stack || x).join(' '));
+window.toastr = { info: (m) => toasts.push(m), warning: (m) => toasts.push('WARN:' + m) };
+let vars = { myphone: { balance: 77 } };
+const hit = (k) => { used[k] = (used[k] || 0) + 1; };
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: [], characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt: () => {}, saveMetadataDebounced: () => {}, extensionSettings: {}, saveSettingsDebounced: () => {}, eventSource: { on: (n) => { evs.push(n); }, removeListener() {} }, eventTypes: { CHAT_CHANGED: 'chat_id_changed', MESSAGE_RECEIVED: 'message_received' } }) };
+// 假的酒馆助手: 晚 1 秒才就绪, 模拟它比本扩展后初始化
+setTimeout(() => { window.TavernHelper = {
+  generate: async () => { hit('generate'); return '[文字] 好'; }, generateRaw: async () => { hit('generateRaw'); return '[文字] 好'; },
+  getVariables: () => { hit('getVariables'); return vars; }, updateVariablesWith: async (f) => { hit('updateVariablesWith'); vars = f(vars); },
+  injectPrompts: () => hit('injectPrompts'), uninjectPrompts: () => hit('uninjectPrompts'), getCurrentCharacterName: () => { hit('getCurrentCharacterName'); return '阿哲'; },
+  tavern_events: { CHAT_CHANGED: 'chat_id_changed', MESSAGE_RECEIVED: 'message_received', MESSAGE_SENT: 'message_sent' },
+}; }, 1000);
+try { localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false })); } catch (e) { errs.push('LS ' + e); }
+</script>
+<script type="module" src="../index.js"></script>
+<script>
+(async () => {
+  const out = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let host = null;
+  for (let i = 0; i < 40 && !host; i++) { await sleep(500); host = document.getElementById('myphone-host'); }
+  await sleep(600);
+  const R = host && host.shadowRoot;
+  out.push('phone started: ' + !!host + ' ui: ' + !!(R && R.querySelector('.phone')));
+  out.push('api global removed: ' + !('__yuyuPhoneApi' in window));
+  out.push('events via eventSource: ' + evs.length + ' ' + [...new Set(evs)].slice(0, 6).join(','));
+  if (R) {
+    const click = async (sel) => { const e = R.querySelector(sel); if (!e) { errs.push('MISSING ' + sel); return; } e.click(); await sleep(100); };
+    await click('.home [data-app="wallet"]');
+    out.push('wallet shows chat data: ' + ((R.querySelector('.wal .card h2') || {}).textContent));
+    await click('[data-act="home"]'); await click('.home [data-app="wx"]'); await click('[data-act="chat"][data-cid="main"]');
+    out.push('contact name: ' + ((R.querySelector('.chat .nb b') || {}).textContent));
+    const ci = R.querySelector('#ci'); if (ci) { ci.value = '在吗'; await click('[data-act="send"]'); await sleep(3500); }
+    out.push('msgs: ' + R.querySelectorAll('.msg').length);
+  }
+  await sleep(800);
+  out.push('helper functions used: ' + JSON.stringify(used));
+  out.push('saved: ' + JSON.stringify(((vars.myphone || {}).chats || {}).main ? vars.myphone.chats.main.map((m) => m.from + ':' + m.text) : null));
+  out.push('toasts: ' + toasts.join(' | '));
+  document.getElementById('out').textContent = 'RESULT\n' + out.join('\n') + '\nERRORS(' + errs.length + ')\n' + errs.join('\n') + '\nEND';
+})();
+</script></body></html>
