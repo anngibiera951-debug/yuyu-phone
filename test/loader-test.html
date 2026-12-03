@@ -1,0 +1,34 @@
+<html><head></head><body><div id="chat"></div><pre id="out"></pre>
+<script>
+const errs = [], toasts = [];
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+console.warn = (...a) => errs.push('WARN ' + a.map((x) => x && x.stack || x).join(' '));
+window.toastr = { info: (m) => toasts.push(m) };
+let vars = {};
+const handlers = {};
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: [], characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt: () => {}, saveMetadataDebounced: () => {}, extensionSettings: {}, saveSettingsDebounced: () => {}, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars;
+window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
+window.getButtonEvent = (n) => 'btn_' + n;
+window.tavern_events = {};
+try { localStorage.removeItem('myphone_code_v1'); } catch (e) { errs.push('LS ' + e); }
+</script>
+<script src="../src/loader.js"></script>
+<script>
+(async () => {
+  const out = [];
+  let host = null;
+  for (let i = 0; i < 80 && !host; i++) { await new Promise((r) => setTimeout(r, 500)); host = document.getElementById('myphone-host'); }
+  await new Promise((r) => setTimeout(r, 500));
+  let cached = '';
+  try { cached = localStorage.getItem('myphone_code_v1') || ''; } catch (e) { /* */ }
+  out.push('phone started: ' + !!host);
+  out.push('has phone ui: ' + !!(host && host.shadowRoot && host.shadowRoot.querySelector('.phone')));
+  out.push('cached code chars: ' + cached.length);
+  out.push('events bound: ' + Object.keys(handlers).length);
+  out.push('toasts: ' + toasts.join(' | '));
+  document.getElementById('out').textContent = 'RESULT\n' + out.join('\n') + '\nERRORS(' + errs.length + ')\n' + errs.join('\n') + '\nEND';
+})();
+</script></body></html>
