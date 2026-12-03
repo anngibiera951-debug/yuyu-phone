@@ -51,10 +51,29 @@
       return r;
     }
   }
-  // 拉取模型列表: OpenAI 兼容的 GET {接口地址}/models
-  async function fetchModels(base, key) {
+  // 拉取模型列表: OpenAI 兼容的 GET {接口地址}/models; 语音接口需特殊处理
+  async function fetchModels(base, key, isTts) {
     let url = String(base || '').trim().replace(/\/+$/, '').replace(/\/(?:chat\/completions|images\/generations|models)$/, '');
     if (!url) throw new Error('先填接口地址');
+    if (isTts) {
+      // ElevenLabs: GET /v1/models, 请求头 xi-api-key
+      if (/elevenlabs\.io/i.test(url)) {
+        const r = await xfetch(url + '/v1/models', { headers: { 'xi-api-key': key } });
+        if (!r.ok) throw new Error(`拉取模型失败(${r.status})`);
+        const j = await r.json().catch(() => ({}));
+        const list = (Array.isArray(j) ? j : []).map((x) => x && (x.model_id || x.id || x.name)).filter(Boolean);
+        if (!list.length) throw new Error('接口没有返回模型列表');
+        return [...new Set(list)].sort();
+      }
+      // MiniMax: GET /v1/text_to_speech/models
+      if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
+      const r = await xfetch(url + '/text_to_speech/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
+      if (!r.ok) throw new Error(`拉取模型失败(${r.status})`);
+      const j = await r.json().catch(() => ({}));
+      const list = (j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x && (x.model_id || x.id || x.name))).filter(Boolean);
+      if (!list.length) throw new Error('接口没有返回模型列表');
+      return [...new Set(list)].sort();
+    }
     if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
     const r = await xfetch(url + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
     if (!r.ok) throw new Error(`拉取模型失败(${r.status}),请检查接口地址和密钥`);

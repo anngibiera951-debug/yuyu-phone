@@ -42,7 +42,9 @@
     const b = view.querySelector('.body');
     if (b) b.scrollTop = o.p === 'chat' || o.p === 'call' || o.p === 'tchat' ? b.scrollHeight : pg === view.dataset.pg ? sc : 0;
     const wp = locked && S.lock && S.lockBg ? S.lockBg : S.wall; $('.scr').style.backgroundImage = wp ? `url("${String(wp).replace(/"/g, '%22')}")` : '';
-    $('.scr').classList.toggle('dark', o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (locked && S.lock));
+    const h = new Date().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
+    $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (locked && S.lock));
+    $('.scr').style.setProperty('--bubble-me', S.bubbleColor || '#95ec69');
     tick(); badge(); charm();
   }
   const ask = (title, fields, cb) => { sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) e.focus(); };

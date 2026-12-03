@@ -239,12 +239,13 @@
     closesheet: () => { sheet = null; render(); },
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
-      const img = d.k === 'img', base = img ? S.imgUrl : S.apiUrl;
-      if (!base) return toast(img ? '先填生图的接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
+      const img = d.k === 'img', tts = d.k === 'tts', base = img ? S.imgUrl : tts ? (isEl() ? S.elHost : S.ttsHost) : S.apiUrl;
+      if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = await fetchModels(base, img ? S.imgKey : S.apiKey);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), img ? S.imgModel : S.apiModel, (m) => { S[img ? 'imgModel' : 'apiModel'] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(base, isEl() ? S.elKey : S.ttsKey, tts) : await fetchModels(base, img ? S.imgKey : S.apiKey);
+        const cur = tts ? (isEl() ? S.elModel : S.ttsModel) : (img ? S.imgModel : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? (isEl() ? 'elModel' : 'ttsModel') : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },

@@ -159,7 +159,7 @@
       if (again) reply(cid);
     }
   }
-  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m); if (chatOf(cid).length > 300) chatOf(cid).splice(0, 50); saveD(); return m; }
+  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m); const c = chatOf(cid); if (c.length > 300) { D.archive = D.archive || {}; D.archive[cid] = (D.archive[cid] || []).concat(c.splice(0, 50)); D.archive[cid] = D.archive[cid].slice(-500); } saveD(); return m; }
   let lastSent = '';
   // 只发出去, 不触发回复(收款/送礼之后还想继续说话时用)
   function pushMe(cid, m) { const r = push(cid, Object.assign({ from: 'me' }, m)); refreshChat(); if (isMain()) toMainText(cid, m); return r; }
