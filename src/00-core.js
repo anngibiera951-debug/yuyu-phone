@@ -1,0 +1,107 @@
+/* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
+   iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
+   特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
+(function () {
+  'use strict';
+  const win = window.parent && window.parent !== window ? window.parent : window;
+  const doc = win.document;
+  const HOST_ID = 'myphone-host';
+  const WM = String.fromCharCode(0x9c7c, 0x9c7c, 0x5c0f, 0x624b, 0x673a);
+  const old = doc.getElementById(HOST_ID);
+  if (old) old.remove();
+
+  /* ---------- 小工具 ---------- */
+  const fn = (n) => (typeof window[n] === 'function' ? window[n] : typeof win[n] === 'function' ? win[n] : null);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const money = (n) => (Math.round((+n || 0) * 100) / 100).toFixed(2);
+  const hm = (t) => { const d = new Date(t || Date.now()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const toast = (m) => { try { win.toastr && win.toastr.info(m, '', { timeOut: 2500 }); } catch (e) { /* */ } };
+  const ctx = () => { try { return win.SillyTavern.getContext(); } catch (e) { return {}; } };
+  const charName = () => { try { const f = fn('getCurrentCharacterName'); const n = f && f(); if (n) return n; } catch (e) { /* */ } return ctx().name2 || '对方'; };
+  const userName = () => S.nick || ctx().name1 || '我';
+  const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
+  const userAvatar = () => { const i = doc.querySelector('#user_avatar_block .avatar-container.selected img'); return (i && i.getAttribute('src')) || ''; };
+
+  /* ---------- 设置(全局, localStorage) ---------- */
+  const SKEY = 'myphone_settings_v1';
+  /* 多端同步: 设置同时存两份 —— 本机 localStorage(缓存, 也保存只属于这台设备的东西)和酒馆服务器的扩展设置(换设备也能读到)。
+     启动时谁的时间戳新用谁的; 手机位置、缩放、小说书架只留本机 */
+  const LOCALK = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
+  const lsS = (() => { try { return JSON.parse(win.localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { return {}; } })();
+  const srvS = (() => { try { const e = ctx().extensionSettings; return (e && e.myphone) || null; } catch (e) { return null; } })();
+  const srvPick = {};
+  if (srvS && (srvS._ts || 0) >= (lsS._ts || 0)) Object.keys(srvS).forEach((k) => { if (LOCALK.includes(k)) return; if (srvS[k] === '' && typeof lsS[k] === 'string' && lsS[k].startsWith('data:')) return; srvPick[k] = srvS[k]; });
+  const S = Object.assign({
+    nick: '', ctxN: 20, histN: 30, usePreset: false, sync: true, apiUrl: '', apiKey: '', apiModel: '', cdn: 0, wall: '',
+    x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
+    autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
+    imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false,
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {},
+    musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
+  }, lsS, srvPick);
+  let srvT = 0;
+  // 写到酒馆服务器(settings.json 的 extensionSettings.myphone)。没传上服务器的大图(data: 开头)不同步, 免得把设置文件撑大
+  const pushS = () => {
+    try {
+      const c = ctx();
+      if (!c.extensionSettings || typeof c.saveSettingsDebounced !== 'function') return;
+      const o = JSON.parse(JSON.stringify(S));
+      LOCALK.forEach((k) => delete o[k]);
+      Object.keys(o).forEach((k) => { if (typeof o[k] === 'string' && o[k].length > 100000 && o[k].startsWith('data:')) o[k] = ''; });
+      c.extensionSettings.myphone = o;
+      c.saveSettingsDebounced();
+    } catch (e) { console.warn('[小手机] 设置同步失败', e); }
+  };
+  const saveS = () => { S._ts = Date.now(); try { win.localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { /* */ } clearTimeout(srvT); srvT = setTimeout(pushS, 600); };
+  // 第一次升级到带同步的版本(服务器上还没有), 或本机的比服务器新: 把本机设置传上去
+  if (srvS ? (lsS._ts || 0) > (srvS._ts || 0) : Object.keys(lsS).length) setTimeout(pushS, 2500);
+  // 以前没传上服务器、只存在本机的图片(头像/壁纸/表情), 再试着传一次, 传上去别的设备才看得到
+  setTimeout(async () => {
+    let ch = false;
+    const up = async (v) => { if (typeof v !== 'string' || !v.startsWith('data:image')) return v; const u = await uploadData(v); if (u !== v) ch = true; return u; };
+    try {
+      for (const k of ['myAvatar', 'wall', 'lockBg', 'chatBg', 'pyqCover', 'charm']) if (S[k]) S[k] = await up(S[k]);
+      for (const k of Object.keys(S.cav || {})) S.cav[k] = await up(S.cav[k]);
+      for (const s of S.myStickers || []) s.url = await up(s.url);
+    } catch (e) { /* 传不上去就继续只留在本机 */ }
+    if (ch) saveS();
+  }, 4000);
+  // 两种聊天模式: phone = 小手机模式(手机自己调 API 回复); main = 正文气泡模式(消息写进正文, 由正文 AI 回复并渲染成气泡)
+  if (S.mode !== 'phone' && S.mode !== 'main') S.mode = S.toMain || (S.api === false && S.inline) ? 'main' : 'phone';
+  // "允许 AI 替我发帖"不再按平台分开: 旧版任意一个平台开着就算开
+  if (S.aiPost == null) S.aiPost = !!(S.aiPostXhs || S.aiPostX || S.aiPostPyq);
+  const isMain = () => S.mode === 'main';
+  const inlineOn = () => isMain() || !!S.inline;
+
+  /* ---------- 数据(跟随聊天, 聊天变量) ---------- */
+  let D = null;
+  const blank = () => ({ memos: [],balance: 5200, bills: [], contacts: [], chats: {}, tchats: {}, cmoms: {}, feeds: {}, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [] });
+  const chatId = () => { try { const c = ctx(); return String((typeof c.getCurrentChatId === 'function' ? c.getCurrentChatId() : c.chatId) || ''); } catch (e) { return ''; } };
+  let dChat = '';
+  function loadD() {
+    let d = null;
+    try { d = fn('getVariables')({ type: 'chat' }).myphone; } catch (e) { /* */ }
+    D = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d)) : {});
+    if (!D.contacts.find((c) => c.id === 'main')) D.contacts.unshift({ id: 'main' });
+    dChat = chatId();
+  }
+  let saveT = 0;
+  // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
+  async function flushD() {
+    clearTimeout(saveT); saveT = 0;
+    if (!D || chatId() !== dChat) return;
+    const snap = JSON.parse(JSON.stringify(D));
+    try { await fn('updateVariablesWith')((v) => { v.myphone = snap; return v; }, { type: 'chat' }); } catch (e) { console.warn('[小手机] 保存失败', e); }
+    try { const c = ctx(); if (typeof c.saveMetadataDebounced === 'function') c.saveMetadataDebounced(); else if (typeof c.saveMetadata === 'function') c.saveMetadata(); } catch (e) { /* */ }
+    syncInject();
+  }
+  function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
+  const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
+  const cname = (c) => (c.id === 'main' ? charName() : c.name);
+  const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : '');
+  const chatOf = (id) => D.chats[id] || (D.chats[id] = []);
+  const bill = (title, amount) => { D.balance = +money(D.balance + amount); D.bills.unshift({ title, amount, ts: Date.now() }); D.bills.length = Math.min(D.bills.length, 60); };
+

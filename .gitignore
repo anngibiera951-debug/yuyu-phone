@@ -1,0 +1,5 @@
+# 工作副本(源码以 src/ 为准)
+/phone.js
+/phone.v12.js
+# 语法检查时生成的临时页面
+test/check.html

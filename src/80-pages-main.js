@@ -1,0 +1,186 @@
+  /* ---------- 各页面 ---------- */
+  const P = {};
+  const svg = (inner) => `<svg viewBox="0 0 48 48">${inner}</svg>`;
+  const G = {
+    wx: svg('<path fill="#fff" d="M19 9C10.700 9 4 14.600 4 21.500c0 3.900 2.200 7.400 5.600 9.700L8 36l5.600-2.900c1.700.5 3.500.8 5.400.8h1.200c-.4-1.100-.6-2.200-.6-3.400 0-6.600 6.300-11.900 14-11.900h.9C33 12.900 26.600 9 19 9z"/><path fill="#fff" opacity=".93" d="M44 30.500c0-5.200-5-9.500-11.200-9.500s-11.200 4.300-11.200 9.500S26.600 40 32.800 40c1.300 0 2.600-.2 3.800-.5L41 42l-1.200-4c2.600-1.800 4.200-4.500 4.200-7.500z"/>'),
+    x: svg('<path d="M10 9h8l20 30h-8z" fill="#fff"/><path d="M37 9 11 39" stroke="#fff" stroke-width="3.600"/>'),
+    wal: svg('<rect x="8" y="9" width="32" height="10" rx="3" fill="#ff5a5f"/><rect x="8" y="15" width="32" height="10" rx="3" fill="#ffcc00"/><rect x="8" y="21" width="32" height="10" rx="3" fill="#34c759"/><rect x="8" y="27" width="32" height="12" rx="3" fill="#0a84ff"/>'),
+    memo: svg('<rect x="10" y="8" width="28" height="33" rx="5" fill="#fff"/><path d="M16 18h16M16 25h16M16 32h9" stroke="#e0a800" stroke-width="2.6" stroke-linecap="round"/>'),
+    pyq: '<s></s>',
+    peek: svg('<circle cx="21" cy="21" r="10" fill="none" stroke="#fff" stroke-width="4"/><path d="M29 29l10 10" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'),
+    shop: svg('<path d="M11 18h26l-2.500 21h-21z" fill="#fff"/><path d="M18 21v-6a6 6 0 0 1 12 0v6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'),
+    book: svg('<path d="M24 14c-4-3-10-3.500-16-2v24c6-1.500 12-1 16 2 4-3 10-3.500 16-2V12c-6-1.500-12-1-16 2z" fill="#fff"/><path d="M24 14v24" stroke="#ff9500" stroke-width="2"/>'),
+    game: svg('<rect x="6" y="15" width="36" height="19" rx="9.500" fill="#fff"/><path d="M15 20.500v8M11 24.500h8" stroke="#7d5bf0" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="22" r="2.300" fill="#7d5bf0"/><circle cx="35.500" cy="27" r="2.300" fill="#7d5bf0"/>'),
+    mu: svg('<path d="M20 12l16-4v20.500a5.500 5.500 0 1 1-3-4.900V15.500l-10 2.500v14.500a5.500 5.500 0 1 1-3-4.900z" fill="#fff"/>'),
+    find: svg('<circle cx="24" cy="24" r="17" fill="#fff"/><circle cx="24" cy="24" r="11" fill="#cdf3d4"/><circle cx="24" cy="24" r="5.500" fill="#0a84ff" stroke="#fff" stroke-width="2"/>'),
+    set: svg('<circle cx="24" cy="24" r="15" fill="none" stroke="#eeeef2" stroke-width="7" stroke-dasharray="5.200 2.654"/><circle cx="24" cy="24" r="11.500" fill="none" stroke="#eeeef2" stroke-width="4"/><circle cx="24" cy="24" r="4" fill="#eeeef2"/>'),
+  };
+  P.home = () => {
+    const d = new Date();
+    const ic = (id, lb, cls, g) => `<div class="ic" data-act="open" data-app="${id}"><i class="${cls}">${g}</i><span>${lb}</span></div>`;
+    const n = unreadN();
+    return `<div class="home"><div class="wd"><h1>${hm()}</h1><p>${dayStr(d)}</p></div>
+<div class="grid">${ic('xhs', '小红书', 'i-xhs', '小红书')}${ic('x', 'X', 'i-x', G.x)}${ic('wallet', '钱包', 'i-wal', G.wal)}${ic('pyq', '朋友圈', 'i-pyq', G.pyq + (D.pyqNew ? `<em>${D.pyqNew}</em>` : ''))}${ic('peek', 'TA的手机', 'i-peek', G.peek)}${ic('cal', '日历', 'i-cal', '<u>星期' + '日一二三四五六'[d.getDay()] + '</u><b>' + d.getDate() + '</b>')}${ic('shop', '外卖购物', 'i-shop', G.shop)}${ic('book', '阅读', 'i-book', G.book)}${ic('game', '游戏', 'i-game', G.game)}${ic('memo', '备忘录', 'i-memo', G.memo)}</div>
+<div class="dock">${ic('wx', '', 'i-wx', G.wx + (n ? `<em>${n}</em>` : ''))}${ic('music', '', 'i-mu', G.mu)}${ic('find', '', 'i-find', G.find)}${ic('set', '', 'i-set', G.set)}</div></div>`;
+  };
+  P.wx = (o) => {
+    const ta = o.tab === 'ta', ch = charName();
+    const seg = `<div class="seg"><a data-act="wxtab" data-t="" class="${ta ? '' : 'on'}">我的聊天</a><a data-act="wxtab" data-t="ta" class="${ta ? 'on' : ''}">${esc(ch)}的聊天</a></div>`;
+    let rows;
+    if (ta) rows = Object.keys(D.tchats).map((k) => { const t = D.tchats[k], m = t.msgs[t.msgs.length - 1]; return `<div class="row" data-act="tchat" data-k="${esc(k)}">${av('', t.name)}<div><b>${esc(t.name)}</b><p>${m ? esc(m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')) : ''}</p></div><small>${m ? hm(m.ts) : ''}</small></div>`; }).join('') || `<p class="emp">${esc(ch)}和别人的微信会出现在这里<br>(正文里 ${esc(ch)} 和 NPC 的微信对话会自动归到这一栏)</p>`;
+    else rows = D.contacts.map((c) => { const l = chatOf(c.id); const m = l[l.length - 1]; return `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), cname(c))}<div><b>${esc(cname(c))}</b><p>${m ? esc(line(m, c).replace(/^[^:]*: /, '')) : '点击开始聊天'}</p></div><small>${m ? hm(m.ts) : ''}${c.unread ? `<em>${c.unread}</em>` : ''}</small></div>`; }).join('');
+    return `<div class="app wxl">${nb('微信', '<a data-act="addc">⊕</a>')}<div class="body">${seg}${rows}</div><div class="tab"><a class="on">💬<br>微信</a><a data-act="open" data-app="pyq">🧿<br>朋友圈${D.pyqNew ? ` (${D.pyqNew})` : ''}</a><a data-act="open" data-app="wallet">👤<br>我 · 钱包</a></div></div>`;
+  };
+  // char 和 NPC 之间的私聊(TA 手机里的), char 在右边
+  P.tchat = (o) => {
+    const t = D.tchats[o.k]; if (!t) return P.wx({ tab: 'ta' });
+    const ch = charName(); let last = 0;
+    const html = t.msgs.map((m) => { const tm = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; const me = m.who === ch; const c = me ? contact('main') : D.contacts.find((x) => cname(x) === m.who) || { name: m.who }; return tm + bubble(Object.assign({}, m, { from: me ? 'me' : 'them', who: t.name.includes('、') && !me ? m.who : '' }), c, me ? cavatar(contact('main')) : null, me ? ch : null); }).join('');
+    return `<div class="app chat">${nb(esc(ch) + ' ↔ ' + esc(t.name))}<div class="body msgs" id="msgs">${html || '<p class="emp">还没有消息</p>'}</div><div class="tcbar"><a data-act="tcmore">${loading === 'tc' ? '偷看中…' : '👀 看他们继续聊'}</a><a data-act="tcdel">删除这段</a></div></div>`;
+  };
+  P.addc = () => `<div class="app">${nb('添加联系人')}<div class="body form"><label>名字<input id="cn" placeholder="例如:妈妈 / 闺蜜小林"></label><label>人物设定(可选)<textarea id="cnote" placeholder="性格、与你的关系等,AI 会按这个扮演"></textarea></label><label>头像图片链接(可选)<input id="cav"></label><label>群成员(用逗号分隔;填了就是群聊)<input id="cmem" placeholder="例如:小林,阿哲,班长"></label><button data-act="savec">添加</button></div></div>`;
+  const sk = (d) => `<svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
+  const PLUS = [
+    ['stk', sk('<circle cx="24" cy="24" r="15"/><path d="M17 28c2 3.5 12 3.5 14 0M18.5 20v.5M29.5 20v.5"/>'), '表情', '#ffb300'],
+    ['tfm', sk('<path d="M11 19h26l-6-6M37 29H11l6 6"/>'), '转账', '#fa9d3b'],
+    ['hbm', sk('<rect x="12" y="8" width="24" height="32" rx="4"/><path d="M12 17c6 5 18 5 24 0"/><circle cx="24" cy="23" r="2.5"/>'), '红包', '#f25d4a'],
+    ['loc', sk('<path d="M24 41s-12-11-12-20a12 12 0 0 1 24 0c0 9-12 20-12 20z"/><circle cx="24" cy="21" r="4"/>'), '位置', '#34c759'],
+    ['voi', sk('<rect x="19" y="8" width="10" height="20" rx="5"/><path d="M13 23a11 11 0 0 0 22 0M24 34v6"/>'), '语音', '#0a84ff'],
+    ['img', sk('<rect x="8" y="11" width="32" height="26" rx="4"/><path d="M8 31l9-8 7 6 5-4 11 8"/><circle cx="31" cy="19" r="2.5"/>'), '图片', '#5e5ce6'],
+    ['shm', sk('<path d="M19 34V13l17-4v21"/><circle cx="14.500" cy="34" r="4.5"/><circle cx="31.500" cy="30" r="4.5"/>'), '分享音乐', '#fa233b'],
+    ['poke', sk('<path d="M9 13h30v19H22l-8 6v-6H9z"/><path d="M18 22.5h.5M24 22.5h.5M30 22.5h.5"/>'), '让TA说话', '#07c160'],
+    ['call', sk('<path d="M14 9l6 1 2 7-4 3a20 20 0 0 0 10 10l3-4 7 2 1 6c-1 3-4 4-7 4C20 38 10 28 10 16c0-3 1-6 4-7z"/>'), '语音通话', '#34c759'],
+    ['vcall', sk('<rect x="7" y="14" width="24" height="20" rx="4"/><path d="M31 21l10-6v18l-10-6"/>'), '视频通话', '#30b0c7'],
+    ['ord', sk('<path d="M11 18h26l-2.500 21h-21z"/><path d="M18 21v-6a6 6 0 0 1 12 0v6"/>'), '外卖购物', '#ff9f0a'],
+    ['clr', sk('<path d="M12 15h24M19 15v-4h10v4M15 15l2 24h14l2-24"/>'), '清空记录', '#8e8e93'],
+  ];
+  const WAVE = '<svg class="wv" viewBox="0 0 24 24" width="18" height="18"><circle cx="5" cy="12" r="2" fill="currentColor"/><path d="M9 7a7 7 0 0 1 0 10M13 4a11 11 0 0 1 0 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const tfLabel = (m, me) => ({ pending: me ? (m.hb ? '等待对方领取' : '你发起了一笔转账') : (m.hb ? '点击领取红包' : '请收款'), received: me ? (m.hb ? '已被领取' : '已被接收') : (m.hb ? '已领取' + (m.got ? ' ¥' + money(m.got) : '') : '已收款'), refunded: '已退还' }[m.status] || '');
+  const tfHtml = (m, me) => `<div class="tf ${m.status} ${m.hb ? 'hb' : ''}" data-act="tf" data-id="${m.id}"><div><i>${m.status === 'received' ? '✓' : m.status === 'refunded' ? '↩' : m.hb ? '福' : '¥'}</i><span><b>${m.hb ? esc(m.note || '恭喜发财,大吉大利') : '¥' + money(m.amount)}</b><small>${esc(tfLabel(m, me))}${!m.hb && m.note ? ' · ' + esc(m.note) : ''}</small></span></div><p>${m.hb ? '微信红包' : '微信转账'}</p></div>`;
+  const ordTitle = (m, me) => (m.kind === 'ask' ? `我在${m.shop === '美团外卖' ? '美团' : m.shop || '淘宝'}挑了样好东西,请你帮我付个款吧` : me ? `我给你${m.shop === '美团外卖' ? '点了一份外卖' : '买了个东西'},记得查收哦` : `给你${m.shop === '美团外卖' ? '点了份外卖' : '下单了一件东西'},注意查收~`);
+  const ordSt = (m, me) => (m.kind === 'ask' ? { pending: me ? '等待对方付款' : '点击帮TA付款', paid: me ? '对方已付款' : '你已付款', refused: '已拒绝' }[m.status] : m.shop === '美团外卖' ? '骑手配送中' : '已下单');
+  const ordHtml = (m, me) => `<div class="od ${m.status || ''}" data-act="od" data-id="${m.id || ''}"><div class="odt">${esc(ordTitle(m, me))}</div><div class="odm"><div><p class="odn">[共1件]${esc(m.name)}</p><p class="odn">¥${money(m.price)}${m.note ? ' · ' + esc(m.note) : ''}</p></div><i>${esc(m.emoji || '🛍️')}</i></div><div class="odf"><b class="${m.shop === '美团外卖' ? 'mt' : m.shop === '京东' ? '' : 'tb'}">${m.shop === '美团外卖' ? '美' : m.shop === '京东' ? '京' : '淘'}</b>${esc(m.shop || '淘宝')}<em>${esc(ordSt(m, me))}</em></div></div>`;
+  const bubble = (m, c, meAv, meName) => {
+    if (m.from === 'sys') return `<div class="sysm">${esc(m.text)}</div>`;
+    const me = m.from === 'me';
+    const who = me ? meName || userName() : m.who || cname(c);
+    let b;
+    if (m.type === 'sticker') b = stkImg(m.p, m.cap);
+    else if (m.type === 'transfer') b = tfHtml(m, me);
+    else if (m.type === 'order') b = ordHtml(m, me);
+    else if (m.type === 'location') b = `<div class="lc"><b>${esc(m.name)}</b><small>${esc(m.addr || '')}</small><div class="map sm"><i>📍</i></div></div>`;
+    else if (m.type === 'voice') b = `<div class="bb vo" data-act="vo" data-n="${esc(who)}" style="min-width:${66 + sec(m.text) * 4}px"><span>${me ? sec(m.text) + '″ ' + WAVE : WAVE + ' ' + sec(m.text) + '″'}</span><p hidden>${esc(m.text)}</p></div>`;
+    else if (m.type === 'image') b = m.url ? `<img class="pic" src="${esc(m.url)}" title="${esc(m.text)}">` : `<div class="im" data-act="exp" title="点击展开/收起">🖼️<p>${esc(m.text)}</p></div>`;
+    else if (m.type === 'music') b = `<div class="ms" data-act="msong" data-kw="${esc(m.name + ' ' + (m.artist || ''))}"><i>♪</i><span><b>${esc(m.name)}</b><small>${esc(m.artist || '点击播放')}</small></span></div>`;
+    else b = `<div class="bb">${m.quote ? `<q>${esc(m.quote.who)}: ${esc(m.quote.text)}</q>` : ''}${esc(m.text)}</div>`;
+    return `<div class="msg ${me ? 'me' : ''}" data-mid="${m.id || ''}">${av(me ? (meAv != null ? meAv : S.myAvatar || userAvatar()) : m.who ? (c && c.avatar) || '' : cavatar(c), who)}${m.who && !me ? `<div class="gw"><em>${esc(m.who)}</em>${b}</div>` : b}</div>`;
+  };
+  // 最后一条是我发的时, 下面标一行状态: 小手机模式 = 已送达 / 已读(对方正在输入); 正文气泡模式 = 待发到正文 / 已发送
+  const seenHtml = (cid) => { const l = chatOf(cid), m = l[l.length - 1]; return m && m.from === 'me' ? `<div class="seen">${isMain() ? (pendMain.length ? '待发到正文' : '已发送') : typing[cid] ? '已读' : '已送达'}</div>` : ''; };
+  const msgsHtml = (cid) => { const c = contact(cid); let last = 0; return chatOf(cid).map((m) => { const t = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; return t + bubble(m, c); }).join('') + seenHtml(cid); };
+  P.chat = (o) => {
+    const c = contact(o.cid);
+    let pn = '';
+    if (panel === 'plus') pn = `<div class="pn plus">${PLUS.map((x) => `<a data-act="p-${x[0]}"><i style="background:${x[3]}">${x[1]}</i>${x[2]}</a>`).join('')}</div>`;
+    if (panel === 'stk') {
+      const g = o.g == null ? 0 : o.g, q = o.q || '';
+      const items = q ? STK.filter((s) => s.cap.includes(q)).slice(0, 60) : g === -1 ? S.myStickers.map((s) => ({ p: s.url, cap: s.cap })) : STK.filter((s) => s.g === g);
+      pn = `<div class="pn stkp"><div class="stab"><input id="sq" placeholder="搜表情" value="${esc(q)}"><a data-act="sg" data-g="-1" class="${g === -1 && !q ? 'on' : ''}">★我的</a>${BQB.map((b, i) => `<a data-act="sg" data-g="${i}" class="${g === i && !q ? 'on' : ''}">${esc(b[0].replace(/^\d+_?/, '').replace(/^[A-Za-z_ ]+/, '').replace(/_?BQB$/, '').replace(/[\u{1F000}-\u{1FFFF}☀-➿]/gu, '') || b[0])}</a>`).join('')}</div><div class="sgrid">${g === -1 && !q ? '<a class="adds" data-act="adds">＋<br>贴链接</a><a class="adds" data-act="upstk">📁<br>上传</a><a class="adds" data-act="impstk">📄<br>导入文档</a><a class="adds" data-act="clrstk">🗑<br>清空</a>' : ''}${items.map((s) => `<a data-act="sends" data-p="${esc(s.p)}" data-cap="${esc(s.cap)}">${stkImg(s.p, s.cap, 'sth')}</a>`).join('') || '<p class="emp">没有找到</p>'}</div></div>`;
+    }
+    return `<div class="app chat">${nb(typing[o.cid] ? '对方正在输入…' : esc(cname(c)), '<a data-act="cmenu">···</a>')}<div class="body msgs" id="msgs"${S.chatBg ? ` style="background:url(&quot;${esc(S.chatBg)}&quot;) center/cover"` : ''}>${msgsHtml(o.cid)}</div>
+${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.text)}</span><a data-act="qx">✕</a></div>` : ''}<div class="inp"><a class="ib" data-act="pn" data-pn="stk">${sk('<circle cx="24" cy="24" r="16"/><path d="M17 28c2 3.5 12 3.5 14 0M18.5 20v.5M29.5 20v.5"/>')}</a><input id="ci" placeholder="${isMain() && pendMain.length ? `已写好 ${pendMain.length} 条,点 ↑ 发到正文` : ''}" enterkeyhint="send"><a class="ib" data-act="pn" data-pn="plus">${sk('<circle cx="24" cy="24" r="16"/><path d="M24 16v16M16 24h16"/>')}</a><a class="snd rd" data-act="send">${sk('<path d="M24 36V13M14 22l10-10 10 10"/>')}</a></div>${pn}</div>`;
+  };
+  function refreshChat() {
+    const o = top();
+    if (!shown || o.p !== 'chat') { if (shown && (o.p === 'wx' || o.p === 'tchat')) render(); return; }
+    const el = $('#msgs'); if (!el) return;
+    el.innerHTML = msgsHtml(o.cid); el.scrollTop = el.scrollHeight;
+    const t = $('.chat .nb b'); if (t) t.textContent = typing[o.cid] ? '对方正在输入…' : cname(contact(o.cid));
+  }
+  P.memo = () => `<div class="app">${nb('备忘录', '<a data-act="memoadd">＋</a>')}<div class="body">${(D.memos || []).map((x, i) => `<div class="row"><div><b>${esc(x.text)}</b><p>${new Date(x.ts).toLocaleString()}</p></div><small data-act="memodel" data-i="${i}">删除</small></div>`).join('') || '<p class="emp">点右上角 ＋ 记点什么</p>'}<p class="tip">${S.peekMe ? `已允许 ${esc(charName())} 偷看:剧情里 TA 有机会时能看到这些` : '现在只有你自己能看到。想让 TA 有机会偷看,在设置里打开"允许 TA 偷看我的手机"'}</p></div></div>`;
+  P.wallet =() => `<div class="app wal">${nb('钱包')}<div class="body"><div class="card"><small>零钱余额</small><h2>¥${money(D.balance)}</h2></div><h4>账单</h4>${D.bills.map((b) => `<div class="row"><div><b>${esc(b.title)}</b><p>${new Date(b.ts).toLocaleString()}</p></div><small class="${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</small></div>`).join('') || '<p class="emp">暂无账单</p>'}</div></div>`;
+  const GRAD = ['#ffd1dc,#ff9a9e', '#a1c4fd,#c2e9fb', '#d4fc79,#96e6a1', '#fbc2eb,#a6c1ee', '#ffecd2,#fcb69f', '#cfd9df,#e2ebf0', '#fddb92,#d1fdff'];
+  const grad = (p) => GRAD[(p.author.length + p.content.length) % GRAD.length];
+  const TR = new Set();
+  const zhHtml = (p) => (p.zh && TR.has(p.id) ? `<p class="zh">${esc(p.zh)}</p>` : '');
+  const trBtn = (p) => (p.zh ? `<span data-act="tr" data-id="${p.id}">${TR.has(p.id) ? '收起译文' : '翻译'}</span>` : '');
+  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? '刚刚' : s < 3600 ? Math.floor(s / 60) + '分钟前' : s < 86400 ? Math.floor(s / 3600) + '小时前' : Math.floor(s / 86400) + '天前'; };
+  // 配图: 有图显示图, 没图但有描述就显示占位(配了生图接口时可点击生成)
+  const picHtml = (p) => (p.imgUrl ? `<img class="pimg" src="${esc(p.imgUrl)}" onerror="this.remove()">` : p.pic || (S.imgUrl && p.img) ? `<div class="pph" data-act="genimg" data-id="${p.id}"><i>${imgBusy.has(p.id) ? '⏳' : esc(p.emoji || '🖼️')}</i><span>${esc(p.pic || '')}</span>${S.imgUrl ? `<em>${imgBusy.has(p.id) ? '生成中…' : '点击生成配图'}</em>` : ''}</div>` : '');
+  const waitHint = (f) => (pendingOf(f).length ? `<p class="tip">你有 ${pendingOf(f).length} 条帖子/评论等待回应,点 ↻ 刷新时一起回复</p>` : '');
+  P.feed = (o) => {
+    const app = o.app, f = feed(app), s = SOC[app], ld = loading === app;
+    const empty = `<p class="emp">${ld ? '正在刷新…' : '还没有内容,点右上角 ↻ 刷新'}</p>`;
+    if (app === 'pyq') return P.pyq(o);
+    let body;
+    if (app === 'xhs') body = `<div class="wf">${f.posts.map((p) => `<div class="xc" data-act="post" data-id="${p.id}"><div class="cv" style="background:linear-gradient(135deg,${grad(p)})">${p.imgUrl ? `<img src="${esc(p.imgUrl)}" onerror="this.remove()">` : ''}<i>${esc(p.emoji || '📝')}</i><p>${esc((p.title || p.content).slice(0, 28))}</p></div><b>${esc(p.title || p.content.slice(0, 24))}</b><small>${av(p.mine ? S.myAvatar || userAvatar() : '', p.author, 'xs')}${esc(p.author)}<span>♡ ${p.likes}</span></small></div>`).join('')}</div>${f.posts.length ? '' : empty}`;
+    else body = f.posts.map((p) => `<div class="tw" data-act="post" data-id="${p.id}">${av(p.mine ? S.myAvatar || userAvatar() : '', p.author)}<div><b>${esc(p.author)}</b><small> @${esc(p.author.replace(/\s/g, '_').slice(0, 12))} · ${hm(p.ts)}</small><p>${esc(p.title ? '【' + p.title + '】' : '')}${esc(p.content)} ${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p>${zhHtml(p)}${picHtml(p)}<div class="ops">${trBtn(p)}<span>💬 ${p.comments.length}</span><span>🔁 ${Math.floor(p.likes / 7)}</span><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span></div></div></div>`).join('') || empty;
+    return `<div class="app soc ${app}">${nb(app === 'x' ? '𝕏' : s.name, `<a data-act="refresh" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body">${waitHint(f)}${body}</div><a class="fab" data-act="compose">＋</a></div>`;
+  };
+  // 微信朋友圈(参照真实朋友圈: 封面 + 头像昵称 + 方头像蓝名字 + 配图 + 时间 + ·· 菜单 + 灰底赞/评论区)
+  P.pyq = (o) => {
+    const f = feed('pyq'), ld = loading === 'pyq';
+    const posts = f.posts.map((p) => {
+      const likers = (p.likers || []).concat(p.liked ? [userName()] : []);
+      const cms = p.comments.map((c, i) => `<p data-act="pqr" data-id="${p.id}" data-i="${i}"><b>${esc(c.user)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}: ${esc(c.text)}${c.wait ? ' <i>(等待回复)</i>' : ''}</p>`).join('');
+      return `<div class="pq">${av(p.mine ? S.myAvatar || userAvatar() : p.author === charName() ? cavatar(contact('main')) : '', p.author)}<div><b class="pqn">${esc(p.author)}</b><p>${esc(p.content)}</p>${picHtml(p)}<div class="pqf"><small>${ago(p.ts)}${p.ghost ? ' · AI 代发' : ''}${p.mine ? '<a data-act="delp" data-id="' + p.id + '">删除</a>' : ''}</small>${o.menu === p.id ? `<div class="pqmn"><a data-act="like" data-id="${p.id}">${p.liked ? '取消' : '♡ 赞'}</a><a data-act="pqc" data-id="${p.id}">💬 评论</a></div>` : ''}<a class="pqd" data-act="pqm" data-id="${p.id}"><i></i><i></i></a></div>${likers.length || cms ? `<div class="pqbox">${likers.length ? `<p class="lk">♡ ${esc(likers.join(', '))}</p>` : ''}${cms}</div>` : ''}</div></div>`;
+    }).join('');
+    return `<div class="app soc pyq pyqv"><div class="pqnav"><a data-act="back">‹</a><span><a data-act="refresh" class="${ld ? 'spin' : ''}">↻</a><a data-act="compose">📷</a></span></div><div class="body"><div class="pcov" data-act="up" data-k="pyqCover" style="${S.pyqCover ? `background-image:url(&quot;${esc(S.pyqCover)}&quot;)` : ''}" title="点击更换封面"></div><div class="pme"><b>${esc(userName())}</b>${av(S.myAvatar || userAvatar(), userName())}</div>${waitHint(f)}${posts || `<p class="emp">${ld ? '正在刷新…' : '点右上角 ↻ 看看大家在发什么'}</p>`}</div></div>`;
+  };
+  P.post = (o) => {
+    const p = feed(o.app).posts.find((x) => x.id === o.id); if (!p) return P.feed(o);
+    const ld = loading === 'c' + p.id;
+    return `<div class="app soc ${o.app} det">${nb(esc(p.author))}<div class="body">${o.app === 'xhs' ? (p.imgUrl ? `<img class="pimg" style="max-width:100%;max-height:none;width:100%;margin:0" src="${esc(p.imgUrl)}">` : `<div class="cv big" style="background:linear-gradient(135deg,${grad(p)})" data-act="${S.imgUrl ? 'genimg' : ''}" data-id="${p.id}"><i>${imgBusy.has(p.id) ? '⏳' : esc(p.emoji || '📝')}</i>${S.imgUrl ? `<p style="font-size:12px;font-weight:400">${esc(p.pic || '')}<br>点击生成配图</p>` : ''}</div>`) : ''}<div class="pc">${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p>${esc(p.content)}</p>${zhHtml(p)}${o.app === 'x' ? picHtml(p) : ''}<p>${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p><div class="ops"><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span><span>💬 ${p.comments.length}</span>${trBtn(p)}${p.ghost ? '<span>AI 代发</span>' : ''}${p.mine ? `<span data-act="delp" data-id="${p.id}">删除</span>` : ''}<span data-act="cnow">${ld ? '加载中…' : '立即看评论'}</span></div></div><h4>评论 ${p.wait ? '· 刷新列表时会有人回应' : ''}</h4>${p.comments.map((c, i) => `<div class="cm" data-act="cre" data-i="${i}">${av(c.me ? S.myAvatar || userAvatar() : '', c.user, 'xs')}<div><b>${esc(c.user)}${c.to ? ' ▸ ' + esc(c.to) : ''}</b><p>${esc(c.text)}${c.wait ? ' <span class="wt">(等待回复)</span>' : ''}</p>${c.zh && TR.has(p.id) ? `<p class="zh">${esc(c.zh)}</p>` : ''}</div></div>`).join('') || '<p class="emp">还没有评论</p>'}</div><div class="inp"><input id="cmi" placeholder="${o.to ? '回复 ' + esc(o.to) : '说点什么…'}" enterkeyhint="send"><a class="snd" data-act="cmt">发送</a></div></div>`;
+  };
+  P.compose = (o) => `<div class="app soc ${o.app}">${nb('发布', '<a data-act="publish" class="pub">发布</a>')}<div class="body form">${o.app === 'xhs' ? '<label>标题(可选)<input id="pt"></label>' : ''}<label>正文<textarea id="pb" rows="7" placeholder="分享你的想法…"></textarea></label>${o.app === 'pyq' ? '' : '<label>话题(空格分隔,可选)<input id="pg"></label>'}<label>配图</label><a class="upbtn" data-act="cimg">📁 选择图片</a>${o.img ? `<img class="pimg" src="${esc(o.img)}">` : ''}<button data-act="ghost" style="background:#5e5ce6">${loading === 'ghost' ? '正在替你写…' : '✨ 让 AI 替我写'}</button><p class="tip">正文里先写几个字,AI 会按这个方向写;写完还能再改。</p><p class="tip">发布后,下次点 ↻ 刷新时大家会来评论${S.cmtNow ? '(已开启"立即获得回复")' : ''}</p></div></div>`;
+  P.find = (o) => {
+    const cid = o.cid || 'main', c = contact(cid), l = (D.loc[cid] || {}).now, hist = (D.loc[cid] || { hist: [] }).hist, ld = loading === 'loc';
+    return `<div class="app find">${nb('查找', `<a data-act="locate" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body"><div class="map">${l ? `<span class="pin">${av(cavatar(c), cname(c))}</span><span class="pulse"></span>` : ''}</div>
+<div class="ppl">${D.contacts.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(cname(x))}</a>`).join('')}</div>
+<div class="card">${l ? `<h3>${esc(l.place)}</h3><p>${esc(l.address)}</p><p>${esc(l.doing)}</p><small>${esc(l.distance)} · 🔋${l.battery}% · ${hm(l.ts)} 更新</small>` : `<p class="emp">${ld ? '正在定位…' : '点右上角 ↻ 定位 ' + esc(cname(c))}</p>`}</div>
+${hist.length ? '<h4>历史位置</h4>' + hist.map((h) => `<div class="row"><div><b>${esc(h.place)}</b><p>${esc(h.doing)}</p></div><small>${hm(h.ts)}</small></div>`).join('') : ''}</div></div>`;
+  };
+  const songRow = (t, i, src) => `<div class="row" data-act="mplay" data-i="${i}" data-src="${src}"><i class="no">${M.cur && M.cur.id === t.id ? '♪' : i + 1}</i><div><b>${esc(t.name)}</b><p>${esc(t.artist)}</p></div><small data-act="fav" data-i="${i}" data-src="${src}">${isFav(t) ? '♥' : '♡'}</small></div>`;
+  const sharedHtml = () => {
+    const l = sharedList(), ch = charName(), min = (S.sharedMin || {})[ch] || 0;
+    const rows = l.map((t, i) => `<div class="row" data-act="mplay" data-i="${i}" data-src="shared"><i class="no">${M.cur && M.cur.id === t.id ? '♪' : t.by === 'ta' ? '💬' : i + 1}</i><div><b>${esc(t.name)}</b><p>${esc(t.artist)} · ${t.by === 'ta' ? esc(ch) + ' 点的' : '一起听过'}${t.n > 1 ? ' ' + t.n + ' 次' : ''}${t.say ? ` · “${esc(t.say)}”` : ''}</p></div><small data-act="shdel" data-i="${i}" style="font-size:14px;color:#c7c7cc">✕</small></div>`).join('');
+    return `<h4>🎧 和 ${esc(ch)} 的共享歌单 · ${l.length} 首${min ? ' · 一起听了 ' + min + ' 分钟' : ''}${l.length ? ' <a data-act="shall" style="color:#fa233b">▶ 一起听这张歌单</a>' : ''}</h4>${rows || `<p class="emp">在播放页点"邀请 ${esc(ch)} 一起听",听过的歌会自动收进这里</p>`}`;
+  };
+  P.music = (o) => `<div class="app mus">${nb('音乐')}<div class="body"><div class="srch"><input id="mq" placeholder="搜索歌曲、歌手" value="${esc(o.q || '')}" enterkeyhint="search"><a data-act="msrv">${S.server === 'netease' ? '网易云' : 'QQ音乐'}</a><a data-act="msearch">搜索</a></div>
+${loading === 'ms' ? '<p class="emp">搜索中…</p>' : M.res.length ? '<h4>搜索结果</h4>' + M.res.map((t, i) => songRow(t, i, 'res')).join('') : ''}${sharedHtml()}<h4>我喜欢的</h4>${S.favs.map((t, i) => songRow(t, i, 'fav')).join('') || '<p class="emp">搜到歌后点 ♡ 收藏</p>'}</div>
+${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `<img src="${esc(M.cur.pic)}" onerror="this.remove()">` : ''}</span><div><b>${esc(M.cur.name)}</b><p>${esc(M.cur.artist)}</p></div><a data-act="mtoggle">${M.audio && !M.audio.paused ? '❚❚' : '▶'}</a></div>` : ''}</div>`;
+  P.player = () => {
+    const t = M.cur; if (!t) return P.music({});
+    const g = M.tog, ch = charName(), playing = M.audio && !M.audio.paused;
+    const top2 = g ? `<div class="tog">${av(S.myAvatar || userAvatar(), userName())}<s></s>🎧<s></s>${av(cavatar(contact('main')), ch)}</div><p class="togt">和 ${esc(ch)} 一起听了 ${togMin()} 分钟</p>` : '';
+    const say = g && (g.say || g.talking) ? `<div class="togs">${av(cavatar(contact('main')), ch)}<span>${g.talking && !g.say ? '…' : esc(g.say)}</span></div>` : '';
+    const btn = g ? `<div class="togb"><a data-act="togpick">${g.talking ? '…' : 'TA 来点歌'}</a><a data-act="togtalk">聊聊这首</a><a data-act="togend" class="on">结束一起听</a></div>` : `<div class="togb"><a data-act="togstart" class="on">🎧 邀请 ${esc(ch)} 一起听</a></div>`;
+    return `<div class="app ply">${nb('')}<div class="body">${top2}<div class="vinyl ${playing ? 'on' : ''}"><span>${t.pic ? `<img src="${esc(t.pic)}" onerror="this.remove()">` : ''}♪</span></div><h3>${esc(t.name)}</h3><p>${esc(t.artist)}</p><div class="lyr">${lyrHtml()}</div>${say}<div class="pg" data-act="seek"><i></i></div>
+<div class="ctl"><a data-act="fav" data-src="cur">${isFav(t) ? '♥' : '♡'}</a><a data-act="mprev">⏮</a><a class="pp" data-act="mtoggle">${playing ? '❚❚' : '▶'}</a><a data-act="mnext">⏭</a><a data-act="mshare">↗</a></div>${btn}</div></div>`;
+  };
+  P.set = () => {
+    // 上传按钮放在输入框的 <label> 外面、单独一整行: 之前是标签里一个很小的右浮动链接, 点偏一点就变成聚焦输入框
+    const f = (k, lb, ph, type) => `<label>${lb}<input data-set="${k}" ${type === 'n' ? 'type="number"' : type === 'pw' ? 'type="password"' : ''} value="${esc(S[k] == null ? '' : S[k])}" placeholder="${esc(ph || '')}"></label>${type === 'up' ? `<a class="upbtn" data-act="up" data-k="${k}">📁 上传图片</a>` : ''}`;
+    const tg = (k, lb) => `<label class="tg">${lb}<input type="checkbox" data-set="${k}" ${S[k] ? 'checked' : ''}><i></i></label>`;
+    const el = isEl();
+    const ttsRows = `<label>语音服务商<select data-set="ttsProv"><option value="minimax" ${el ? '' : 'selected'}>MiniMax</option><option value="eleven" ${el ? 'selected' : ''}>ElevenLabs (11Labs)</option></select></label>` + (el
+      ? f('elKey', 'ElevenLabs API Key', '', 'pw') + f('elHost', '接口域名', 'https://api.elevenlabs.io') + f('elModel', '模型', 'eleven_multilingual_v2 / eleven_flash_v2_5 / eleven_v3') + f('elVoice', 'TA 的默认音色 voice_id', '点下面的按钮选择,或手动粘贴') + '<a class="upbtn" data-act="elpick" data-k="elVoice">🔄 拉取音色并选择(TA 的)</a>' + f('elUserVoice', '我的音色 voice_id', '可留空') + '<a class="upbtn" data-act="elpick" data-k="elUserVoice">🔄 拉取音色并选择(我的)</a>'
+      : f('ttsHost', '接口域名', 'https://api.minimaxi.com(国际版 https://api.minimax.io)') + f('ttsKey', 'API Key', '', 'pw') + f('ttsGroup', 'GroupId(旧版接口需要,可留空)', '') + f('ttsModel', '模型', 'speech-02-hd') + f('ttsVoice', 'TA 的默认音色 voice_id', 'female-shaonv') + f('ttsUserVoice', '我的音色 voice_id', 'male-qn-qingse'));
+    const main = isMain();
+    const modeBox = `<div class="mseg"><a data-act="mode" data-m="phone" class="${main ? '' : 'on'}">📱 小手机模式</a><a data-act="mode" data-m="main" class="${main ? 'on' : ''}">💬 正文气泡模式</a></div><p class="mtip">${main
+      ? '正文照常写剧情,手机消息以气泡的形式穿插在正文中间。手机里发的消息会写进正文,由正文的 AI 回复;微信聊天不单独调用 API,写好几条后点 ↑ 一起发到正文。'
+      : '手机自己向 AI 请求回复,聊天留在手机里,不占正文楼层,也不会掉格式。'}</p>${main
+      ? ''
+      : tg('autoReply', '发消息后自动让对方回复(关掉后点 ↑ 或"让TA说话"才回)') + tg('idleOn', '很久没动静时,TA 偶尔主动发微信找我') + (S.idleOn ? f('idleMin', '多少分钟没动静算"很久"(最少 5)', '30', 'n') : '') + tg('sync', '把微信记录同步给主线剧情') + tg('inline', '正文里出现手机内容时,也渲染成气泡')}`;
+    return `<div class="app set">${nb('设置')}<div class="body form"><h4>个人</h4>${f('nick', '我的昵称', '留空则使用酒馆用户名')}${f('myAvatar', '我的头像链接', '留空则使用酒馆头像', 'up')}<label>零钱余额<input data-bal type="number" value="${money(D.balance)}"></label>${f('wall', '主屏壁纸', '留空使用默认壁纸', 'up')}${f('lockBg', '锁屏壁纸', '留空则和主屏相同', 'up')}${f('chatBg', '聊天背景', '留空为默认', 'up')}${f('pyqCover', '朋友圈封面', '留空为默认', 'up')}${tg('charmOn', '显示手机挂饰')}${f('charm', '挂饰吊坠(emoji 或图片)', '🧸', 'up')}<label>串珠颜色<input type="color" data-set="bead" value="${esc(S.bead)}"></label>${tg('lock', '显示锁屏和通知')}
+<h4>人设(当前角色:${esc(charName())})</h4><label>补充人设 / 说话风格(只对这个角色生效,所有手机功能都会带上)<textarea data-persona rows="4" placeholder="例:说话冷淡简短,从不用表情包;叫我&quot;喂&quot;;不会主动转账;生气时只回句号">${esc(personaExtra())}</textarea></label>
+<h4>聊天模式</h4>${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}
+<h4>AI 接口(默认跟随酒馆当前 API)</h4>${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}
+<h4>社交平台</h4>${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}
+<h4>生图(朋友圈 / X / 小红书配图,OpenAI 兼容接口)</h4>${f('imgUrl', '接口地址', 'https://xxx/v1 或完整的 /v1/images/generations')}${f('imgKey', '密钥', 'sk-...', 'pw')}${f('imgModel', '模型', 'dall-e-3 / flux / gpt-image-1 …')}<a class="upbtn" data-act="getmodels" data-k="img">🔄 拉取模型列表</a>${f('imgSize', '尺寸', '1024x1024')}${f('imgStyle', '固定画风前缀(英文,可选)', 'photo, iphone snapshot, natural light')}${tg('imgAuto', '刷新时自动给前 3 条帖子生成配图')}
+<h4>语音(MiniMax / ElevenLabs)</h4>${tg('ttsOn', '开启语音:点语音消息会朗读')}${tg('ttsAuto', '对方发来语音消息时自动播放')}${ttsRows}${f('ttsSpeed', el ? '语速(0.7~1.2)' : '语速(0.5~2)', '1', 'n')}<p class="tip">每个联系人可在聊天右上角 ··· 里单独设置音色</p><button data-act="ttstest" style="background:#5e5ce6">试听 TA 的声音</button>
+<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">🔄 拉取模型列表</a>
+<h4>其他</h4>${tg('peekMe', '允许 TA 偷看我的手机(备忘录、我发过的照片,剧情里 TA 有机会时能看到)')}${tg('listenTalk', '一起听歌时 TA 会对每首歌说句话(每首调用一次 API)')}${f('zoom', '手机大小(0.5 ~ 1,越小越不挡屏幕)', '1')}<label>表情包线路(图片裂了就换)<select data-set="cdn">${CDNS.map((c, i) => `<option value="${i}" ${+S.cdn === i ? 'selected' : ''}>线路${i + 1} · ${c.split('/')[2]}</option>`).join('')}</select></label><label>音乐接口(一行一个,按顺序尝试)<textarea data-set="musicApi" rows="4">${esc(S.musicApi.join('\n'))}</textarea></label><h4>数据</h4><p class="tip">多端同步:聊天里的手机数据跟着聊天存在酒馆;设置(人设、歌单、表情、音色、各 API 密钥等)也会自动存到酒馆服务器,换设备登录同一个酒馆、刷新页面就能读到。手机位置和大小、阅读里的小说只留在本机。</p><button data-act="expd" style="background:#34c759">导出手机数据(本聊天 + 设置)</button><button data-act="impd" style="background:#ff9f0a">导入手机数据</button><p class="tip">导出文件不含各种 API 密钥;导入会覆盖本聊天的手机数据。阅读里的小说存在本机,不随数据导出。</p>
+<button data-act="diag" style="background:#007aff">诊断正文气泡(结果可发给作者)</button><button class="danger" data-act="wipe">清空本聊天的手机数据</button><p class="wm2">© ${WM} · 原创脚本,禁止抄袭、盗用与倒卖</p></div></div>`;
+  };
+

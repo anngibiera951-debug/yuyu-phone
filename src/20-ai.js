@@ -1,0 +1,66 @@
+  /* ---------- AI ---------- */
+  let busy = 0;
+  const CANCEL = new Error('聊天已切换,这次请求作废');
+  // 正文的注入只在"手机自己请求 AI"时才跳过; 正文自己在生成时(哪怕手机同时也在请求)必须照常带上, 否则那一楼就没有气泡格式、只剩旁白
+  const injOk = () => busy === 0 || !!doc.body.dataset.generating;
+  // 人设补充: 优先用设置里给当前角色写的; 其次读脚本自带数据(作者把脚本内置进角色卡时, 可在脚本数据里写 persona)
+  const scriptData = () => { try { const id = fn('getScriptId') && fn('getScriptId')(); return (id && fn('getVariables')({ type: 'script', script_id: id })) || {}; } catch (e) { return {}; } };
+  const personaExtra = () => (S.persona || {})[charName()] || scriptData().persona || '';
+  const personaLock = () => `【人设锁定·最高优先级】你笔下的「${charName()}」必须严格符合角色卡人设:性格、身份、说话方式、口头禅、价值观、与${userName()}的关系和当前剧情进度,一言一行都要像TA本人。不要变得比设定更热情、更温柔或更好说话,不要客服腔、不要突然表白或讨好,不要 OOC;不要替${userName()}说话或做决定。人设与本条之后的格式要求冲突时,措辞服从人设,格式服从要求。${personaExtra() ? '\n补充人设/说话风格:' + personaExtra() : ''}`;
+  async function ai(sys, input, noHist) {
+    if (!S.api) throw new Error('小手机的 API 调用已关闭,可在设置里打开');
+    const gen = fn(S.usePreset ? 'generate' : 'generateRaw');
+    if (!gen) throw new Error('未检测到酒馆助手的 generate 函数');
+    busy++;
+    const d0 = D;
+    // 生成卡死/被中断而一直不返回时, 3 分钟后也要放开 busy, 否则正文的格式提示会一直被过滤掉
+    let held = true;
+    const release = () => { if (held) { held = false; busy--; } };
+    const guard = setTimeout(release, 180000);
+    try {
+      sys = personaLock() + '\n' + sys;
+      const cfg = { user_input: input, should_silence: true, max_chat_history: noHist ? 0 : Math.max(0, +S.ctxN || 0) };
+      if (S.apiUrl) cfg.custom_api = { apiurl: S.apiUrl, key: S.apiKey, model: S.apiModel, source: 'openai' };
+      else if (S.apiModel) cfg.custom_api = { model: S.apiModel };
+      if (S.usePreset) cfg.injects = [{ role: 'system', content: sys, position: 'in_chat', depth: 0, should_scan: false }];
+      else cfg.ordered_prompts = ['world_info_before', 'persona_description', 'char_description', 'char_personality', 'scenario', 'world_info_after', 'dialogue_examples', 'chat_history', { role: 'system', content: sys }, 'user_input'];
+      let r = await gen(cfg);
+      if (D !== d0) throw CANCEL;   // 等回复的时候切了聊天/清空了数据: 结果作废, 不要写进新聊天
+      r = typeof r === 'string' ? r : (r && r.content) || '';
+      return r.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/^[\s\S]*<\/think(?:ing)?>/i, '').trim();
+    } finally { clearTimeout(guard); release(); }
+  }
+  function parseJSON(t) {
+    t = String(t || '').replace(/```(?:json)?/gi, '');
+    const a = t.indexOf('['), o = t.indexOf('{');
+    if (a < 0 && o < 0) return null;
+    const s = a >= 0 && (o < 0 || a < o) ? t.slice(a, t.lastIndexOf(']') + 1) : t.slice(o, t.lastIndexOf('}') + 1);
+    try { return JSON.parse(s); } catch (e) { /* */ }
+    try { return JSON.parse(s.replace(/,\s*([\]}])/g, '$1').replace(/[“”]/g, '"')); } catch (e) { /* */ }
+    return null;
+  }
+  async function aiJSON(sys, input, noHist) {
+    for (let i = 0; i < 2; i++) { const j = parseJSON(await ai(sys, input, noHist)); if (j) return j; }
+    throw new Error('AI 没有返回可用的内容,请重试');
+  }
+  // 直连被浏览器跨域拦截时, 改走酒馆自带的 CORS 代理(需在 config.yaml 里 enableCorsProxy: true)
+  async function xfetch(url, opt) {
+    try { return await win.fetch(url, opt); } catch (e) {
+      const r = await win.fetch('/proxy/' + url, Object.assign({}, opt, { headers: Object.assign({}, ctx().getRequestHeaders(), opt && opt.headers) })).catch(() => null);
+      if (!r) throw new Error('连不上接口(可能被跨域拦截,可在酒馆 config.yaml 开启 enableCorsProxy)');
+      return r;
+    }
+  }
+  // 拉取模型列表: OpenAI 兼容的 GET {接口地址}/models
+  async function fetchModels(base, key) {
+    let url = String(base || '').trim().replace(/\/+$/, '').replace(/\/(?:chat\/completions|images\/generations|models)$/, '');
+    if (!url) throw new Error('先填接口地址');
+    if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
+    const r = await xfetch(url + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
+    if (!r.ok) throw new Error(`拉取模型失败(${r.status}),请检查接口地址和密钥`);
+    const j = await r.json().catch(() => ({}));
+    const list = (Array.isArray(j) ? j : j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x && (x.id || x.name))).filter(Boolean).map(String);
+    if (!list.length) throw new Error('接口没有返回模型列表,请手动填写模型名');
+    return [...new Set(list)].sort();
+  }
+

@@ -1,0 +1,40 @@
+{
+    "type":  "script",
+    "enabled":  true,
+    "name":  "鱼鱼小手机",
+    "id":  "24206a36-7c4a-4dad-9a50-9e388dbf9657",
+    "content":  "",
+    "info":  "鱼鱼小手机 v13 · 作者:鱼鱼 · 原创脚本,禁止抄袭、盗用署名与倒卖。iOS 风格小手机:微信(转账/红包/群红包/外卖代付/引用/撤回/拍一拍/TA的聊天/主动找你)、朋友圈、小红书、X、音乐一起听与共享歌单、MiniMax 语音、生图配图、TA的手机、备忘录、数据导入导出。两种聊天模式:小手机模式(手机独立请求 AI)与正文气泡模式(正文照常写剧情,手机消息以气泡穿插其中)。",
+    "button":  {
+                   "enabled":  true,
+                   "buttons":  [
+                                   {
+                                       "name":  "手机显隐切换",
+                                       "visible":  true
+                                   },
+                                   {
+                                       "name":  "切换聊天模式",
+                                       "visible":  true
+                                   },
+                                   {
+                                       "name":  "手机位置重置",
+                                       "visible":  true
+                                   },
+                                   {
+                                       "name":  "重新渲染正文气泡",
+                                       "visible":  true
+                                   },
+                                   {
+                                       "name":  "小手机API开关",
+                                       "visible":  true
+                                   }
+                               ]
+               },
+    "data":  {
+
+             },
+    "export_with":  {
+                        "data":  true,
+                        "button":  true
+                    }
+}

@@ -1,0 +1,93 @@
+  /* ---------- 社交平台 ---------- */
+  const SOC = {
+    xhs: { name: '小红书', style: '种草/日常分享/吐槽/八卦吃瓜,标题党,多用 emoji 和话题标签,语气活泼', n: 6 },
+    weibo: { name: '微博' },   // 微博 App 已下线: 正文里写成【微博】的内容仍会渲染, 并归到小红书的信息流
+    x: { name: 'X', style: 'X(推特)推文,简短随性,正文用英文写,带 #hashtag', n: 7 },
+    pyq: { name: '朋友圈', style: '微信朋友圈:发布者只能是主角本人以及双方认识的熟人,author 用真实名字或备注名而不是网名;内容是生活动态、照片配文;点赞和评论的也都是熟人', n: 5 },
+  };
+  const feed = (app) => { if (app === 'weibo') app = 'xhs'; return D.feeds[app] || (D.feeds[app] = { posts: [] }); };
+  const normCmt = (c) => ({ user: String(c.user || '网友'), text: String(c.text || ''), zh: String(c.zh || ''), to: String(c.to || '') });
+  const normPost = (p) => ({ id: uid(), author: String(p.author || '匿名'), title: String(p.title || ''), content: String(p.content || p.text || ''), tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 5) : [], emoji: String(p.emoji || '').slice(0, 4), likes: parseInt(p.likes, 10) || Math.floor(Math.random() * 900), likers: Array.isArray(p.likers) ? p.likers.map(String).slice(0, 12) : [], pic: String(p.pic || ''), img: String(p.img || ''), imgUrl: String(p.imgUrl || ''), comments: (Array.isArray(p.comments) ? p.comments : []).map(normCmt).filter((c) => c.text), zh: String(p.zh || ''), ts: Date.now() });
+  // 用户发的帖子 / 用户的评论: 先挂起(wait), 下次刷新该平台时一并让 AI 回应
+  const pendingOf = (f) => f.posts.filter((p) => p.wait || p.comments.some((c) => c.me && c.wait));
+  let loading = '';
+  async function withLoad(key, f) { if (loading) return; loading = key; render(); try { await f(); } catch (e) { if (e !== CANCEL) toast(e.message || String(e)); } loading = ''; render(); }
+  const adultX = () => '这里的 X 以成人向内容为主(七成以上):福利姬/约拍账号、深夜发言、擦边自拍配文、性话题吐槽、评论区调情和开黄腔,可以直白。硬性要求:涉及的所有人物都必须是成年人,不得涉及未成年人或在校学生,设定里未成年的角色不得出现在这类帖子里';
+  const genFeed = (app) => withLoad(app, async () => {
+    const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
+    const canImg = !!S.imgUrl;
+    const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
+    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。
+${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
+${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}
+帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pic":"配图画面的中文描述(没有配图就写空字符串)"${canImg ? ',"img":"配图的英文生图提示词(画面、人物外貌、构图、光线)"' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
+评论 = {"user":"${app === 'pyq' ? '名字' : '网名'}","text":"内容","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}${app === 'x' ? '\nX 的帖子和评论正文用英文写,帖子也多加一个字段 "zh":"中文翻译"' : ''}`;
+    const j = await aiJSON(sys, `请生成${s.name}的最新内容。`);
+    if (D !== dref) return;
+    let posts = (Array.isArray(j) ? j : j.posts || []).map(normPost).filter((p) => p.content || p.title);
+    // AI 替我发的帖: 允许时标成"我的"并注明代发(可删除); 不允许时即使模型硬写了也丢掉
+    if (S.aiPost) posts.forEach((p) => { if (isMe(p.author)) { p.mine = true; p.ghost = true; p.author = userName(); } });
+    else posts = posts.filter((p) => !isMe(p.author));
+    (Array.isArray(j.replies) ? j.replies : []).forEach((r) => {
+      const p = pend[(parseInt(r.no, 10) || 0) - 1]; if (!p) return;
+      const cms = (Array.isArray(r.comments) ? r.comments : []).map(normCmt).filter((c) => c.text);
+      const lks = app === 'pyq' && Array.isArray(r.likers) ? r.likers.map(String).filter((n) => n && !isMe(n) && !(p.likers || []).includes(n)) : [];
+      cms.forEach((c) => p.comments.push(c)); p.likers = (p.likers || []).concat(lks).slice(0, 12);
+      p.wait = false; p.comments.forEach((c) => { c.wait = false; });
+      socNotice(app, p, cms, lks);
+    });
+    if (!posts.length && !pend.length) throw new Error('没有生成出帖子,请重试');
+    f.posts = posts.concat(f.posts).slice(0, 40);
+    saveD();
+    if (canImg && S.imgAuto) setTimeout(async () => { for (const p of posts.slice(0, 3)) if (p.img || p.pic) await postImg(p); }, 50);
+  });
+  const genComments = (app, post, mine) => withLoad('c' + post.id, async () => {
+    const sys = `【社交平台模拟】现在不是写小说。下面是「${SOC[app].name}」上的一条帖子及现有评论。${mine ? `${userName()}刚刚发表了评论:"${mine}"。请生成 1~3 条其他人对这条评论的回复或新的评论。` : `请生成 4~6 条评论${post.mine ? `,其中要有「${charName()}」发的评论(符合人设和与${userName()}的关系)` : ''}。`}评论要像真实的人,有不同态度。${app === 'x' && S.xAdult ? adultX() + '。' : ''}
+只输出 JSON 数组,不要其他文字:[{"user":"网名","text":"评论","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}]${app === 'x' ? '(评论用英文写)' : ''}`;
+    const j = await aiJSON(sys, `帖子作者:${post.author}\n${post.title ? '标题:' + post.title + '\n' : ''}正文:${post.content}\n现有评论:\n${post.comments.map((c) => c.user + (c.to ? ' 回复 ' + c.to : '') + ': ' + c.text).join('\n') || '(无)'}`);
+    const cms = (Array.isArray(j) ? j : j.comments || []).filter((c) => c && c.text).map(normCmt);
+    cms.forEach((c) => post.comments.push(c));
+    post.wait = false; post.comments.forEach((c) => { c.wait = false; });
+    socNotice(app, post, cms, []);
+    saveD();
+  });
+  /* 有人给我的帖子点赞/评论, 或回复了我的评论: 弹通知 + 朋友圈红点。
+     这些内容只会在"我点刷新 / 立即看评论"的那次请求里顺带生成, 小手机不会为此自己去调用 API */
+  function socNotice(app, p, cms, likers) {
+    const mine = p.mine ? cms.filter((c) => !isMe(c.user)) : cms.filter((c) => isMe(c.to)), lk = p.mine ? likers : [];
+    if (!mine.length && !lk.length) return;
+    if (app === 'pyq') D.pyqNew = (D.pyqNew || 0) + mine.length + lk.length;
+    const c = mine[0];
+    notify(`${c ? c.user : lk[0]}: ${c ? (isMe(c.to) ? '回复了你:' : '评论了你:') + c.text : '赞了你的' + SOC[app].name}`, '', null, app);
+    badge();
+  }
+
+  /* ---------- 生图(OpenAI 兼容的 /v1/images/generations) ---------- */
+  async function uploadData(data) {
+    try {
+      const ext = ((data.match(/^data:image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg');
+      const r = await win.fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `myphone_${Date.now()}.${ext}`, data: data.split(',')[1] }) });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.path) { const p = String(j.path).replace(/\\/g, '/'); const ok = await new Promise((res) => { const t = new win.Image(); t.onload = () => res(true); t.onerror = () => res(false); t.src = p; }); if (ok) return p; }
+    } catch (e) { /* 传不上去就直接用原数据 */ }
+    return data;
+  }
+  async function genImage(prompt) {
+    if (!S.imgUrl) throw new Error('先在设置里填生图接口');
+    let url = S.imgUrl.trim().replace(/\/+$/, '');
+    if (!/\/images\/generations$/.test(url)) url += (/\/v\d+$/.test(url) ? '' : '/v1') + '/images/generations';
+    const r = await win.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.imgKey }, body: JSON.stringify({ model: S.imgModel || 'dall-e-3', prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt, n: 1, size: S.imgSize || '1024x1024' }) });
+    if (!r.ok) throw new Error(`生图失败 ${r.status} ${(await r.text()).slice(0, 120)}`);
+    const d = ((await r.json()).data || [])[0] || {};
+    if (d.b64_json) return uploadData('data:image/png;base64,' + d.b64_json);
+    if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return uploadData(data); } catch (e) { return d.url; } }
+    throw new Error('生图接口没有返回图片');
+  }
+  const imgBusy = new Set();
+  async function postImg(p) {
+    if (imgBusy.has(p.id)) return;
+    imgBusy.add(p.id); render();
+    try { p.imgUrl = await genImage(p.img || p.pic || p.content); saveD(); } catch (e) { toast(e.message || String(e)); }
+    imgBusy.delete(p.id); render();
+  }
+

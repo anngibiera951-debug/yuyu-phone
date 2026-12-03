@@ -1,0 +1,115 @@
+<html><head></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>她放下杯子,看向窗外,什么也没说。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>手机亮了一下。</p><p>【微信】阿哲:到家了吗</p><p>【朋友圈】阿哲:今天天气不错</p></div></div>
+<div class="mes" mesid="2" is_user="true"><div class="mes_text"><p>我低头给他发了条微信：<q>“到家了”</q>，然后收起手机。</p></div></div>
+<div class="mes" mesid="3" is_user="true"><div class="mes_text"><p>我走过去对他说：<q>“你回来了。”</q>我发现他瘦了。</p></div></div>
+<div class="mes" mesid="4" is_user="true"><div class="mes_text"><p>我发消息:晚安</p></div></div>
+</div><pre id="out"></pre>
+<script>
+const errs = [], toasts = [], inj = {}, fetched = [];
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+console.warn = (...a) => errs.push('WARN ' + a.map((x) => x && x.stack || x).join(' '));
+window.toastr = { info: (m) => toasts.push(m) };
+let vars = {}, saves = 0, played = 0;
+const ext = {};
+const chat = [
+  { mes: '她放下杯子,看向窗外,什么也没说。', name: '阿哲', is_user: false },
+  { mes: '手机亮了一下。\n【微信】阿哲:到家了吗\n【朋友圈】阿哲:今天天气不错', name: '阿哲', is_user: false },
+  { mes: '我低头给他发了条微信：“到家了”，然后收起手机。', name: '小鱼', is_user: true },
+  { mes: '我走过去对他说：“你回来了。”我发现他瘦了。', name: '小鱼', is_user: true },
+  { mes: '我发消息:晚安', name: '小鱼', is_user: true },
+];
+const handlers = {};
+const fmt = (raw) => '<p>' + String(raw).replace(/“([^”]*)”/g, '<q>“$1”</q>').replace(/\n/g, '</p><p>') + '</p>';
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt: (k, t, p, d) => { inj[k] = { t, d }; }, saveMetadataDebounced: () => {}, extensionSettings: ext, saveSettingsDebounced: () => { saves++; }, messageFormatting: fmt, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars;
+window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
+window.getButtonEvent = (n) => 'btn_' + n;
+window.tavern_events = {};
+window.generateRaw = async () => '[文字] 好';
+window.Audio = class { pause() {} play() { played++; return Promise.resolve(); } set src(v) {} addEventListener() {} removeAttribute() {} };
+const J = (o, ok) => Promise.resolve(new Response(JSON.stringify(o), { status: ok === false ? 500 : 200, headers: { 'Content-Type': 'application/json' } }));
+window.fetch = (u, opt) => {
+  u = String(u); fetched.push((opt && opt.method || 'GET') + ' ' + u + (opt && opt.headers && opt.headers['xi-api-key'] ? ' [xi]' : '') + (opt && opt.headers && opt.headers.Authorization ? ' [bearer]' : ''));
+  if (u.includes('/api/files/upload')) return J({}, false);
+  if (u.endsWith('/models')) return J({ data: [{ id: 'model-b' }, { id: 'model-a' }] });
+  if (u.includes('/v2/voices')) return J({ voices: [{ voice_id: 'v1', name: 'Rachel', category: 'premade', labels: { gender: 'female' } }, { voice_id: 'v2', name: 'Adam' }], has_more: false });
+  if (u.includes('/v1/text-to-speech/')) return Promise.resolve(new Response(new Blob(['x'], { type: 'audio/mpeg' }), { status: 200 }));
+  return Promise.reject(new TypeError('blocked ' + u));
+};
+try { localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'main', persona: { 阿哲: '冷淡' }, x: 5 })); } catch (e) { errs.push('LS ' + e); }
+</script>
+<script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const out = [];
+  try {
+    await sleep(300);
+    let R = document.getElementById('myphone-host').shadowRoot;
+    const q = (s) => R.querySelector(s);
+    const click = async (sel) => { const e = q(sel); if (!e) { errs.push('MISSING ' + sel); return; } e.click(); await sleep(80); };
+    const setv = async (sel, v) => { const e = q(sel); if (!e) { errs.push('MISSING ' + sel); return; } if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); await sleep(80); };
+    const fire = (n, ...a) => (handlers[n] || []).forEach((f) => f(...a));
+    out.push('events: ' + Object.keys(handlers).join(','));
+    // --- 1 提示词
+    out.push('inline depth=' + (inj.myphone_inline || {}).d + ' head=' + String((inj.myphone_inline || {}).t).slice(0, 22) + ' hint=' + JSON.stringify((inj.myphone_hint || {}).t));
+    fire('message_received', 0); fire('message_received', 1);
+    fire('message_sent', 2);
+    out.push('hint after phone-ish user msg: ' + !!(inj.myphone_hint || {}).t);
+    fire('generation_ended');
+    out.push('hint after generation: ' + !!(inj.myphone_hint || {}).t);
+    fire('message_sent', 3);
+    out.push('hint after plain user msg: ' + !!(inj.myphone_hint || {}).t);
+    fire('message_sent', 4); fire('generation_ended');
+    await sleep(1200);
+    // --- 1/2 气泡与导入
+    out.push('bubbles per floor: ' + [...document.querySelectorAll('.mes')].map((m) => m.querySelectorAll('.mp-r').length + '/' + m.querySelectorAll('.mp-c').length).join(' '));
+    out.push('floor2 html: ' + document.querySelectorAll('.mes_text')[2].innerHTML.replace(/<span class="mp-av"[\s\S]*?<\/span>/g, '').replace(/ style="[^"]*"/g, '').slice(0, 330));
+    const d = vars.myphone || {};
+    out.push('main chat: ' + JSON.stringify(((d.chats || {}).main || []).map((m) => m.from + ':' + m.text + '@' + m.src)));
+    out.push('contacts: ' + JSON.stringify((d.contacts || []).map((c) => c.name || c.id)));
+    // --- 4 朋友圈人名
+    await click('.home [data-app="pyq"]');
+    const pn = q('.pqn');
+    out.push('pyq name: ' + (pn ? pn.textContent + ' h=' + Math.round(pn.getBoundingClientRect().height) + ' cssH=' + getComputedStyle(pn).height : 'NONE'));
+    await click('[data-act="home"]');
+    // --- 5 上传按钮
+    await click('.home [data-app="set"]');
+    out.push('upload buttons: ' + R.querySelectorAll('.upbtn[data-act="up"]').length + ' insideLabel=' + R.querySelectorAll('label .upbtn').length + ' oldLinks=' + R.querySelectorAll('.upb').length + ' btnH=' + getComputedStyle(q('.upbtn')).paddingTop);
+    // --- 6 拉取模型
+    await click('[data-act="getmodels"][data-k="api"]');
+    out.push('getmodels without url: ' + toasts[toasts.length - 1]);
+    await setv('input[data-set="apiUrl"]', 'https://x.test'); await setv('input[data-set="apiKey"]', 'sk-1');
+    await click('[data-act="getmodels"][data-k="api"]'); await sleep(200);
+    out.push('model list: ' + [...R.querySelectorAll('.plist a')].map((a) => a.textContent).join(','));
+    await click('.plist a');
+    out.push('apiModel now: ' + q('input[data-set="apiModel"]').value);
+    // --- 7 ElevenLabs
+    await setv('select[data-set="ttsProv"]', 'eleven');
+    out.push('el rows: ' + !!q('input[data-set="elKey"]') + ' minimax rows hidden: ' + !q('input[data-set="ttsHost"]'));
+    await setv('input[data-set="elKey"]', 'el-key');
+    await click('[data-act="elpick"][data-k="elVoice"]'); await sleep(200);
+    out.push('voice list: ' + [...R.querySelectorAll('.plist a')].map((a) => a.textContent).join(','));
+    await click('.plist a');
+    out.push('elVoice now: ' + q('input[data-set="elVoice"]').value);
+    await setv('input[data-set="ttsOn"]', true);
+    await click('[data-act="ttstest"]'); await sleep(300);
+    out.push('tts played=' + played + ' last toast=' + toasts[toasts.length - 1]);
+    out.push('fetches: ' + fetched.filter((u) => !u.includes('files/upload')).join(' | '));
+    // --- 3 多端同步
+    await sleep(3200);
+    const sv = ext.myphone || {};
+    out.push('server settings: saved=' + (saves > 0) + ' persona=' + JSON.stringify(sv.persona) + ' elKey=' + sv.elKey + ' hasLocalX=' + ('x' in sv) + ' ts=' + (sv._ts > 0));
+    localStorage.clear();   // 模拟另一台设备: 本机什么都没有, 只有酒馆服务器上的设置
+    await new Promise((res) => { const s = document.createElement('script'); s.src = "../dist/phone.js"; s.onload = res; document.body.appendChild(s); });
+    await sleep(400);
+    R = document.getElementById('myphone-host').shadowRoot;
+    await click('.lock'); await click('.home [data-app="set"]');
+    out.push('new device: persona=' + (q('textarea[data-persona]') || {}).value + ' prov=' + (q('select[data-set="ttsProv"]') || {}).value + ' apiModel=' + (q('input[data-set="apiModel"]') || {}).value);
+  } catch (e) { out.push('FAIL ' + (e.stack || e)); }
+  document.getElementById('out').textContent = 'RESULT\n' + out.join('\n') + '\nERRORS(' + errs.length + ')\n' + errs.join('\n') + '\nEND';
+})();
+</script></body></html>
