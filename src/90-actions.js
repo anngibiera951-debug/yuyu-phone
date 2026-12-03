@@ -217,6 +217,7 @@
     savec: () => { const n = view.querySelector('#cn').value.trim(); if (!n) return toast('请填写名字'); const mem = view.querySelector('#cmem').value.split(/[,，、\s]+/).filter(Boolean); D.contacts.push({ id: uid(), name: n, note: view.querySelector('#cnote').value.trim(), avatar: view.querySelector('#cav').value.trim(), group: mem.length > 0, members: mem }); saveD(); view.querySelectorAll('input,textarea').forEach((e) => { e.value = ''; }); back(); },
     delc: () => { sheet = null; const cid = top().cid; D.contacts = D.contacts.filter((c) => c.id !== cid); delete D.chats[cid]; saveD(); back(); },
     send: () => { const o = top(), e = view.querySelector('#ci'), v = e.value.trim(), cid = o.cid; e.value = ''; if (v) { const q = o.quote; o.quote = null; sendMsg(cid, q ? { type: 'text', text: v, quote: q } : { type: 'text', text: v }); if (q) render(); } else if (isMain()) flushMain(); else reply(cid); },
+    togsum: () => { top().sumOpen = !top().sumOpen; render(); },
     pn: (d) => { panel = panel === d.pn ? '' : d.pn; render(); },
     sg: (d) => { top().g = +d.g; top().q = ''; const e = view.querySelector('#sq'); if (e) e.value = ''; render(); },
     sends: (d) => { sendMsg(top().cid, { type: 'sticker', p: d.p, cap: d.cap }); },

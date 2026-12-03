@@ -159,7 +159,26 @@
       if (again) reply(cid);
     }
   }
-  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m); const c = chatOf(cid); if (c.length > 300) { D.archive = D.archive || {}; D.archive[cid] = (D.archive[cid] || []).concat(c.splice(0, 50)); D.archive[cid] = D.archive[cid].slice(-500); } saveD(); return m; }
+  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m); const c = chatOf(cid); if (c.length > 300) { D.archive = D.archive || {}; D.archive[cid] = (D.archive[cid] || []).concat(c.splice(0, 50)); D.archive[cid] = D.archive[cid].slice(-500); } if (S.autoSum && c.length % 20 === 0) trySummary(cid); saveD(); return m; }
+  /* 智能总结: 每 20 条消息总结一次, 5 次总结后二次总结 */
+  async function trySummary(cid) {
+    if (!S.api || isMain()) return;
+    const c = contact(cid), name = cname(c), chat = chatOf(cid).slice(-20);
+    if (chat.length < 10) return;
+    try {
+      const lines = chat.map((m) => line(m, c)).join('\n');
+      const sum = await ai(`【聊天总结】现在不是写小说。请用 1-2 句话总结下面这段微信聊天的要点(聊了什么、决定了什么、约了什么)。只输出总结本身,不要其他内容。`, lines, true);
+      D.summaries = D.summaries || {}; D.summaries[cid] = D.summaries[cid] || [];
+      D.summaries[cid].push({ text: sum.slice(0, 200), ts: Date.now() });
+      if (D.summaries[cid].length >= 5) {
+        const all = D.summaries[cid].map((s) => s.text).join(' ');
+        const meta = await ai(`【二次总结】现在不是写小说。请把下面这些聊天总结合并成一段更精炼的摘要(100 字以内),保留关键信息。只输出摘要本身,不要其他内容。`, all, true);
+        D.summaries[cid] = [{ text: meta.slice(0, 300), ts: Date.now(), meta: true }];
+      }
+      D.summaries[cid] = D.summaries[cid].slice(-10);
+      saveD();
+    } catch (e) { console.warn('[总结]', e); }
+  }
   let lastSent = '';
   // 只发出去, 不触发回复(收款/送礼之后还想继续说话时用)
   function pushMe(cid, m) { const r = push(cid, Object.assign({ from: 'me' }, m)); refreshChat(); if (isMain()) toMainText(cid, m); return r; }
