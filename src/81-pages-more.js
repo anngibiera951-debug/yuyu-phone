@@ -37,6 +37,23 @@
     if (!arr.length) throw new Error(kind === 'av' ? 'TA 的手机里没有这类记录' : '没有生成出内容,请重试');
     (D.peek[cid] || (D.peek[cid] = {}))[kind] = arr; saveD();
   });
+  /* 随机让 TA 写日记: 15% 概率, 最多 30 分钟触发一次 */
+  let diaryT = 0;
+  function tryDiary() {
+    if (!S.diaryOn || !S.api || Date.now() - diaryT < 1800000) return;
+    if (Math.random() > 0.15) return;
+    diaryT = Date.now();
+    withLoad('peek', async () => {
+      const j = await aiJSON(`【日记】现在不是写小说。请根据「${charName()}」的人设、性格、世界观和当前剧情(包括与${userName()}的关系和最近发生的事),为TA写一篇手机备忘录(日记/随笔/to-do/吐槽等),200 字以内,要符合TA的语气和心境,可以透露TA没说出口的心思。只输出 JSON,不要其他文字:{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}`, '写一篇日记');
+      if (j && j.title && j.content) {
+        const o = D.peek.main || (D.peek.main = {});
+        o.memo = o.memo || [];
+        o.memo.unshift({ title: String(j.title), content: String(j.content), time: String(j.time || hm()) });
+        o.memo.length = Math.min(o.memo.length, 10);
+        saveD();
+      }
+    });
+  }
   /* TA 手机里 TA 自己的朋友圈: 公开的同时出现在你的朋友圈里; "仅自己可见 / 分组可见"的只有偷看 TA 手机才看得到 */
   PEEK.mom = ['朋友圈', ''];
   const genMoms = (cid) => withLoad('peek', async () => {
