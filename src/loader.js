@@ -4,7 +4,7 @@
 (async function () {
   'use strict';
   const win = window.parent && window.parent !== window ? window.parent : window;
-  const PATH = 'gh/miumiukt/yuyu-phone@main/dist/phone.js';
+  const PATH = 'gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js';
   const MIRRORS = ['https://cdn.jsdmirror.com/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdelivr.net/'];
   const CKEY = 'myphone_code_v1';
   const toast = (m) => { try { win.toastr && win.toastr.info(m, '', { timeOut: 4000 }); } catch (e) { /* */ } };
