@@ -77,6 +77,12 @@
   };
   // 最后一条是我发的时, 下面标一行状态: 小手机模式 = 已送达 / 已读(对方正在输入); 正文气泡模式 = 待发到正文 / 已发送
   const seenHtml = (cid) => { const l = chatOf(cid), m = l[l.length - 1]; return m && m.from === 'me' ? `<div class="seen">${isMain() ? (pendMain.length ? '待发到正文' : '已发送') : typing[cid] ? '已读' : '已送达'}</div>` : ''; };
+  const summaryBar = (cid) => {
+    const sums = (D.summaries || {})[cid] || [];
+    if (!sums.length || !S.autoSum) return '';
+    const last = sums[sums.length - 1];
+    return `<div class="sumbar" data-act="togsum" data-open="${top().sumOpen ? '1' : ''}"><b>💬 聊天摘要</b><span>${top().sumOpen ? '▼' : '▶'}</span><div class="sumbox" style="display:${top().sumOpen ? 'block' : 'none'}">${sums.slice().reverse().map((s) => `<p class="${s.meta ? 'meta' : ''}">${esc(s.text)}</p>`).join('')}</div></div>`;
+  };
   const msgsHtml = (cid) => { const c = contact(cid); let last = 0; return chatOf(cid).map((m) => { const t = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; return t + bubble(m, c); }).join('') + seenHtml(cid); };
   P.chat = (o) => {
     const c = contact(o.cid);
@@ -89,12 +95,6 @@
     }
     return `<div class="app chat">${nb(typing[o.cid] ? '对方正在输入…' : esc(cname(c)), '<a data-act="cmenu">···</a>')}<div class="body msgs" id="msgs"${S.chatBg ? ` style="background:url(&quot;${esc(S.chatBg)}&quot;) center/cover"` : ''}>${summaryBar(o.cid)}${msgsHtml(o.cid)}</div>
 ${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.text)}</span><a data-act="qx">✕</a></div>` : ''}<div class="inp"><a class="ib" data-act="pn" data-pn="stk">${sk('<circle cx="24" cy="24" r="16"/><path d="M17 28c2 3.5 12 3.5 14 0M18.5 20v.5M29.5 20v.5"/>')}</a><input id="ci" placeholder="${isMain() && pendMain.length ? `已写好 ${pendMain.length} 条,点 ↑ 发到正文` : ''}" enterkeyhint="send"><a class="ib" data-act="pn" data-pn="plus">${sk('<circle cx="24" cy="24" r="16"/><path d="M24 16v16M16 24h16"/>')}</a><a class="snd rd" data-act="send">${sk('<path d="M24 36V13M14 22l10-10 10 10"/>')}</a></div>${pn}</div>`;
-  };
-  const summaryBar = (cid) => {
-    const sums = (D.summaries || {})[cid] || [];
-    if (!sums.length || !S.autoSum) return '';
-    const last = sums[sums.length - 1];
-    return `<div class="sumbar" data-act="togsum" data-open="${top().sumOpen ? '1' : ''}"><b>💬 聊天摘要</b><span>${top().sumOpen ? '▼' : '▶'}</span><div class="sumbox" style="display:${top().sumOpen ? 'block' : 'none'}">${sums.slice().reverse().map((s) => `<p class="${s.meta ? 'meta' : ''}">${esc(s.text)}</p>`).join('')}</div></div>`;
   };
   function refreshChat() {
     const o = top();
