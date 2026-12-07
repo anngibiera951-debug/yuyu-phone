@@ -19,7 +19,14 @@
     const o = { p: 'call', cid, video: !!video, st: 'in', in: 1, log: [], t0: 0, first: String(say || '').trim() };
     locked = false; panel = ''; sheet = null; go(o);
     notify(cname(contact(cid)) + ': ' + (video ? '邀请你视频通话' : '邀请你语音通话'), cid);
-    const iv = win.setInterval(() => { if (o.st !== 'in') return win.clearInterval(iv); ping(true); }, 1800);
+    // 铃声: 设置了来电铃声就循环播放到接听/挂断, 否则每隔两秒"叮咚"一次; 震动同步
+    let ra = null, n = 0;
+    if (S.sound && S.ring) playTone('ring', true).then((a) => { ra = a; if (a && o.st !== 'in') a.pause(); });
+    const iv = win.setInterval(() => {
+      if (o.st !== 'in') { win.clearInterval(iv); if (ra) { try { ra.pause(); } catch (e) { /* */ } } return; }
+      if (++n % 5) return;
+      if (ra) vibe([220, 120, 220]); else ping(true);
+    }, 400);
     setTimeout(() => {
       if (o.st !== 'in') return;
       o.st = 'miss'; const i = nav.indexOf(o); if (i > 0) nav.splice(i, 1);

@@ -75,13 +75,25 @@
     push(cid, { from: 'sys', type: 'text', text: t }); refreshChat();
     if (isMain()) { pendMain.push('〔手机〕' + t); pendHint(); }
   }
-  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl'];
+  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
   const A = {
     toggle: () => toggle(),
     tr: (d) => { if (TR.has(d.id)) TR.delete(d.id); else TR.add(d.id); render(); },
     gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
+    zoom: (d, el) => zoomImg(el.currentSrc || el.src),
+    setsec: (d) => go({ p: 'set', id: d.s }),
+    upaud: (d) => pickFile('audio/*', async (f) => {
+      if (f.size > 3 * 1024 * 1024) return toast('音频太大了,请选 3MB 以内的');
+      await IDB.run('readwrite', (s) => s.put(f, 'aud_' + d.k));
+      Object.keys(audUrl).forEach((x) => { if (x.startsWith(d.k)) delete audUrl[x]; });
+      S[d.k] = 'local:' + f.name; saveS(); render(); toast('已设置(只保存在这台设备上)');
+    }),
+    tonetest: (d) => {
+      if (d.k === 'vib') { if (!win.navigator.vibrate) return toast('这个浏览器不支持震动(iPhone 上的浏览器都不支持)'); try { win.navigator.vibrate([220, 120, 220]); } catch (e) { /* */ } return toast('已发出震动(电脑上不会有感觉)'); }
+      playTone(d.k, false, 8000).then((a) => { if (a) return; beep(true); toast(S[d.k] ? '这个音频放不出来(文件不在这台设备上或链接失效),先用默认声音' : '当前是默认声音'); });
+    },
     // 群聊里点成员名字 = @TA
     at: (d) => { const e = view.querySelector('#ci'); if (!e || top().p !== 'chat') return; e.value = (e.value ? e.value.replace(/\s*$/, ' ') : '') + '@' + d.n + ' '; e.focus(); },
     rwho: () => { const c = contact(top().cid); sheet = `<h3>这一次让谁来回复?</h3><div class="wrap">${(c.members || []).map((n) => `<a data-act="rgo" data-n="${esc(n)}">${esc(n)}</a>`).join('')}<a data-act="closesheet">取消</a></div>`; render(); },
@@ -133,7 +145,7 @@
     pqr: (d) => { const p = feed('pyq').posts.find((x) => x.id === d.id), c = p && p.comments[+d.i]; if (!c || c.me) return; ask('回复 ' + esc(c.user), ['说点什么…'], (v) => addCmt('pyq', p, v, c.user)); },
     cre: (d) => { const o = top(), p = feed(o.app).posts.find((x) => x.id === o.id), c = p && p.comments[+d.i]; if (!c || c.me) return; o.to = c.user; render(); const e = view.querySelector('#cmi'); if (e) e.focus(); },
     cnow: () => { const o = top(), p = feed(o.app).posts.find((x) => x.id === o.id); if (p) genComments(o.app, p, (p.comments.filter((c) => c.me && c.wait).pop() || {}).text); },
-    genimg: (d) => { const p = feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === d.id); if (!p) return; if (!S.imgUrl) return toast('先在设置 → 生图 里填接口'); postImg(p); },
+    genimg: (d) => { const p = feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === d.id); if (!p) return; if (!imgOn()) return toast('先在设置 → 生图 里填接口'); postImg(p); },
     cimg: () => { const o = top(); pickImg(1080, (u) => { o.img = u; render(); }); },
     od: (d) => { const cid = top().cid, m = cid && chatOf(cid).find((x) => x.id === d.id); if (!m || m.from === 'me' || m.kind !== 'ask' || m.status !== 'pending') return; sheet = `<h3>帮 ${esc(cname(contact(cid)))} 付款 ¥${money(m.price)}<br><small style="font-weight:400;color:#888">${esc(m.name)}</small></h3><div><a data-act="odno" data-id="${m.id}">拒绝</a><a class="ok" data-act="odpay" data-id="${m.id}">付款</a></div>`; render(); },
     odpay: (d) => { sheet = null; settleOd(top().cid, d.id, true); render(); },
@@ -253,6 +265,7 @@
     closesheet: () => { sheet = null; render(); },
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
+      if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
       const img = d.k === 'img', tts = d.k === 'tts', base = img ? S.imgUrl : tts ? (isEl() ? S.elHost : S.ttsHost) : S.apiUrl;
       if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
@@ -364,7 +377,7 @@
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
-    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
+    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
     const was = inlineOn();

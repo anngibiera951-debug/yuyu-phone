@@ -15,7 +15,7 @@
   const adultX = () => '这里的 X 以成人向内容为主(七成以上):福利姬/约拍账号、深夜发言、擦边自拍配文、性话题吐槽、评论区调情和开黄腔,可以直白。硬性要求:涉及的所有人物都必须是成年人,不得涉及未成年人或在校学生,设定里未成年的角色不得出现在这类帖子里';
   const genFeed = (app) => withLoad(app, async () => {
     const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
-    const canImg = !!S.imgUrl;
+    const canImg = imgOn();
     const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
     const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
@@ -72,7 +72,61 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     } catch (e) { /* 传不上去就直接用原数据 */ }
     return data;
   }
+  /* NovelAI 生图。返回的是 zip 压缩包, 里面是 png。
+     填了 Token: 浏览器直接请求 NovelAI(被跨域拦截时走酒馆的 CORS 代理); 没填: 走酒馆自带的 NovelAI 接口, 用酒馆里保存的密钥 */
+  async function unzipFirst(buf, ext) {
+    const u = new Uint8Array(buf), dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+    let e = -1;
+    for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('NovelAI 返回的不是图片压缩包');
+    let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+    for (let k = 0; k < n && p + 46 <= u.length; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = new win.TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+      if (name.toLowerCase().endsWith(ext)) {
+        const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u.subarray(ds, ds + csize);
+        if (method === 0) return raw;
+        if (method !== 8) throw new Error('压缩包格式不支持');
+        const st = new win.Blob([raw]).stream().pipeThrough(new win.DecompressionStream('deflate-raw'));
+        return new Uint8Array(await new win.Response(st).arrayBuffer());
+      }
+      p += 46 + nl + xl + cl;
+    }
+    throw new Error('NovelAI 返回的压缩包里没有图片');
+  }
+  const NAIM = ['nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-4-full', 'nai-diffusion-4-curated-preview', 'nai-diffusion-3', 'nai-diffusion-furry-3'];
+  async function genNai(prompt) {
+    const [w, h] = String(S.naiSize || '832x1216').split(/[x×*]/i).map((x) => parseInt(x, 10) || 0);
+    const o = {
+      prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt, model: S.naiModel || NAIM[0],
+      // 负面提示词末尾固定带上排除未成年形象的词, 不随设置改变
+      negative_prompt: (String(S.naiNeg || '').trim() || 'lowres, bad anatomy, bad hands, worst quality, jpeg artifacts, blurry, text, watermark') + ', child, loli, shota',
+      width: w || 832, height: h || 1216, scale: +S.naiScale || 5, steps: Math.max(1, Math.min(50, Math.round(+S.naiSteps) || 28)), sampler: S.naiSampler || 'k_euler_ancestral', scheduler: 'karras', seed: Math.floor(Math.random() * 4294967295),
+    };
+    const key = String(S.naiKey || '').trim();
+    if (!key) {
+      const r = await win.fetch('/api/novelai/generate-image', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify(o) });
+      if (!r.ok) throw new Error(r.status === 400 ? '酒馆里没有保存 NovelAI 密钥:在设置 → 生图里填 Token,或先在酒馆的 API 连接里连一次 NovelAI' : `NovelAI 生图失败(${r.status}),具体原因看酒馆后台窗口`);
+      const b64 = (await r.text()).trim();
+      if (b64.length < 80) throw new Error('NovelAI 没有返回图片');
+      return uploadData('data:image/png;base64,' + b64);
+    }
+    const body = { action: 'generate', input: o.prompt, model: o.model, parameters: {
+      params_version: 3, prefer_brownian: true, negative_prompt: o.negative_prompt, height: o.height, width: o.width, scale: o.scale, seed: o.seed, sampler: o.sampler, noise_schedule: o.scheduler, steps: o.steps, n_samples: 1,
+      ucPreset: 0, qualityToggle: false, add_original_image: false, controlnet_strength: 1, deliberate_euler_ancestral_bug: false, dynamic_thresholding: false, legacy: false, legacy_v3_extend: false, sm: false, sm_dyn: false, uncond_scale: 1, skip_cfg_above_sigma: null,
+      use_coords: false, characterPrompts: [], reference_image_multiple: [], reference_information_extracted_multiple: [], reference_strength_multiple: [],
+      v4_negative_prompt: { caption: { base_caption: o.negative_prompt, char_captions: [] } },
+      v4_prompt: { caption: { base_caption: o.prompt, char_captions: [] }, use_coords: false, use_order: true },
+    } };
+    const r = await xfetch('https://image.novelai.net/ai/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`NovelAI 生图失败 ${r.status}${r.status === 401 ? '(Token 不对或已失效)' : r.status === 402 ? '(需要订阅或点数不足)' : ''} ${(await r.text().catch(() => '')).slice(0, 120)}`);
+    const png = await unzipFirst(await r.arrayBuffer(), '.png');
+    const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: 'image/png' })); });
+    return uploadData(data);
+  }
   async function genImage(prompt) {
+    if (S.imgProv === 'nai') return genNai(prompt);
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');
     let url = S.imgUrl.trim().replace(/\/+$/, '');
     if (!/\/images\/generations$/.test(url)) url += (/\/v\d+$/.test(url) ? '' : '/v1') + '/images/generations';

@@ -1,0 +1,92 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>晚自习结束了。</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v17 冒烟测试: 设置分区、图片点击放大、NovelAI 生图(直连 zip / 走酒馆接口)、自定义来电铃声 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, imgProv: 'nai', naiKey: 'pst-test', imgStyle: 'masterpiece', ring: 'https://x.test/ring.mp3', _ts: 1 }));
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const post = (id, c) => ({ id, author: '阿哲', title: '', content: c, tags: [], emoji: '🌅', likes: 1, likers: [], comments: [], pic: '海边的晚霞', img: 'sunset, beach, 1girl', imgUrl: '', ts: Date.now() });
+let vars = { myphone: { memos: [], balance: 5200, bills: [], contacts: [{ id: 'main' }], chats: {}, tchats: {}, cmoms: {}, feeds: { x: { posts: [post('p1', 'first'), post('p2', 'second')] } }, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [] } };
+const reqs = [], audios = [];
+const chat = [{ mes: '晚自习结束了。', name: '阿哲', is_user: false }];
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({ 'Content-Type': 'application/json' }), setExtensionPrompt() {}, saveMetadataDebounced() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + r + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars;
+window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = () => {}; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => '[文字] 在呢\n[来电] 喂,听得到吗';
+window.Audio = class { constructor(u) { this.src = u || ''; this.paused = true; audios.push(this); } pause() { this.paused = true; } play() { this.paused = false; return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+// 造一个只含 image_0.png 的 zip(deflate 压缩), 和 NovelAI 返回的格式一样
+async function makeZip(bytes, name) {
+  const comp = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const nm = new TextEncoder().encode(name), lh = new Uint8Array(30 + nm.length), cd = new Uint8Array(46 + nm.length), eo = new Uint8Array(22);
+  const L = new DataView(lh.buffer), C = new DataView(cd.buffer), E = new DataView(eo.buffer);
+  L.setUint32(0, 0x04034b50, true); L.setUint16(8, 8, true); L.setUint32(18, comp.length, true); L.setUint32(22, bytes.length, true); L.setUint16(26, nm.length, true); lh.set(nm, 30);
+  C.setUint32(0, 0x02014b50, true); C.setUint16(10, 8, true); C.setUint32(20, comp.length, true); C.setUint32(24, bytes.length, true); C.setUint16(28, nm.length, true); C.setUint32(42, 0, true); cd.set(nm, 46);
+  E.setUint32(0, 0x06054b50, true); E.setUint16(8, 1, true); E.setUint16(10, 1, true); E.setUint32(12, cd.length, true); E.setUint32(16, lh.length + comp.length, true);
+  return new Blob([lh, comp, cd, eo]);
+}
+const pngBytes = Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0));
+window.fetch = async (u, opt) => {
+  u = String(u); reqs.push({ u, body: opt && opt.body ? JSON.parse(opt.body) : null, auth: opt && opt.headers && opt.headers.Authorization });
+  if (u.includes('image.novelai.net')) return new Response(await makeZip(pngBytes, 'image_0.png'), { status: 200 });
+  if (u.includes('/api/novelai/generate-image')) return new Response(PNG, { status: 200 });
+  throw new TypeError('blocked ' + u);
+};
+</script>
+<script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(800);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const setv = (s, v) => { const e = q(s); if (!e) return false; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+    // 1. 设置分区
+    click('[data-app=set]'); await sleep(80);
+    log('SET sections=' + qa('.srow').map((r) => r.querySelector('b').textContent).join('/') + ' inputsOnRoot=' + qa('input').length);
+    click('[data-act=setsec][data-s=img]'); await sleep(80);
+    log('SET img title=' + q('.nb b').textContent + ' nai rows=' + !!q('input[data-set=naiKey]') + ' openai rows hidden=' + !q('input[data-set=imgUrl]') + ' otherSectionsHidden=' + !q('input[data-set=nick]'));
+    click('[data-act=getmodels][data-k=img]'); await sleep(80);
+    log('NAI models=' + qa('.plist a').length); click('[data-act=closesheet]'); await sleep(50);
+    click('[data-act=back]'); await sleep(50); log('SET back -> list=' + (qa('.srow').length > 5));
+    click('[data-act=setsec][data-s=all]'); await sleep(80); log('SET all: nick=' + !!q('input[data-set=nick]') + ' keyLocal=' + !!q('input[data-set=keyLocal]') + ' h4=' + qa('.form h4').length);
+    // 2. NovelAI 直连(zip) + 点击放大
+    await home(); click('[data-app=x]'); await sleep(80);
+    click('.pph[data-id=p1]'); await sleep(1500);
+    const r1 = reqs.find((r) => r.u.includes('image.novelai.net')) || {};
+    const im = q('.pimg');
+    log('NAI direct: auth=' + r1.auth + ' model=' + (r1.body || {}).model + ' input=' + (r1.body || {}).input + ' size=' + ((r1.body || {}).parameters || {}).width + 'x' + ((r1.body || {}).parameters || {}).height + ' v4=' + ((((r1.body || {}).parameters || {}).v4_prompt || {}).caption || {}).base_caption + ' negTail=' + String(((r1.body || {}).parameters || {}).negative_prompt).slice(-18));
+    log('NAI image shown=' + !!im + ' isPng=' + (im ? im.src.startsWith('data:image/png;base64,' + PNG.slice(0, 20)) : '-') + ' lastToast=' + (toasts[toasts.length - 1] || ''));
+    if (im) im.click(); await sleep(50);
+    const z = document.getElementById('myphone-zoom');
+    log('ZOOM overlay=' + !!z + ' img=' + !!(z && z.querySelector('img').src) + ' save=' + !!(z && z.querySelector('a[download]')));
+    if (z) z.click(); await sleep(30); log('ZOOM closed=' + !document.getElementById('myphone-zoom'));
+    // 3. NovelAI 走酒馆接口(不填 Token)
+    await home(); click('[data-app=set]'); await sleep(50); click('[data-act=setsec][data-s=img]'); await sleep(50);
+    setv('input[data-set=naiKey]', ''); setv('input[data-set=naiSize]', '1216x832'); await sleep(50);
+    await home(); click('[data-app=x]'); await sleep(80); click('.pph[data-id=p2]'); await sleep(1500);
+    const r2 = reqs.find((r) => r.u.includes('/api/novelai/generate-image')) || {};
+    log('NAI via tavern: called=' + !!r2.u + ' prompt=' + (r2.body || {}).prompt + ' size=' + (r2.body || {}).width + 'x' + (r2.body || {}).height + ' images=' + qa('.pimg').length);
+    // 4. 来电铃声
+    await home(); click('[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    q('#ci').value = '在吗'; click('[data-act=send]'); await sleep(5000);
+    const ra = audios.find((a) => a.src.includes('ring.mp3'));
+    log('RING screen=' + ((q('.call .cst') || {}).textContent || '(none)') + ' audio=' + !!ra + ' loop=' + (ra && ra.loop) + ' playing=' + (ra && !ra.paused));
+    click('[data-act=callok]'); await sleep(900);
+    log('RING after accept stopped=' + (ra && ra.paused));
+    click('[data-act=hang]'); await sleep(100);
+    // 5. 试听
+    await home(); click('[data-app=set]'); await sleep(50); click('[data-act=setsec][data-s=noti]'); await sleep(50);
+    log('NOTI rows: tone=' + !!q('input[data-set=tone]') + ' ring=' + (q('input[data-set=ring]') || {}).value + ' upaud=' + qa('[data-act=upaud]').length + ' vib=' + !!q('input[data-set=vib]'));
+    click('[data-act=tonetest][data-k=tone]'); await sleep(200); log('TONE test toast=' + toasts[toasts.length - 1]);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none'));
+  log('END');
+})();
+</script></body></html>
