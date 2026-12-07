@@ -43,7 +43,7 @@
     if (b) b.scrollTop = o.p === 'chat' || o.p === 'call' || o.p === 'tchat' ? b.scrollHeight : pg === view.dataset.pg ? sc : 0;
     const wp = locked && S.lock && S.lockBg ? S.lockBg : S.wall; $('.scr').style.backgroundImage = wp ? `url("${String(wp).replace(/"/g, '%22')}")` : '';
     const h = new Date().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
-    $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (locked && S.lock));
+    $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (o.p === 'set' && S.iconGlass !== false) || (locked && S.lock));
     $('.scr').style.setProperty('--bubble-me', S.bubbleColor || '#95ec69');
     tick(); badge(); charm();
   }

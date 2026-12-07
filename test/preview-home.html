@@ -12,3 +12,7 @@ window.eventOn = () => {}; window.getButtonEvent = (n) => 'btn_' + n; window.tav
 window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
 window.fetch = () => Promise.reject(new TypeError('blocked'));
 </script><script src="../dist/phone.js"></script></body></html>
+<script>
+/* ?set = 打开设置首页; ?set&sec=look = 打开某个设置分区 */
+setTimeout(() => { const r = document.getElementById('myphone-host').shadowRoot, m = /sec=(\w+)/.exec(location.search); if (/set/.test(location.search)) { r.querySelector('[data-app=set]').click(); if (m) setTimeout(() => r.querySelector('[data-act=setsec][data-s=' + m[1] + ']').click(), 100); } }, 600);
+</script>
