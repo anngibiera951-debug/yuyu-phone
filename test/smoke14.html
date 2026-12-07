@@ -1,0 +1,62 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>晚自习结束了。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>手机震了一下。</p><p>【微信】沈砚→学园:今晚开会</p><p>【微信】周屿→学园:[表情]开心</p><p>【微信】周屿:你到哪了</p></div></div>
+</div><pre id="out"></pre>
+<script>
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+window.toastr = { info() {} };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, cast: { 学园: ['沈砚', '周屿'] }, _ts: 1 }));
+let vars = {}; const calls = [];
+const chat = [
+  { mes: '晚自习结束了。', name: '学园', is_user: false },
+  { mes: '手机震了一下。\n【微信】沈砚→学园:今晚开会\n【微信】周屿→学园:[表情]开心\n【微信】周屿:你到哪了', name: '学园', is_user: false },
+];
+const handlers = {};
+const fmt = (raw) => '<p>' + String(raw).replace(/\n/g, '</p><p>') + '</p>';
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '学园', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt: (k, t) => { window['inj_' + k] = t; }, saveMetadataDebounced: () => {}, extensionSettings: {}, saveSettingsDebounced: () => {}, messageFormatting: fmt, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars;
+window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
+window.getButtonEvent = (n) => 'btn_' + n;
+window.tavern_events = {};
+// 模拟"只回流式"的中转: 非流式请求抛出和用户截图里一样的错误
+window.generateRaw = async (cfg) => {
+  calls.push(cfg.should_stream ? 'stream' : 'plain');
+  if (!cfg.should_stream) throw new SyntaxError(`Failed to execute 'close' on 'ReadableStreamDefaultController': Unexpected token 'd', "data: {"id"... is not valid JSON`);
+  window.lastSys = JSON.stringify(cfg.ordered_prompts || cfg.injects || '');
+  return '沈砚: [文字] 来了\n周屿: [表情] 开心\n(他笑了笑)';
+};
+window.Audio = class { pause() {} play() { return Promise.resolve(); } set src(v) {} addEventListener() {} removeAttribute() {} };
+window.fetch = (u) => Promise.reject(new TypeError('blocked ' + u));
+</script>
+<script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(600);
+    (handlers['message_received'] || []).forEach((f) => f(1));
+    await sleep(1200);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    let D = vars.myphone || {};
+    const main = (D.contacts || []).find((c) => c.id === 'main') || {};
+    log('CAST main.group=' + !!main.group + ' members=' + (main.members || []).join('/') + ' contacts=' + (D.contacts || []).map((c) => c.name || 'main').join('/'));
+    const gm = ((D.chats || {}).main || []).map((m) => (m.who || m.from) + ':' + (m.text || m.type));
+    const zy = (D.contacts || []).find((c) => c.name === '周屿'), pm = zy ? ((D.chats || {})[zy.id] || []).map((m) => m.from + ':' + m.text) : [];
+    log('INLINE group=' + gm.join(' | ') + ' ;; private(周屿)=' + pm.join(' | ') + ' ;; bubbles=' + document.querySelectorAll('#chat .mp-r').length);
+    log('PROMPT hasGroupHint=' + /发言人→群名/.test(window.inj_myphone_inline || '') + ' hasCast=' + /这里有多个角色:沈砚、周屿/.test(window.inj_myphone_inline || ''));
+    click('[data-app=wx]'); await sleep(100); click('[data-act=chat][data-cid=main]'); await sleep(100);
+    const ci = q('#ci'); if (ci) { ci.value = '大家好'; click('[data-act=send]'); }
+    await sleep(6000);
+    D = vars.myphone || {};
+    const after = ((D.chats || {}).main || []).slice(gm.length).map((m) => (m.who || m.from) + ':' + (m.text || m.type));
+    log('STREAM calls=' + calls.join(',') + ' aiStream=' + JSON.parse(localStorage.getItem('myphone_settings_v1')).aiStream + ' reply=' + after.join(' | '));
+    log('LOCK ' + /这些角色\(沈砚、周屿\)必须各自严格符合/.test(window.lastSys || '') + ' title=' + ((q('.chat .nb b') || {}).textContent || ''));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none'));
+  log('END');
+})();
+</script></body></html>

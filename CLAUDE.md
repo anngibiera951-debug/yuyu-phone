@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1   # 生成 dist/
 cd test && timeout 100 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --allow-file-access-from-files --virtual-time-budget=40000 --dump-dom "file:///$(pwd -W)/smoke13.html" 2>/dev/null | sed -n '/RESULT/,/END/p'
 ```
 
-发布：改 `src` → 改 `99-boot.js` 的版本号和 `95-inline.js` 的诊断号 → 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
+发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新)→ 改 `99-boot.js` 的版本号和 `95-inline.js` 的诊断号 → 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
 
 ## 约定
 

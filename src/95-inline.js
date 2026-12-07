@@ -1,5 +1,12 @@
   /* ---------- 正文中插气泡/帖子:一行一条,【平台】名字:内容 ---------- */
   // 参考柏柏的提示词结构: 用标签包裹, 强调"涉及时应按格式输出"而不是"大概率不需要"
+  // 多人卡/群聊: 示例里用第一个角色的名字; 有群聊时告诉正文的 AI 群消息怎么写
+  const egName = () => cast()[0] || charName();
+  const groupHint = () => {
+    const gs = D ? D.contacts.filter((c) => c.group && (c.members || []).length) : [], cs = cast();
+    return (cs.length > 1 ? `\n这里有多个角色:${cs.join('、')}。他们各自用自己的名字发消息,不要用"${charName()}"当发送人。\n` : '')
+      + (gs.length ? `\n微信群里的消息,名字写成"发言人→群名"。现有群聊:${gs.map((g) => `「${cname(g)}」(成员:${g.members.join('、')}、${userName()})`).join(';')}\n【微信】${gs[0].members[0]}→${cname(gs[0])}:内容\n` : '');
+  };
   const inlinePrompt = () => `<手机聊天格式>
 ## 消息聊天
 在正文中涉及手机聊天消息时,应按照以下格式输出,每一条单独写成一行:
@@ -8,19 +15,19 @@
 
 示例:
 【微信】${userName()}:你好
-【微信】${charName()}:到家了吗
+【微信】${egName()}:到家了吗
 【小红书】吃瓜路人甲:这也太甜了吧
 
-不是和${userName()}聊、而是${charName()}和别人(NPC)之间的微信,名字写成"发送人→接收人":
-【微信】某NPC→${charName()}:明天还来吗
-【微信】${charName()}→某NPC:看情况
-
+不是和${userName()}聊、而是${egName()}和别人(NPC)之间的微信,名字写成"发送人→接收人":
+【微信】某NPC→${egName()}:明天还来吗
+【微信】${egName()}→某NPC:看情况
+${groupHint()}
 X 上的内容用英文写,并在同一行后面加 || 和中文翻译:
 【X】night_owl:what a day || 真是漫长的一天
 
 ## 特殊消息格式
 微信的内容还可以写成:
-[表情]开心、[语音]内容、[转账]金额、[红包]金额|祝福、[位置]地点、[图片]描述、[外卖]商品|价格|备注、[购物]商品|价格|备注(${charName()}按人设可能主动给${userName()}点外卖/买东西${S.shopAdult ? ',成年人之间也可以是情趣用品等暧昧礼物' : ''})、[代付]商品|价格(请对方代付)、[收款] / [退回](收下或退回对方的转账)
+[表情]开心、[语音]内容、[转账]金额、[红包]金额|祝福、[位置]地点、[图片]描述、[外卖]商品|价格|备注、[购物]商品|价格|备注(${egName()}按人设可能主动给${userName()}点外卖/买东西${S.shopAdult ? ',成年人之间也可以是情趣用品等暧昧礼物' : ''})、[代付]商品|价格(请对方代付)、[收款] / [退回](收下或退回对方的转账)
 
 特殊消息均为独立消息,不可多个特殊消息合并为一条,也不可附带文字消息内容
 
@@ -103,7 +110,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const app = APPS[appName.toLowerCase()];
     if (!app || !name || !text) return null;
     const me = isMe(name), c = D.contacts.find((x) => cname(x) === name);
-    const src = me ? S.myAvatar || userAvatar() : name === charName() ? cavatar(contact('main')) : (c && c.avatar) || '';
+    const src = me ? S.myAvatar || userAvatar() : name === charName() ? cavatar(contact('main')) : (c && cavatar(c)) || '';
     const avh = `<span class="mp-av" style="overflow:hidden;position:relative;flex:none">${src ? `<img src="${esc(src)}" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover">` : ''}${esc(name.slice(0, 1))}</span>`;
     const vis = 'style="display:flex!important;visibility:visible!important;opacity:1!important"';
     let zh = ''; if (app === 'x') { const k = text.split(/\s*(?:\|\||｜｜)\s*/); if (k[1]) { text = k[0]; zh = k.slice(1).join(' '); } }
@@ -218,7 +225,16 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const ch = charName();
     items.filter((it) => it.app !== 'wx').forEach((it) => { const k = it.app === 'x' ? it.text.split(/\s*(?:\|\||｜｜)\s*/) : [it.text]; const p = normPost({ author: it.name, content: k[0], zh: k.slice(1).join(' '), likes: fakeN(it.text) }); p.src = id; p.mine = isMe(it.name); feed(it.app).posts.unshift(p); });
     let actNo = 0;
-    runSplit(items.filter((it) => it.app === 'wx'), (it) => it.name, (it) => it.to).forEach((run) => {
+    // 发到群里的消息("发言人→群名"): 直接进对应的群聊, 不参与下面的一对一分段
+    const grpOf = (it) => { if (!it.to) return null; const k = it.to.replace(/^群(?:聊)?[:：]?\s*/, ''); return D.contacts.find((x) => x.group && (cname(x) === it.to || cname(x) === k)) || null; };
+    items.filter((it) => it.app === 'wx' && grpOf(it)).forEach((it) => {
+      const g = grpOf(it), msg = parseReply(it.text, it.name)[0], me = isMe(it.name);
+      if (!msg || msg.act) return;
+      if (me && chatOf(g.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, g) === line(Object.assign({ from: 'me' }, msg), g))) return;
+      push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg));
+      if (!me) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
+    });
+    runSplit(items.filter((it) => it.app === 'wx' && !grpOf(it)), (it) => it.name, (it) => it.to).forEach((run) => {
       const own = runOwner(run.set);
       const other = [...run.set].find((n) => !isMe(n));
       run.items.forEach((it) => {
@@ -273,7 +289,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #19', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #20', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }

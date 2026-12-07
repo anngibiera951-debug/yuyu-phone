@@ -1,4 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
+   yuyu-build:14 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -22,7 +23,13 @@
   const hm = (t) => { const d = new Date(t || Date.now()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const toast = (m) => { try { win.toastr && win.toastr.info(m, '', { timeOut: 2500 }); } catch (e) { /* */ } };
   const ctx = () => { try { return win.SillyTavern.getContext(); } catch (e) { return {}; } };
-  const charName = () => { try { const f = fn('getCurrentCharacterName'); const n = f && f(); if (n) return n; } catch (e) { /* */ } return ctx().name2 || '对方'; };
+  // 酒馆的群聊(多张角色卡在一个聊天里): 取当前群和成员
+  const stGroup = () => { try { const c = ctx(); if (!c.groupId) return null; return (c.groups || []).find((g) => String(g.id) === String(c.groupId)) || null; } catch (e) { return null; } };
+  const stChar = (name) => { try { return (ctx().characters || []).find((x) => x && x.name === name) || null; } catch (e) { return null; } };
+  const thumb = (a) => (a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : '');
+  // 多人: 酒馆群聊的成员; 或设置里给当前这张"多人卡"写的角色名单
+  const cast = () => { try { const g = stGroup(); if (g) { const cs = ctx().characters || []; return (g.members || []).map((a) => { const x = cs.find((y) => y && y.avatar === a); return x && x.name; }).filter(Boolean); } return (((S.cast || {})[charName()]) || []).slice(); } catch (e) { return []; } };
+  const charName = () => { const g = stGroup(); if (g && g.name) return g.name; try { const f = fn('getCurrentCharacterName'); const n = f && f(); if (n) return n; } catch (e) { /* */ } return ctx().name2 || '对方'; };
   const userName = () => S.nick || ctx().name1 || '我';
   const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
   const userAvatar = () => { const i = doc.querySelector('#user_avatar_block .avatar-container.selected img'); return (i && i.getAttribute('src')) || ''; };
@@ -88,7 +95,20 @@
     try { d = fn('getVariables')({ type: 'chat' }).myphone; } catch (e) { /* */ }
     D = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d)) : {});
     if (!D.contacts.find((c) => c.id === 'main')) D.contacts.unshift({ id: 'main' });
+    ensureCast();
     dChat = chatId();
+  }
+  // 多人卡/酒馆群聊: 主聊天变成群聊(成员=卡里的角色), 并给每个角色建一个单独的联系人
+  function ensureCast() {
+    if (!D) return false;
+    const names = cast(), main = D.contacts.find((c) => c.id === 'main'); let ch = false;
+    if (names.length > 1) {
+      if (!main.group || String(main.members) !== String(names)) { main.group = true; main.members = names.slice(); main.castG = 1; ch = true; }
+      names.forEach((n) => { if (!D.contacts.some((c) => c.id !== 'main' && c.name === n)) { D.contacts.push({ id: uid(), name: n, note: '', cast: 1 }); ch = true; } });
+    } else if (main.castG) { delete main.group; delete main.members; delete main.castG; ch = true; }
+    const before = D.contacts.length;
+    D.contacts = D.contacts.filter((c) => !(c.cast && !names.includes(c.name) && !(D.chats[c.id] || []).length));
+    return ch || before !== D.contacts.length;
   }
   let saveT = 0;
   // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
@@ -103,7 +123,7 @@
   function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
-  const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : '');
+  const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : cast().includes(c.name) ? thumb((stChar(c.name) || {}).avatar) : '');
   const chatOf = (id) => D.chats[id] || (D.chats[id] = []);
   const bill = (title, amount) => { D.balance = +money(D.balance + amount); D.bills.unshift({ title, amount, ts: Date.now() }); D.bills.length = Math.min(D.bills.length, 60); };
 

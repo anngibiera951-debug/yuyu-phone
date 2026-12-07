@@ -81,7 +81,8 @@
   const A = {
     toggle: () => toggle(),
     tr: (d) => { if (TR.has(d.id)) TR.delete(d.id); else TR.add(d.id); render(); },
-    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div>${isMain() ? '' : '<a data-act="regen">重新回复</a>'}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
+    gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
+    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div>${isMain() ? '' : '<a data-act="regen">重新回复</a>'}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
     // 撤掉 TA 最近这一轮回复(已收款的转账、已付的代付除外), 重新生成
     regen: () => {
       sheet = null; const cid = top().cid, l = chatOf(cid);
@@ -346,6 +347,7 @@
     const t = e.target;
     if (t.id === 'pf') return;
     if (t.dataset.bal != null) { D.balance = +money(t.value); saveD(); return; }
+    if (t.dataset.cast != null) { const l = [...new Set(t.value.split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean))]; S.cast = S.cast || {}; if (l.length) S.cast[charName()] = l; else delete S.cast[charName()]; saveS(); ensureCast(); saveD(); render(); return; }
     if (t.dataset.persona != null) { S.persona = S.persona || {}; S.persona[charName()] = t.value.trim(); saveS(); return; }
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();

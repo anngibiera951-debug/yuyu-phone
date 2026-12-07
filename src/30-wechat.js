@@ -112,7 +112,7 @@
     typing[cid] = 1; refreshChat(); island();
     const c = contact(cid), name = cname(c);
     try {
-      const sys = `【手机微信模式】现在不是写小说。${userName()}正在用手机微信${c.group ? `在群聊「${name}」里聊天,群成员:${c.members.join('、')}` : `和「${name}」聊天`}${c.id !== 'main' && c.note ? `(设定:${c.note})` : ''}。你只扮演${c.group ? '这些群成员(可以多人发言、互相接话)' : `「${name}」`},结合人设、世界观和当前剧情回复微信。
+      const sys = `【手机微信模式】现在不是写小说。${userName()}正在用手机微信${c.group ? `在群聊「${name}」里聊天,群成员:${c.members.join('、')}` : `和「${name}」聊天`}${c.id !== 'main' && c.note ? `(设定:${c.note})` : ''}${!c.group && castNote(name) ? `(${castNote(name)})` : ''}。${c.group && stGroup() ? '群成员人设:\n' + c.members.map((n) => castNote(n).slice(0, 600)).filter(Boolean).join('\n') + '\n' : ''}你只扮演${c.group ? '这些群成员(可以多人发言、互相接话)' : `「${name}」`},结合人设、世界观和当前剧情回复微信。
 输出规则:每行一条消息,${c.group ? '行首先写"发言人名字: "再写标签' : '行首必须带标签'},可用标签:
 [文字] 内容
 [表情] 表情含义(如:开心、哭、生气、抱抱、亲亲、爱你、无语、害羞、委屈、晚安、谢谢、疑问、震惊、好的、不要、饿、困、想你、撒娇、得意${S.myStickers.length ? '、' + S.myStickers.slice(0, 40).map((s) => s.cap).join('、') : ''})
@@ -190,7 +190,7 @@
   function toMainText(cid, m) {
     const c = contact(cid);
     const body = { sticker: `[表情]${m.cap || ''}`, voice: `[语音]${m.text}`, image: `[图片]${m.text}`, transfer: `[${m.hb ? '红包' : '转账'}]${money(m.amount)}${m.note ? '|' + m.note : ''}`, location: `[位置]${m.name}${m.addr ? '|' + m.addr : ''}`, music: `[音乐]${m.name}${m.artist ? '|' + m.artist : ''}`, order: `[${m.kind === 'ask' ? '代付' : m.shop === '美团外卖' ? '外卖' : '购物'}]${m.name}|${money(m.price)}${m.note ? '|' + m.note : ''}` }[m.type] || m.text || '';
-    pendMain.push(`【微信】${userName()}${c.id === 'main' ? '' : '→' + cname(c)}:${body}${m.quote ? `(引用${m.quote.who}的"${m.quote.text}")` : ''}`); pendHint();
+    pendMain.push(`【微信】${userName()}${c.id === 'main' && !c.group ? '' : '→' + cname(c)}:${body}${m.quote ? `(引用${m.quote.who}的"${m.quote.text}")` : ''}`); pendHint();
   }
   function flushMain() {
     const ta = doc.getElementById('send_textarea'), sb = doc.getElementById('send_but');
