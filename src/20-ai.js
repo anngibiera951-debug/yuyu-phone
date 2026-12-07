@@ -77,14 +77,18 @@
         if (!list.length) throw new Error('接口没有返回模型列表');
         return [...new Set(list)].sort();
       }
-      // MiniMax: GET /v1/text_to_speech/models
-      if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
-      const r = await xfetch(url + '/text_to_speech/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
-      if (!r.ok) throw new Error(`拉取模型失败(${r.status})`);
-      const j = await r.json().catch(() => ({}));
-      const list = (j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x && (x.model_id || x.id || x.name))).filter(Boolean);
-      if (!list.length) throw new Error('接口没有返回模型列表');
-      return [...new Set(list)].sort();
+      // MiniMax 官方没有"列出语音模型"的接口(请求会 404), 所以用内置的型号表; 中转站如果自己提供了 /models 就把它返回的也并进来
+      const builtin = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
+      let extra = [];
+      if (!/minimaxi?\.(?:com|io)/i.test(url)) {
+        try {
+          if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
+          const r = await xfetch(url + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
+          const j = r.ok ? await r.json().catch(() => ({})) : {};
+          extra = (Array.isArray(j) ? j : j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x && (x.model_id || x.id || x.name))).filter((x) => x && /speech|tts|t2a/i.test(x)).map(String);
+        } catch (e) { /* 中转没有这个接口就只用内置表 */ }
+      }
+      return [...new Set(builtin.concat(extra))];
     }
     if (!/\/v\d+[a-z]*$/i.test(url)) url += '/v1';
     const r = await xfetch(url + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
