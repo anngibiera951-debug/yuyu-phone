@@ -27,22 +27,47 @@
     }
     return '';
   }
-  const save = (t) => { try { win.localStorage.setItem(CKEY, t); } catch (e) { /* 存不下就每次联网拉取 */ } };
+  // 代码缓存放在 IndexedDB: 几百 KB 的代码放 localStorage 会挤占酒馆和小手机设置共用的 5MB 配额。IndexedDB 用不了时才退回 localStorage
+  const idb = (mode, f) => Promise.race([new Promise((res, rej) => {
+    let r;
+    try { r = win.indexedDB.open('yuyu-phone-loader', 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      try {
+        const db = r.result, tx = db.transaction('kv', mode), q = f(tx.objectStore('kv'));
+        tx.oncomplete = () => { db.close(); res(q.result); };
+        tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
+      } catch (e) { rej(e); }
+    };
+  }), new Promise((_, rej) => setTimeout(() => rej(new Error('idb timeout')), 3000))]);
+  const lsGet = () => { try { return win.localStorage.getItem(CKEY) || ''; } catch (e) { return ''; } };
+  const lsDel = () => { try { win.localStorage.removeItem(CKEY); } catch (e) { /* */ } };
+  async function load() {
+    try { const t = await idb('readonly', (s) => s.get('code')); if (ok(t)) { lsDel(); return { code: t, old: false }; } } catch (e) { /* */ }
+    return { code: lsGet(), old: true };   // 旧版加载器存在 localStorage 里的缓存
+  }
+  async function save(t) {
+    try { await idb('readwrite', (s) => s.put(t, 'code')); lsDel(); return; } catch (e) { /* */ }
+    try { win.localStorage.setItem(CKEY, t); } catch (e) { /* 存不下就每次联网拉取 */ }
+  }
   // 旧版加载器留下的"版本号"记录(里面带时间戳, 会导致每次都提示有新版本), 清掉
   try { win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ }
   // 在脚本 iframe 的全局作用域里运行, 和直接把代码贴进酒馆助手的效果一样
   const run = (code) => (0, eval)(code + '\n//# sourceURL=yuyu-phone.js');
 
-  let cached = '';
-  try { cached = win.localStorage.getItem(CKEY) || ''; } catch (e) { /* */ }
+  const { code: cached, old } = await load();
   if (ok(cached)) {
     // 有缓存: 先立刻启动, 后台检查更新。只有"内容确实不同、而且不比本地旧"才算新版本, 下次刷新生效
     run(cached);
-    pull().then((t) => { if (t && t !== cached && build(t) >= build(cached)) { save(t); toast('鱼鱼小手机有新版本,刷新页面后生效'); } });
+    pull().then(async (t) => {
+      if (t && t !== cached && build(t) >= build(cached)) { await save(t); toast('鱼鱼小手机有新版本,刷新页面后生效'); }
+      else if (old) await save(cached);   // 把旧缓存搬进 IndexedDB, 腾出 localStorage
+    });
     return;
   }
   const fresh = await pull();
   if (!fresh) { toast('鱼鱼小手机加载失败:连不上代码仓库,请检查网络后刷新页面'); return; }
-  save(fresh);
   run(fresh);
+  save(fresh);
 })();

@@ -39,8 +39,10 @@
     return `〔${userName()}的手机(${charName()}有机会拿到或偷看时能看到这些;看不看、看到后怎么反应由人设决定,没看到之前不要当成已经知道)〕${memos.length ? '\n备忘录:\n' + memos.join('\n') : ''}${pics.length ? '\n相册里最近的照片:\n' + pics.join('\n') : ''}`;
   };
   // TA 的日程里, 此刻大概在做什么(给"主动找我"用, 不额外调用 API)
-  const planNow = () => {
-    const pl = D.plan.length ? D.plan : (S.plans || {})[charName()] || [], d = new Date(), now = d.getHours() * 60 + d.getMinutes(); let hit = '';
+  // 日程: 单人卡一份(D.plan); 多人卡每个角色一份(D.plans[角色名])
+  const planOf = (w) => (w ? (D.plans || {})[w] || (S.plans || {})[charName() + '/' + w] || [] : D.plan.length ? D.plan : (S.plans || {})[charName()] || []);
+  const planNow = (w) => {
+    const pl = planOf(w), d = new Date(), now = d.getHours() * 60 + d.getMinutes(); let hit = '';
     pl.forEach((p) => { const m = String(p.time).match(/(\d{1,2})[:：](\d{2})/); if (m && +m[1] * 60 + +m[2] <= now) hit = p.thing; });
     return hit;
   };
@@ -64,7 +66,7 @@
     if (b) { t = b[2]; tail = (b[1].trim() + ' ' + tail).trim(); }
     return [t.trim(), tail.trim()];
   }
-  const TAGS = '文字|表情|语音|转账|红包|位置|音乐|图片|收款|退回|外卖|购物|代付|引用';
+  const TAGS = '文字|表情|语音|转账|红包|位置|音乐|图片|收款|退回|外卖|购物|代付|引用|视频来电|来电';
   // strict = 解析手机自己请求来的回复: 模型偶尔会夹带旁白/小说段落, 或带上"【微信】名字:"前缀, 这里筛掉
   function parseReply(t, name, strict) {
     let out = [];
@@ -85,6 +87,7 @@
       const add = (x) => { x._t = m ? 1 : 0; out.push(x); };
       if (tag === '收款' || tag === '退回') add({ act: tag });
       else if (tag === '代付' && !a) add({ act: tag });
+      else if (tag === '来电' || tag === '视频来电') { if (strict) add({ act: '来电', video: tag === '视频来电', text: v }); else add({ type: 'text', text: `[${tag}]${v ? ' ' + v : ''}` }); }
       else if (!v) return;
       else if (tag === '外卖' || tag === '购物' || tag === '代付') add({ type: 'order', name: a, price: Math.abs(parseFloat(String(b).replace(/[^\d.]/g, ''))) || 0, note: c3 || '', shop: tag === '外卖' ? '美团外卖' : '淘宝', emoji: tag === '外卖' ? '🥡' : '🛍️', kind: tag === '代付' ? 'ask' : 'gift', status: tag === '代付' ? 'pending' : 'done' });
       else if (tag === '表情') { const k = findStk(v); add(k ? { type: 'sticker', p: k.p, cap: v } : { type: 'text', text: `[${v}]` }); }
@@ -106,7 +109,8 @@
     return out.slice(0, 12);
   }
   const typing = {};
-  async function reply(cid, idle) {
+  // only = 群聊里指定由谁回复(聊天右上角 ··· → 指定回复)
+  async function reply(cid, idle, only) {
     if (!S.api || isMain()) return;
     if (typing[cid]) { typing[cid] = 2; return; }
     typing[cid] = 1; refreshChat(); island();
@@ -125,11 +129,20 @@
 [外卖] 商品名|价格|备注 (给对方点外卖,对方会收到订单卡片) / [购物] 商品名|价格|备注 (给对方网购下单)${S.shopAdult ? '(双方都是成年人时,可以是情趣内衣、成人用品等暧昧的礼物)' : ''}
 [代付] 商品名|价格 (请对方帮你付款) / 单独一行 [代付] 表示替对方付掉TA发来的代付请求
 [引用] 被引用的那句原话|你的回复 (针对对方某一句话回复时用,偶尔用即可)
-[收款](收下对方的转账) / [退回](退回对方的转账)
+[收款](收下对方的转账) / [退回](退回对方的转账)${!c.group && S.callIn ? '\n[来电] 接通后说的第一句话 (直接给对方打语音电话;[视频来电] 是打视频。只有按人设和剧情此刻真的会打电话时才用,平时很少用;一次回复最多一个,放在最后一行)' : ''}
 要求:像真人发微信,口语化、短句,一次回复 1~6 条;是否收款、代付、送东西都要符合人设和当下的关系;不要旁白、不要动作和心理描写、不要引号、不要解释,更不要续写小说正文;除消息外不输出任何内容。`;
       const dref = D;
+      // 之前自动总结出来的摘要也带上, 聊久了不会忘记早先的事
+      const sums = ((D.summaries || {})[cid] || []).map((s) => s.text).join('\n');
+      // 群聊: 我最新一条消息里 @ 了谁, 或者指定了谁来回复
+      const lastMe = [...chatOf(cid)].reverse().find((x) => x.from === 'me');
+      const ats = c.group && !only && lastMe && lastMe.text ? c.members.filter((n) => lastMe.text.includes('@' + n)) : [];
+      const whoR = only ? [only] : ats;
+      const actor = c.group ? (whoR.length ? whoR.map((n) => `「${n}」`).join('') : '群成员') : `「${name}」`;
+      const atHint = c.group && whoR.length ? (only ? `这一次只由${actor}发言,其他人不说话。` : `${userName()} @ 了${actor},这一次主要由被 @ 的人回复,其他人可以不说话或只插一两句。`) : '';
+      const pn = c.cast ? planNow(c.name) : cid === 'main' && !c.group ? planNow() : '';
       const hist = chatOf(cid).slice(-(+S.histN || 30)).map((m) => line(m, c)).join('\n');
-      const out = await ai(sys, `【微信聊天记录】\n${hist || '(暂无)'}\n\n${idle ? `${userName()}已经 ${idle} 分钟没有动静了。请以「${name}」的身份主动给${userName()}发消息:按人设和当前关系找一个自然的理由(分享日常、看到的东西、问候、想念、追问之前的事等),不一定要提对方没说话;如果按人设TA绝不会主动找人,就发一条很短、很符合性格的消息。${cid === 'main' && planNow() ? `按TA的日程,此刻大概在:${planNow()}。` : ''}` : `请以「${name}」的身份${hist ? '回复最新的消息' : '主动发来消息'}。`}`);
+      const out = await ai(sys, `${sums ? `【更早的聊天摘要】\n${sums}\n\n` : ''}【微信聊天记录】\n${hist || '(暂无)'}\n\n${idle ? `${userName()}已经 ${idle} 分钟没有动静了。请以${actor}的身份主动给${userName()}发消息:按人设和当前关系找一个自然的理由(分享日常、看到的东西、问候、想念、追问之前的事等),不一定要提对方没说话;如果按人设TA绝不会主动找人,就发一条很短、很符合性格的消息。${pn ? `按TA的日程,此刻大概在:${pn}。` : ''}` : `请以${actor}的身份${hist ? '回复最新的消息' : '主动发来消息'}。${atHint}`}`);
       if (D !== dref) return;
       const msgs = c.group ? parseGroup(out, c) : parseReply(out, name, true);
       if (!msgs.length) throw new Error('AI 返回了空内容');
@@ -137,6 +150,7 @@
         if (m.quote) { const q = [...chatOf(cid)].reverse().find((x) => x.text && x.from !== 'sys' && (x.text.includes(m.quote.text) || m.quote.text.includes(x.text))); m.quote.who = q ? (q.from === 'me' ? userName() : q.who || name) : userName(); }
         await sleep(450 + Math.random() * 700);
         if (D !== dref) return;
+        if (m.act === '来电') { if (!c.group && S.callIn) incoming(cid, m.video, m.text); continue; }
         if (m.act === '代付') {
           const t = [...chatOf(cid)].reverse().find((x) => x.type === 'order' && x.kind === 'ask' && x.from === 'me' && x.status === 'pending');
           if (!t) continue;

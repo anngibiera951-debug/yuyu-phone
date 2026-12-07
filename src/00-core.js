@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:14 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:15 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -48,9 +48,11 @@
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
     imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false,
-    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {},
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
+  // 打开"密钥只存本机"后, 这些键不会同步到酒馆服务器的 settings.json
+  const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl'];
   let srvT = 0;
   // 写到酒馆服务器(settings.json 的 extensionSettings.myphone)。没传上服务器的大图(data: 开头)不同步, 免得把设置文件撑大
   const pushS = () => {
@@ -59,12 +61,24 @@
       if (!c.extensionSettings || typeof c.saveSettingsDebounced !== 'function') return;
       const o = JSON.parse(JSON.stringify(S));
       LOCALK.forEach((k) => delete o[k]);
+      if (S.keyLocal) KEYK.forEach((k) => delete o[k]);
       Object.keys(o).forEach((k) => { if (typeof o[k] === 'string' && o[k].length > 100000 && o[k].startsWith('data:')) o[k] = ''; });
       c.extensionSettings.myphone = o;
       c.saveSettingsDebounced();
     } catch (e) { console.warn('[小手机] 设置同步失败', e); }
   };
-  const saveS = () => { S._ts = Date.now(); try { win.localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { /* */ } clearTimeout(srvT); srvT = setTimeout(pushS, 600); };
+  // 本机存储满了(多半是没传上图床的大图): 先清掉旧版加载器留在 localStorage 里的代码缓存再试一次, 还不行就提示(10 分钟最多提示一次)
+  let quotaT = 0;
+  const saveS = () => {
+    S._ts = Date.now();
+    const put = () => win.localStorage.setItem(SKEY, JSON.stringify(S));
+    try { put(); } catch (e) {
+      try { win.localStorage.removeItem('myphone_code_v1'); put(); } catch (e2) {
+        if (Date.now() - quotaT > 600000) { quotaT = Date.now(); toast('浏览器本机存储已满,小手机设置这次只存到了酒馆服务器。建议把上传的头像/壁纸/表情换成图床链接'); }
+      }
+    }
+    clearTimeout(srvT); srvT = setTimeout(pushS, 600);
+  };
   // 第一次升级到带同步的版本(服务器上还没有), 或本机的比服务器新: 把本机设置传上去
   if (srvS ? (lsS._ts || 0) > (srvS._ts || 0) : Object.keys(lsS).length) setTimeout(pushS, 2500);
   // 以前没传上服务器、只存在本机的图片(头像/壁纸/表情), 再试着传一次, 传上去别的设备才看得到
@@ -110,6 +124,14 @@
     D.contacts = D.contacts.filter((c) => !(c.cast && !names.includes(c.name) && !(D.chats[c.id] || []).length));
     return ch || before !== D.contacts.length;
   }
+  // 多人卡/酒馆群聊里"TA"指谁: 查找、TA的手机、日记、小游戏这些针对单个人的功能, 默认用名单里的第一个角色(页面里可以再切换)
+  function soloId() {
+    if (!D) return 'main';
+    const m = D.contacts.find((c) => c.id === 'main');
+    if (m && m.castG) { const n = cast()[0], x = D.contacts.find((c) => c.id !== 'main' && c.name === n); if (x) return x.id; }
+    return 'main';
+  }
+  const soloName = () => (soloId() === 'main' ? charName() : cast()[0]);
   let saveT = 0;
   // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
   async function flushD() {

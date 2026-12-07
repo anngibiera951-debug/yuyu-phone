@@ -1,0 +1,97 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>晚自习结束了。</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v15 功能冒烟测试: 多人卡下的 @、指定回复、摘要进提示词、来电、搜索、相册、查找/TA的手机/日程按角色、密钥只存本机 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.addEventListener('unhandledrejection', (e) => errs.push('REJ ' + (e.reason && e.reason.stack || e.reason)));
+window.toastr = { info() {} };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, cast: { 学园: ['沈砚', '周屿'] }, imgKey: 'sk-img-secret', keyLocal: true, _ts: 1 }));
+const PX = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+let vars = { myphone: { memos: [], balance: 5200, bills: [], contacts: [{ id: 'main' }], chats: { main: [
+  { id: 'm1', ts: 1000, from: 'me', type: 'text', text: '周五去看海吗' },
+  { id: 'm2', ts: 2000, from: 'them', who: '沈砚', type: 'text', text: '可以' },
+  { id: 'm3', ts: 3000, from: 'me', type: 'image', text: '海边照片', url: PX + '#1' },
+] }, tchats: {}, cmoms: {}, feeds: { pyq: { posts: [{ id: 'p1', author: '沈砚', title: '', content: '晚霞', tags: [], emoji: '', likes: 1, likers: [], comments: [], pic: '', img: '', imgUrl: PX + '#2', ts: 5000 }] } }, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [], summaries: { main: [{ text: '上周约好周五一起去看海', ts: 1 }] } } };
+const calls = [], ext = {};
+const chat = [{ mes: '晚自习结束了。', name: '学园', is_user: false }];
+const handlers = {};
+const fmt = (raw) => '<p>' + String(raw).replace(/\n/g, '</p><p>') + '</p>';
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '学园', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt: (k, t) => { window['inj_' + k] = t; }, saveMetadataDebounced: () => {}, extensionSettings: ext, saveSettingsDebounced: () => {}, messageFormatting: fmt, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars;
+window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (handlers[n] = handlers[n] || []).push(f); };
+window.getButtonEvent = (n) => 'btn_' + n;
+window.tavern_events = {};
+window.generateRaw = async (cfg) => {
+  const s = JSON.stringify(cfg); calls.push(s);
+  if (s.includes('【日程】')) return '[{"time":"08:00","thing":"晨跑"},{"time":"22:00","thing":"看书"}]';
+  if (s.includes('通话模式')) return '嗯,我在听';
+  if (s.includes('和「周屿」聊天')) return '[文字] 在呢\n[来电] 喂,听得到吗';
+  return '周屿: [文字] 在图书馆\n沈砚: [文字] 我也在';
+};
+window.Audio = class { pause() {} play() { return Promise.resolve(); } set src(v) {} addEventListener() {} removeAttribute() {} };
+window.fetch = (u) => Promise.reject(new TypeError('blocked ' + u));
+</script>
+<script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(800);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const D = () => vars.myphone || {};
+    const last = () => calls[calls.length - 1] || '';
+    // 1. 群聊 @ + 摘要
+    click('[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    q('#ci').value = '@周屿 你在哪'; click('[data-act=send]'); await sleep(5000);
+    log('AT hint=' + /@ 了「周屿」/.test(last()) + ' summary=' + /上周约好周五一起去看海/.test(last()) + ' reply=' + D().chats.main.slice(-2).map((m) => m.who + ':' + m.text).join(' | '));
+    click('.gw em'); log('AT tap -> input=' + JSON.stringify(q('#ci').value)); q('#ci').value = '';
+    // 2. 指定回复
+    click('[data-act=cmenu]'); await sleep(50);
+    log('MENU ' + qa('.sheet a').map((a) => a.textContent).join('/'));
+    click('[data-act=rwho]'); await sleep(50); const n0 = calls.length;
+    click('[data-act=rgo][data-n="沈砚"]'); await sleep(4000);
+    log('ONLY called=' + (calls.length - n0) + ' hint=' + /这一次只由「沈砚」发言/.test(last()));
+    // 3. 搜索
+    click('[data-act=cmenu]'); await sleep(50); click('[data-act=csearch]'); await sleep(80);
+    q('#csq').value = '看海'; click('[data-act=csgo]'); await sleep(80);
+    const rows = qa('.row[data-act=csopen]').length; click('.row[data-act=csopen]'); await sleep(300);
+    log('SEARCH rows=' + rows + ' jumped=' + !!q('.msg.hit') + ' page=' + (q('.app') || {}).className);
+    // 4. 相册
+    await home(); click('[data-app=album]'); await sleep(80);
+    const thumbs = qa('.albg a').length; click('.albg a'); await sleep(80);
+    log('ALBUM icon=' + !!thumbs + ' thumbs=' + thumbs + ' viewer=' + !!q('.phv img') + ' title=' + ((q('.phv .nb b') || {}).textContent || ''));
+    click('[data-act=phnav][data-d="1"]'); await sleep(50); log('ALBUM next=' + ((q('.phv .nb b') || {}).textContent || ''));
+    // 5. 查找 / TA的手机 默认选第一个角色, 不出现群
+    await home(); click('[data-app=find]'); await sleep(80);
+    log('FIND chips=' + qa('.ppl a').map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')).join('/'));
+    await home(); click('[data-app=peek]'); await sleep(80);
+    log('PEEK title=' + ((q('.nb b') || {}).textContent || '') + ' chips=' + qa('.ppl a').slice(0, 3).map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')).join('/'));
+    // 6. 日程按角色
+    await home(); click('[data-app=cal]'); await sleep(80);
+    click('[data-act=planw][data-n="周屿"]'); await sleep(50); click('[data-act=plan]'); await sleep(1500);
+    log('PLAN chips=' + qa('.cal .ppl a').length + ' prompt=' + /请只根据「周屿」的人设/.test(last()) + ' saved=' + JSON.stringify(((D().plans || {})['周屿'] || []).map((p) => p.time)) + ' shown=' + qa('.pl').length);
+    // 7. 来电
+    await home(); click('[data-app=wx]'); await sleep(80);
+    const zy = D().contacts.find((c) => c.name === '周屿');
+    click(`[data-act=chat][data-cid="${zy.id}"]`); await sleep(80);
+    q('#ci').value = '在吗'; click('[data-act=send]'); await sleep(5000);
+    log('CALL prompt=' + /\[来电\] 接通后说的第一句话/.test(calls.find((s) => s.includes('和「周屿」聊天')) || '') + ' screen=' + ((q('.call .cst') || {}).textContent || '(none)') + ' buttons=' + qa('.cbtn a').length);
+    click('[data-act=callok]'); await sleep(200);
+    log('CALL accepted first=' + qa('.clog p').map((p) => p.textContent).join('|') + ' status=' + ((q('.call .cst') || {}).textContent || ''));
+    q('#cli').value = '听得到'; click('[data-act=csay]'); await sleep(1500);
+    log('CALL talk=' + qa('.clog p').map((p) => p.textContent).join('|') + ' inFlag=' + /主动打给小鱼的/.test(last()));
+    click('[data-act=hang]'); await sleep(2500);
+    log('CALL end chat=' + D().chats[zy.id].map((m) => m.from + ':' + (m.text || m.type)).join(' | '));
+    // 8. 密钥只存本机
+    await sleep(3500);
+    log('KEYLOCAL pushed=' + !!ext.myphone + ' imgKeyOnServer=' + (ext.myphone ? 'imgKey' in ext.myphone : '?') + ' castOnServer=' + !!(ext.myphone && ext.myphone.cast) + ' localKey=' + JSON.parse(localStorage.getItem('myphone_settings_v1')).imgKey);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none'));
+  log('END');
+})();
+</script></body></html>

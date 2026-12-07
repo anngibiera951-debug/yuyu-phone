@@ -13,13 +13,26 @@
     });
     return out.slice(0, 14);
   }
+  // 来电: TA 主动打过来(手机请求的回复里带 [来电] / [视频来电] 时触发); 30 秒不接算未接
+  function incoming(cid, video, say) {
+    if (nav.some((x) => x.p === 'call')) return;
+    const o = { p: 'call', cid, video: !!video, st: 'in', in: 1, log: [], t0: 0, first: String(say || '').trim() };
+    locked = false; panel = ''; sheet = null; go(o);
+    notify(cname(contact(cid)) + ': ' + (video ? '邀请你视频通话' : '邀请你语音通话'), cid);
+    const iv = win.setInterval(() => { if (o.st !== 'in') return win.clearInterval(iv); ping(true); }, 1800);
+    setTimeout(() => {
+      if (o.st !== 'in') return;
+      o.st = 'miss'; const i = nav.indexOf(o); if (i > 0) nav.splice(i, 1);
+      push(cid, { from: 'sys', type: 'text', text: '未接来电' }); render();
+    }, 30000);
+  }
   function startCall(cid, video) { const o = { p: 'call', cid, video, st: 'ring', log: [], t0: 0 }; go(o); callTurn(o); }
   async function callTurn(o) {
     const c = contact(o.cid), name = cname(c), kind = o.video ? '视频' : '语音';
     o.wait = true; render();
     try {
-      const sys = `【${kind}通话模式】现在不是写小说。${userName()}正在和「${name}」${kind}通话。你只扮演「${name}」,只输出TA在电话里说的话,口语化,1~3句;可以用(括号)简短描写语气、背景音${o.video ? '或镜头里看到的画面' : ''}。${o.st === 'ring' ? `这是${userName()}刚拨过来的电话:如果按剧情和人设「${name}」此刻不会接或不方便接,只输出"未接"两个字;否则输出接起电话后说的第一句话。` : ''}不要输出其他任何内容。`;
-      const out = await ai(sys, `【最近的微信记录】\n${chatOf(o.cid).slice(-10).map((m) => line(m, c)).join('\n') || '(无)'}\n【本次通话】\n${o.log.map((l) => (l.me ? userName() : name) + ': ' + l.t).join('\n') || '(刚拨出)'}\n\n请输出「${name}」接下来说的话。`);
+      const sys = `【${kind}通话模式】现在不是写小说。${userName()}正在和「${name}」${kind}通话。${o.in ? `这通电话是「${name}」主动打给${userName()}的,${userName()}已经接起来了。` : ''}你只扮演「${name}」,只输出TA在电话里说的话,口语化,1~3句;可以用(括号)简短描写语气、背景音${o.video ? '或镜头里看到的画面' : ''}。${o.st === 'ring' ? `这是${userName()}刚拨过来的电话:如果按剧情和人设「${name}」此刻不会接或不方便接,只输出"未接"两个字;否则输出接起电话后说的第一句话。` : ''}不要输出其他任何内容。`;
+      const out = await ai(sys, `【最近的微信记录】\n${chatOf(o.cid).slice(-10).map((m) => line(m, c)).join('\n') || '(无)'}\n【本次通话】\n${o.log.map((l) => (l.me ? userName() : name) + ': ' + l.t).join('\n') || (o.in ? '(对方打来的电话,刚接通)' : '(刚拨出)')}\n\n请输出「${name}」接下来说的话。`);
       if (top() !== o) return;
       if (o.st === 'ring') { if (/^\s*["“「]?未接/.test(out)) { o.st = 'no'; o.wait = false; render(); return; } o.st = 'on'; o.t0 = Date.now(); }
       const said = out.replace(new RegExp('^' + reEsc(name) + '\\s*[:：]\\s*'), '').trim();
@@ -28,7 +41,7 @@
     } catch (e) { toast(e.message || String(e)); if (o.st === 'ring') o.st = 'no'; }
     o.wait = false; if (top() === o) render();
   }
-  P.call = (o) => { const c = contact(o.cid); return `<div class="app call"><div class="body"><div class="cav">${av(cavatar(c), cname(c))}</div><h3>${esc(cname(c))}</h3><p class="cst">${o.st === 'ring' ? '正在呼叫…' : o.st === 'no' ? '对方未接听' : (o.video ? '视频通话中' : '语音通话中')}</p><div class="clog">${o.log.map((l) => `<p class="${l.me ? 'me' : ''}">${esc(l.t)}</p>`).join('')}${o.wait && o.st === 'on' ? '<p>…</p>' : ''}</div></div>${o.st === 'on' ? '<div class="inp"><input id="cli" placeholder="对着电话说点什么…" enterkeyhint="send"><a class="snd" data-act="csay">说</a></div>' : ''}<a class="hang" data-act="hang">✆</a></div>`; };
+  P.call = (o) => { const c = contact(o.cid); return `<div class="app call"><div class="body"><div class="cav">${av(cavatar(c), cname(c))}</div><h3>${esc(cname(c))}</h3><p class="cst">${o.st === 'in' ? (o.video ? '邀请你视频通话…' : '邀请你语音通话…') : o.st === 'ring' ? '正在呼叫…' : o.st === 'no' ? '对方未接听' : (o.video ? '视频通话中' : '语音通话中')}</p><div class="clog">${o.log.map((l) => `<p class="${l.me ? 'me' : ''}">${esc(l.t)}</p>`).join('')}${o.wait && o.st === 'on' ? '<p>…</p>' : ''}</div></div>${o.st === 'on' ? '<div class="inp"><input id="cli" placeholder="对着电话说点什么…" enterkeyhint="send"><a class="snd" data-act="csay">说</a></div>' : ''}${o.st === 'in' ? '<div class="cbtn"><a class="hang" data-act="hang">✆</a><a class="hang ans" data-act="callok">✆</a></div>' : '<a class="hang" data-act="hang">✆</a>'}</div>`; };
   const PEEK = { memo: ['备忘录', '备忘录里的 5 条内容(待办、随手记、没发出去的话等)'], album: ['相册', '相册里最近的 6 张照片(title 写一个代表照片的 emoji,content 写照片内容描述)'], web: ['浏览记录', '浏览器最近的 7 条浏览或搜索记录'], buy: ['购物记录', '最近的 5 条购物或外卖订单(content 里写金额和备注)'], av: ['MissAV', '在成人视频网站上最近的 6 条观看记录(title 写片名,content 写标签、时长,以及一句TA为什么点开或看到哪里的备注;只写到片名和标签的程度,不要写露骨细节;内容不得涉及未成年人或在校学生;如果按设定TA未成年或绝不会看这类内容,就只输出空数组 [])'] };
   const genPeek = (cid, kind) => kind === 'mom' ? genMoms(cid) : withLoad('peek', async () => {
     const name = cname(contact(cid));
@@ -43,10 +56,12 @@
     if (!S.diaryOn || !S.api || Date.now() - diaryT < 1800000) return;
     if (Math.random() > 0.15) return;
     diaryT = Date.now();
+    // 多人卡: 随机挑一个角色写, 记在那个角色的手机里
+    const dcs = D.contacts.filter((c) => c.cast && cast().includes(c.name)), dc = dcs.length ? rnd(dcs) : null, did = dc ? dc.id : 'main', dn = dc ? dc.name : charName();
     withLoad('peek', async () => {
-      const j = await aiJSON(`【日记】现在不是写小说。请根据「${charName()}」的人设、性格、世界观和当前剧情(包括与${userName()}的关系和最近发生的事),为TA写一篇手机备忘录(日记/随笔/to-do/吐槽等),200 字以内,要符合TA的语气和心境,可以透露TA没说出口的心思。只输出 JSON,不要其他文字:{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}`, '写一篇日记');
+      const j = await aiJSON(`【日记】现在不是写小说。请根据「${dn}」的人设、性格、世界观和当前剧情(包括与${userName()}的关系和最近发生的事),为TA写一篇手机备忘录(日记/随笔/to-do/吐槽等),200 字以内,要符合TA的语气和心境,可以透露TA没说出口的心思。只输出 JSON,不要其他文字:{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}`, '写一篇日记');
       if (j && j.title && j.content) {
-        const o = D.peek.main || (D.peek.main = {});
+        const o = D.peek[did] || (D.peek[did] = {});
         o.memo = o.memo || [];
         o.memo.unshift({ title: String(j.title), content: String(j.content), time: String(j.time || hm()) });
         o.memo.length = Math.min(o.memo.length, 10);
@@ -70,20 +85,21 @@
   const momsOf = (cid) => { const name = cname(contact(cid)); return feed('pyq').posts.filter((p) => p.author === name).concat((D.cmoms || {})[cid] || []).sort((a, b) => b.ts - a.ts); };
   const momHtml = (p, c) => `<div class="pq">${av(cavatar(c), cname(c))}<div><b class="pqn">${esc(p.author)}</b><p>${esc(p.content)}</p>${picHtml(p)}<div class="pqf"><small>${ago(p.ts)}${p.vis && !/公开/.test(p.vis) ? ' · 🔒' + esc(p.vis) : ''}</small></div>${(p.likers || []).length || p.comments.length ? `<div class="pqbox">${(p.likers || []).length ? `<p class="lk">♡ ${esc(p.likers.join(', '))}</p>` : ''}${p.comments.map((cm) => `<p><b>${esc(cm.user)}</b>${cm.to ? `回复<b>${esc(cm.to)}</b>` : ''}: ${esc(cm.text)}</p>`).join('')}</div>` : ''}</div></div>`;
   P.peek = (o) => {
-    const cid = o.cid || 'main', k = o.k || 'memo', list = (D.peek[cid] || {})[k] || [], ld = loading === 'peek';
+    const cid = o.cid || soloId(), k = o.k || 'memo', list = (D.peek[cid] || {})[k] || [], ld = loading === 'peek';
     if (k === 'mom') {
       const c = contact(cid), ms = momsOf(cid);
       return `<div class="app peek pyqv">${nb(esc(cname(c)) + ' 的手机', `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body"><div class="ppl">${D.contacts.filter((x) => !x.group).map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(cname(x))}</a>`).join('')}</div><div class="ppl">${Object.keys(PEEK).map((x) => `<a data-act="peekk" data-k="${x}" class="${x === k ? 'on' : ''}">${PEEK[x][0]}</a>`).join('')}</div><div class="pcov" style="height:170px;margin-top:10px"></div><div class="pme" style="margin-bottom:14px"><b>${esc(cname(c))}</b>${av(cavatar(c), cname(c))}</div>${ms.map((p) => momHtml(p, c)).join('') || `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 发过的朋友圈'}</p>`}</div></div>`;
     }
     return `<div class="app peek">${nb(esc(cname(contact(cid))) + ' 的手机', `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body"><div class="ppl">${D.contacts.filter((x) => !x.group).map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(cname(x))}</a>`).join('')}</div><div class="ppl">${Object.keys(PEEK).map((x) => `<a data-act="peekk" data-k="${x}" class="${x === k ? 'on' : ''}">${PEEK[x][0]}</a>`).join('')}</div><div style="height:10px"></div>${k === 'album' ? `<div class="alb">${list.map((i) => `<div data-act="exp"><i>${esc(i.title.slice(0, 4))}</i><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div>`).join('')}</div>` : list.map((i) => `<div class="pk" data-act="exp"><b>${esc(i.title)}</b><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div>`).join('')}${list.length ? '' : `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 的' + PEEK[k][0]}</p>`}</div></div>`;
   };
-  P.cal = () => {
+  P.cal = (o) => {
+    const cs = cast(), pw = cs.length > 1 ? (cs.includes(o.pw) ? o.pw : cs[0]) : '';
     const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = new Date(y, m, now.getDate());
     const marks = new Set(D.days.map((d) => { const t = new Date(d.date); return t.getMonth() === m ? t.getDate() : 0; }));
     let cells = '<i></i>'.repeat(new Date(y, m, 1).getDay());
     for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) cells += `<i class="${d === now.getDate() ? 'td' : ''} ${marks.has(d) ? 'mk' : ''}">${d}</i>`;
     const left = (s) => { const t = new Date(s); if (isNaN(t)) return ''; const past = Math.floor((today - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); let x = new Date(y, t.getMonth(), t.getDate()); if (x < today) x = new Date(y + 1, t.getMonth(), t.getDate()); const n = Math.round((x - today) / 864e5); return (past > 0 ? `已经 ${past} 天 · ` : '') + (n === 0 ? '就是今天 🎉' : `还有 ${n} 天`); };
-    return `<div class="app cal">${nb('日历', '<a data-act="addday">＋</a>')}<div class="body"><div class="card"><h3>${y}年${m + 1}月</h3><div class="cg">${'日一二三四五六'.split('').map((x) => `<b>${x}</b>`).join('')}${cells}</div></div><h4>纪念日</h4>${D.days.map((d, i) => `<div class="row"><div><b>${esc(d.name)}</b><p>${esc(d.date)} · ${left(d.date)}</p></div><small data-act="delday" data-i="${i}">删除</small></div>`).join('') || '<p class="emp">点右上角 ＋ 添加纪念日</p>'}<h4>${esc(charName())} 的日常日程 <a data-act="plan" style="color:#007aff">${loading === 'plan' ? '生成中…' : '↻ 生成'}</a></h4>${(D.plan.length ? D.plan : (S.plans || {})[charName()] || []).map((p) => `<div class="pl"><small>${esc(p.time)}</small><span>${esc(p.thing)}</span></div>`).join('')}</div></div>`;
+    return `<div class="app cal">${nb('日历', '<a data-act="addday">＋</a>')}<div class="body"><div class="card"><h3>${y}年${m + 1}月</h3><div class="cg">${'日一二三四五六'.split('').map((x) => `<b>${x}</b>`).join('')}${cells}</div></div><h4>纪念日</h4>${D.days.map((d, i) => `<div class="row"><div><b>${esc(d.name)}</b><p>${esc(d.date)} · ${left(d.date)}</p></div><small data-act="delday" data-i="${i}">删除</small></div>`).join('') || '<p class="emp">点右上角 ＋ 添加纪念日</p>'}${pw ? `<h4>日常日程</h4><div class="ppl" style="padding:0 0 4px">${cs.map((n) => `<a data-act="planw" data-n="${esc(n)}" class="${n === pw ? 'on' : ''}">${esc(n)}</a>`).join('')}</div>` : ''}<h4>${esc(pw || charName())} 的日常日程 <a data-act="plan" style="color:#007aff">${loading === 'plan' ? '生成中…' : '↻ 生成'}</a></h4>${planOf(pw).map((p) => `<div class="pl"><small>${esc(p.time)}</small><span>${esc(p.thing)}</span></div>`).join('')}</div></div>`;
   };
   const PLAT = { 外卖: '美团外卖', 网购: '淘宝', 京东: '京东' };
   P.shop = (o) => {

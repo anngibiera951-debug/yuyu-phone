@@ -23,7 +23,7 @@ SillyTavern 酒馆助手（Tavern Helper / JS-Slash-Runner）脚本：一个 sha
 | `src/95-inline.js` | 正文气泡：`inlinePrompt`、`LINE`/`USERLINE`、`transform`、`scanInline`、`importInline`、气泡 CSS |
 | `src/99-boot.js` | `boot()`、酒馆事件绑定、卸载清理、版本号 |
 | `src/loader.js` | 加载器（不参与拼接）：从 jsDelivr 镜像拉 `dist/phone.js` 并运行，带本地缓存 |
-| `meta.json` | 脚本导出的外壳（名字、id、按钮、info），`content` 由构建填入 |
+| `meta.json` | 脚本导出的外壳（名字、id、按钮、info），`content` 由构建填入；`loader` 字段是加载器脚本自己的 id 和名字（和完整版分开，两个可以同时导入），不会出现在导出文件里 |
 
 改动前先用 Grep 定位函数，再只读相关文件的相关行；`10-stickers.js` 和 `70-shell.js` 的超长行不要整行读。
 
@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1   # 生成 dist/
 cd test && timeout 100 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --allow-file-access-from-files --virtual-time-budget=40000 --dump-dom "file:///$(pwd -W)/smoke13.html" 2>/dev/null | sed -n '/RESULT/,/END/p'
 ```
 
-发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新)→ 改 `99-boot.js` 的版本号和 `95-inline.js` 的诊断号 → 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
+发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新;其余版本号都由构建从它推导:代码里的 `__BUILD__`、`meta.json` info 里的 `vN`、`manifest.json` 的 `version`,不要手改)→ 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
 
 ## 约定
 

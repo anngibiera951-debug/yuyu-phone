@@ -82,7 +82,19 @@
     toggle: () => toggle(),
     tr: (d) => { if (TR.has(d.id)) TR.delete(d.id); else TR.add(d.id); render(); },
     gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
-    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div>${isMain() ? '' : '<a data-act="regen">重新回复</a>'}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
+    // 群聊里点成员名字 = @TA
+    at: (d) => { const e = view.querySelector('#ci'); if (!e || top().p !== 'chat') return; e.value = (e.value ? e.value.replace(/\s*$/, ' ') : '') + '@' + d.n + ' '; e.focus(); },
+    rwho: () => { const c = contact(top().cid); sheet = `<h3>这一次让谁来回复?</h3><div class="wrap">${(c.members || []).map((n) => `<a data-act="rgo" data-n="${esc(n)}">${esc(n)}</a>`).join('')}<a data-act="closesheet">取消</a></div>`; render(); },
+    rgo: (d) => { sheet = null; render(); reply(top().cid, 0, d.n); },
+    csearch: () => { const cid = top().p === 'chat' ? top().cid : ''; sheet = null; panel = ''; go({ p: 'csearch', cid, q: '' }); const e = view.querySelector('#csq'); if (e) e.focus(); },
+    csgo: () => { const e = view.querySelector('#csq'); top().q = e ? e.value.trim() : ''; render(); },
+    csopen: (d) => { const id = d.id; A.chat({ cid: d.cid }); setTimeout(() => { const el = id && view.querySelector(`.msg[data-mid="${id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('hit'); } else toast('这条消息比较早,已经归档,不在当前聊天页里'); }, 80); },
+    phopen: (d) => go({ p: 'album', i: +d.i }),
+    phnav: (d) => { const o = top(), n = albumList().length; if (!n) return back(); o.i = (o.i + +d.d + n) % n; render(); },
+    phwall: (d) => { S.wall = d.u; saveS(); render(); toast('已设为主屏壁纸'); },
+    callok: () => { const o = top(); if (o.p !== 'call' || o.st !== 'in') return; o.st = 'on'; o.t0 = Date.now(); if (o.first) { o.log.push({ t: o.first }); if (S.ttsOn) speak(o.first, cname(contact(o.cid))); render(); } else callTurn(o); },
+    planw: (d) => { top().pw = d.n; render(); },
+    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a><a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
     // 撤掉 TA 最近这一轮回复(已收款的转账、已付的代付除外), 重新生成
     regen: () => {
       sheet = null; const cid = top().cid, l = chatOf(cid);
@@ -186,18 +198,18 @@
       render();
     },
     todopen: () => go({ p: 'tod' }),
-    todgo: (d) => { const o = top(); withLoad('tod', async () => { o.q = (await ai(`【真心话大冒险】现在不是写小说。「${charName()}」正在和${userName()}玩真心话大冒险,请以「${charName()}」的口吻给${userName()}出一个"${d.k}"题目,要符合人设和两人目前的关系。只输出题目本身,一两句话,不要其他内容。`, `出一个${d.k}题目`)).split('\n')[0]; o.k = d.k; }); },
-    todans: () => { const o = top(); push('main', { from: 'them', type: 'text', text: `【${o.k}】${o.q}` }); nav.pop(); A.chat({ cid: 'main' }); },
+    todgo: (d) => { const o = top(); withLoad('tod', async () => { o.q = (await ai(`【真心话大冒险】现在不是写小说。「${soloName()}」正在和${userName()}玩真心话大冒险,请以「${soloName()}」的口吻给${userName()}出一个"${d.k}"题目,要符合人设和两人目前的关系。只输出题目本身,一两句话,不要其他内容。`, `出一个${d.k}题目`)).split('\n')[0]; o.k = d.k; }); },
+    todans: () => { const o = top(); push('main', { from: 'them', who: contact('main').group ? soloName() : undefined, type: 'text', text: `【${o.k}】${o.q}` }); nav.pop(); A.chat({ cid: 'main' }); },
     unlock: () => { locked = false; render(); },
     'p-call': () => { panel = ''; startCall(top().cid, false); },
     'p-vcall': () => { panel = ''; startCall(top().cid, true); },
     csay: () => { const o = top(), e = view.querySelector('#cli'), v = e.value.trim(); if (!v || o.wait) return; e.value = ''; o.log.push({ me: 1, t: v }); callTurn(o); },
-    hang: () => { const o = top(); nav.pop(); if (o.st === 'on') { const s = Math.round((Date.now() - o.t0) / 1000), nm = cname(contact(o.cid)); push(o.cid, { from: 'sys', type: 'text', text: `${o.video ? '视频' : '语音'}通话 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, log: o.log.map((l) => (l.me ? userName() : nm) + ': ' + l.t).join(' / ').slice(0, 800) }); } else push(o.cid, { from: 'sys', type: 'text', text: '通话未接通' }); render(); },
-    peekgo: () => genPeek(top().cid || 'main', top().k || 'memo'),
+    hang: () => { const o = top(), st = o.st; if (o.p !== 'call') return; o.st = 'end'; nav.pop(); if (st === 'on') { const s = Math.round((Date.now() - o.t0) / 1000), nm = cname(contact(o.cid)); push(o.cid, { from: 'sys', type: 'text', text: `${o.video ? '视频' : '语音'}通话 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, log: o.log.map((l) => (l.me ? userName() : nm) + ': ' + l.t).join(' / ').slice(0, 800) }); } else push(o.cid, { from: 'sys', type: 'text', text: st === 'in' ? '已拒绝来电' : '通话未接通' }); render(); },
+    peekgo: () => genPeek(top().cid || soloId(), top().k || 'memo'),
     peekk: (d) => { top().k = d.k; render(); },
     addday: () => ask('添加纪念日', ['名称,如:在一起', '日期,如 2026-02-14'], (n, d) => { if (n && !isNaN(new Date(d))) { D.days.push({ name: n, date: d }); saveD(); } else toast('日期请写成 2026-02-14 这样'); }),
     delday: (d) => { D.days.splice(+d.i, 1); saveD(); render(); },
-    plan: () => withLoad('plan', async () => { const j = await aiJSON(`【日程】现在不是写小说。请只根据「${charName()}」的人设、职业、性格和生活习惯,生成TA普通一天的日程安排 6~8 项,体现TA的性格和作息;不要复述、总结或延续已经发生的剧情。每项不超过 20 个字。只输出 JSON 数组,不要其他文字:[{"time":"09:00","thing":"做什么"}]`, '生成日常日程', true); const pl = (Array.isArray(j) ? j : j.plan || []).map((x) => ({ time: String(x.time || ''), thing: String(x.thing || '') })).filter((x) => x.thing); if (!pl.length) throw new Error('没有生成出日程,请重试'); D.plan = pl; S.plans = S.plans || {}; S.plans[charName()] = pl; saveS(); await flushD(); }),
+    plan: () => { const cs = cast(), w = cs.length > 1 ? (cs.includes(top().pw) ? top().pw : cs[0]) : ''; withLoad('plan', async () => { const j = await aiJSON(`【日程】现在不是写小说。请只根据「${w || charName()}」的人设、职业、性格和生活习惯,生成TA普通一天的日程安排 6~8 项,体现TA的性格和作息;不要复述、总结或延续已经发生的剧情。每项不超过 20 个字。只输出 JSON 数组,不要其他文字:[{"time":"09:00","thing":"做什么"}]`, '生成日常日程', true); const pl = (Array.isArray(j) ? j : j.plan || []).map((x) => ({ time: String(x.time || ''), thing: String(x.thing || '') })).filter((x) => x.thing); if (!pl.length) throw new Error('没有生成出日程,请重试'); S.plans = S.plans || {}; if (w) { D.plans = D.plans || {}; D.plans[w] = pl; S.plans[charName() + '/' + w] = pl; } else { D.plan = pl; S.plans[charName()] = pl; } saveS(); await flushD(); }); },
     shopgo: () => { const q = view.querySelector('#shq').value.trim(); if (!q) return; top().q = q; top().tab = 'res'; withLoad('shop', async () => { const j = await aiJSON(`【购物/外卖平台】现在不是写小说。根据世界观(物价、时代、地点要符合设定),为搜索词生成 6 件商品或外卖,商品要具体、有真实感(品牌感的名字、规格、口味/尺码等)。${S.shopAdult ? '如果搜索词是成人向的(情趣内衣、玩具、计生用品等),可以照常给出这类商品,描述可以暧昧;只面向成年人。' : ''}只输出 JSON 数组,不要其他文字:[{"name":"商品名(含规格)","desc":"一句话卖点","price":数字,"emoji":"一个emoji","shop":"店铺名","sales":"如 月售2000+","type":"外卖 或 网购"}]`, '搜索:' + q); D.shop = (Array.isArray(j) ? j : j.items || []).map((x) => ({ name: String(x.name || ''), desc: String(x.desc || ''), price: Math.abs(parseFloat(x.price)) || 9.9, emoji: String(x.emoji || '🛍️').slice(0, 4), shop: String(x.shop || ''), sales: String(x.sales || ''), plat: PLAT[String(x.type || '').trim()] || (/外卖/.test(x.type) ? '美团外卖' : '淘宝') })).filter((x) => x.name); saveD(); }); },
     buy: (d) => {
       const g = D.shop[+d.i]; if (!g) return;
@@ -212,7 +224,7 @@
     upstk: () => pickImg(300, (u) => ask('这个表情的含义', ['如:开心 / 抱抱'], (c) => { S.myStickers.push({ url: u, cap: c || '表情' }); saveS(); })),
     home: () => { nav = [{ p: 'home' }]; panel = ''; sheet = null; render(); },
     back: () => { panel = ''; sheet = null; back(); },
-    open: (d) => { const m = { wx: { p: 'wx' }, wallet: { p: 'wallet' }, music: { p: 'music' }, find: { p: 'find' }, set: { p: 'set' }, peek: { p: 'peek' }, cal: { p: 'cal' }, shop: { p: 'shop' }, book: { p: 'book' }, game: { p: 'game' }, memo: { p: 'memo' } }[d.app] || { p: 'feed', app: d.app }; locked = false; if (d.app === 'pyq') { notes = notes.filter((x) => x.app !== 'pyq'); if (D.pyqNew) { D.pyqNew = 0; saveD(); } } go(m); },
+    open: (d) => { const m = { wx: { p: 'wx' }, wallet: { p: 'wallet' }, music: { p: 'music' }, find: { p: 'find' }, set: { p: 'set' }, peek: { p: 'peek' }, cal: { p: 'cal' }, shop: { p: 'shop' }, book: { p: 'book' }, game: { p: 'game' }, memo: { p: 'memo' }, album: { p: 'album' } }[d.app] || { p: 'feed', app: d.app }; locked = false; if (d.app === 'pyq') { notes = notes.filter((x) => x.app !== 'pyq'); if (D.pyqNew) { D.pyqNew = 0; saveD(); } } go(m); },
     chat: (d) => { locked = false; notes = notes.filter((x) => x.cid !== d.cid); contact(d.cid).unread = 0; saveD(); panel = ''; go({ p: 'chat', cid: d.cid }); },
     addc: () => go({ p: 'addc' }),
     savec: () => { const n = view.querySelector('#cn').value.trim(); if (!n) return toast('请填写名字'); const mem = view.querySelector('#cmem').value.split(/[,，、\s]+/).filter(Boolean); D.contacts.push({ id: uid(), name: n, note: view.querySelector('#cnote').value.trim(), avatar: view.querySelector('#cav').value.trim(), group: mem.length > 0, members: mem }); saveD(); view.querySelectorAll('input,textarea').forEach((e) => { e.value = ''; }); back(); },
@@ -258,7 +270,7 @@
     publish: () => { const o = top(), g = (id) => { const e = view.querySelector(id); const v = e ? e.value.trim() : ''; if (e) e.value = ''; return v; }; const content = g('#pb'), title = g('#pt'), tags = g('#pg'); if (!content && !o.img) return toast('写点内容吧'); const p = normPost({ author: userName(), title, content, tags: tags ? tags.split(/[\s,，#]+/).filter(Boolean) : [], likes: 0, emoji: '✨', imgUrl: o.img || '' }); p.mine = true; p.likes = 0; p.wait = true; feed(o.app).posts.unshift(p); saveD(); nav.pop(); if (o.app === 'pyq') render(); else go({ p: 'post', app: o.app, id: p.id }); if (S.cmtNow) genComments(o.app, p); else toast('已发布,下次刷新时大家会来评论'); },
     delp: (d) => { const o = top(), id = d.id || o.id; const f = feed(o.app); f.posts = f.posts.filter((x) => x.id !== id); saveD(); if (o.p === 'post') back(); else render(); },
     cmt: () => { const o = top(), e = view.querySelector('#cmi'), v = e.value.trim(); if (!v) return; e.value = ''; const p = feed(o.app).posts.find((x) => x.id === o.id); if (!p) return; addCmt(o.app, p, v, o.to || ''); o.to = ''; render(); },
-    locate: () => genLoc(top().cid || 'main'),
+    locate: () => genLoc(top().cid || soloId()),
     findc: (d) => { top().cid = d.cid; render(); },
     msrv: () => { S.server = S.server === 'netease' ? 'tencent' : 'netease'; saveS(); render(); },
     msearch: () => { const q = view.querySelector('#mq').value.trim(); if (!q) return; top().q = q; withLoad('ms', async () => { M.res = await msearch(q); if (!M.res.length) toast('没搜到,或接口暂时连不上'); }); },
@@ -339,7 +351,7 @@
   root.addEventListener('pointerup', (e) => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; A.g48({ d: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1) }); });
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName === 'TEXTAREA') return;
-    const m = { ci: 'send', cmi: 'cmt', mq: 'msearch', cli: 'csay', shq: 'shopgo' }[e.target.id];
+    const m = { ci: 'send', cmi: 'cmt', mq: 'msearch', cli: 'csay', shq: 'shopgo', csq: 'csgo' }[e.target.id];
     if (m) { e.preventDefault(); A[m](); } else if (e.target.id === 'sq') { top().q = e.target.value.trim(); render(); } else if (e.target.closest('.sheet')) A.sheetok();
   });
   root.addEventListener('input', (e) => { if (e.target.id !== 'pf') return; const q = e.target.value.trim().toLowerCase(); view.querySelectorAll('.plist a').forEach((a) => { a.style.display = a.textContent.toLowerCase().includes(q) ? '' : 'none'; }); });
