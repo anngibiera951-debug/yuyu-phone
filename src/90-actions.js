@@ -82,7 +82,22 @@
     toggle: () => toggle(),
     tr: (d) => { if (TR.has(d.id)) TR.delete(d.id); else TR.add(d.id); render(); },
     gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
-    zoom: (d, el) => zoomImg(el.currentSrc || el.src),
+    // 点图片看大图; 帖子的配图可以左右翻同一条帖子里的其他几张, 也可以在大图里重新生成这一张
+    zoom: (d, el) => {
+      const src = el.getAttribute('src'), p = d.id ? findPost(d.id) : null;
+      if (!p) return zoomImg([el.currentSrc || el.src]);
+      const all = pUrls(p), list = all.filter(Boolean);
+      zoomImg(list, list.indexOf(src), imgOn() && !p.mine ? (j) => postImg(p, all.indexOf(list[j]), true) : null);
+    },
+    // 本机存储占用: 浏览器的 localStorage 是酒馆和所有脚本共用的(约 5MB), 列出最占地方的几项
+    stor: () => {
+      const rows = [], kb = (n) => (n / 1024 >= 100 ? Math.round(n / 1024) : (n / 1024).toFixed(1)) + ' KB'; let total = 0;
+      try { const ls = win.localStorage; for (let i = 0; i < ls.length; i++) { const k = ls.key(i), n = (k.length + (ls.getItem(k) || '').length); total += n; rows.push([k, n]); } } catch (e) { /* */ }
+      rows.sort((a, b) => b[1] - a[1]);
+      const mine = (k) => /^myphone_/.test(k);
+      sheet = `<h3>本机存储占用</h3><div class="stor" style="display:block;border:0;margin:0"><p>一共用了约 <b>${kb(total)}</b>(浏览器上限约 5000 KB,酒馆和所有脚本共用)</p>${rows.slice(0, 6).map((r) => `<p>${mine(r[0]) ? '【小手机】' : ''}${esc(r[0].slice(0, 34))}:${kb(r[1])}</p>`).join('')}<p style="color:#8e8e93">小手机自己的图片(头像、壁纸、表情)现在放在另一个空间更大的地方,不占这里。占用大的如果不是【小手机】的项,就是酒馆或别的脚本的数据。</p></div><div><a data-act="closesheet">关闭</a><a class="ok" data-act="storclean">清理小手机缓存</a></div>`; render();
+    },
+    storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
     setsec: (d) => go({ p: 'set', id: d.s }),
     upaud: (d) => pickFile('audio/*', async (f) => {
       if (f.size > 3 * 1024 * 1024) return toast('音频太大了,请选 3MB 以内的');
@@ -145,7 +160,7 @@
     pqr: (d) => { const p = feed('pyq').posts.find((x) => x.id === d.id), c = p && p.comments[+d.i]; if (!c || c.me) return; ask('回复 ' + esc(c.user), ['说点什么…'], (v) => addCmt('pyq', p, v, c.user)); },
     cre: (d) => { const o = top(), p = feed(o.app).posts.find((x) => x.id === o.id), c = p && p.comments[+d.i]; if (!c || c.me) return; o.to = c.user; render(); const e = view.querySelector('#cmi'); if (e) e.focus(); },
     cnow: () => { const o = top(), p = feed(o.app).posts.find((x) => x.id === o.id); if (p) genComments(o.app, p, (p.comments.filter((c) => c.me && c.wait).pop() || {}).text); },
-    genimg: (d) => { const p = feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === d.id); if (!p) return; if (!imgOn()) return toast('先在设置 → 生图 里填接口'); postImg(p); },
+    genimg: (d) => { const p = feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === d.id); if (!p) return; if (!imgOn()) return toast('先在设置 → 生图 里填接口'); postImg(p, d.i != null ? +d.i : undefined, d.re === '1'); },
     cimg: () => { const o = top(); pickImg(1080, (u) => { o.img = u; render(); }); },
     od: (d) => { const cid = top().cid, m = cid && chatOf(cid).find((x) => x.id === d.id); if (!m || m.from === 'me' || m.kind !== 'ask' || m.status !== 'pending') return; sheet = `<h3>帮 ${esc(cname(contact(cid)))} 付款 ¥${money(m.price)}<br><small style="font-weight:400;color:#888">${esc(m.name)}</small></h3><div><a data-act="odno" data-id="${m.id}">拒绝</a><a class="ok" data-act="odpay" data-id="${m.id}">付款</a></div>`; render(); },
     odpay: (d) => { sheet = null; settleOd(top().cid, d.id, true); render(); },

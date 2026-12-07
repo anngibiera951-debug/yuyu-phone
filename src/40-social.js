@@ -7,7 +7,16 @@
   };
   const feed = (app) => { if (app === 'weibo') app = 'xhs'; return D.feeds[app] || (D.feeds[app] = { posts: [] }); };
   const normCmt = (c) => ({ user: String(c.user || '网友'), text: String(c.text || ''), zh: String(c.zh || ''), to: String(c.to || '') });
-  const normPost = (p) => ({ id: uid(), author: String(p.author || '匿名'), title: String(p.title || ''), content: String(p.content || p.text || ''), tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 5) : [], emoji: String(p.emoji || '').slice(0, 4), likes: parseInt(p.likes, 10) || Math.floor(Math.random() * 900), likers: Array.isArray(p.likers) ? p.likers.map(String).slice(0, 12) : [], pic: String(p.pic || ''), img: String(p.img || ''), imgUrl: String(p.imgUrl || ''), comments: (Array.isArray(p.comments) ? p.comments : []).map(normCmt).filter((c) => c.text), zh: String(p.zh || ''), ts: Date.now() });
+  /* 帖子配图: 一条帖子可以有多张。pics = 每张的中文描述, prm = 每张的英文生图提示词, urls = 已生成的图片地址(和 pics 按位置对应, 没生成的是空串)。
+     pic / img / imgUrl 是第一张, 给只认单张图的旧代码和旧数据用 */
+  const imgMaxN = () => Math.max(1, Math.min(9, Math.round(+S.imgMax) || 3));
+  const strList = (v, one) => (Array.isArray(v) ? v : one ? [one] : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, imgMaxN());
+  const postPics = (p) => strList(p.pics, p.pic);
+  const postPrm = (p) => strList(Array.isArray(p.imgs) ? p.imgs : p.prm, p.img);
+  const pUrls = (p) => (Array.isArray(p.urls) && p.urls.some(Boolean) ? p.urls : p.imgUrl ? [p.imgUrl] : []);
+  const pSlots = (p) => Math.max((p.pics || []).length, pUrls(p).length, p.pic || (imgOn() && p.img) ? 1 : 0);
+  const findPost = (id) => feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === id);
+  const normPost = (p) => ({ id: uid(), author: String(p.author || '匿名'), title: String(p.title || ''), content: String(p.content || p.text || ''), tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 5) : [], emoji: String(p.emoji || '').slice(0, 4), likes: parseInt(p.likes, 10) || Math.floor(Math.random() * 900), likers: Array.isArray(p.likers) ? p.likers.map(String).slice(0, 12) : [], pics: postPics(p), prm: postPrm(p), pic: postPics(p)[0] || '', img: postPrm(p)[0] || '', imgUrl: String(p.imgUrl || ''), comments: (Array.isArray(p.comments) ? p.comments : []).map(normCmt).filter((c) => c.text), zh: String(p.zh || ''), ts: Date.now() });
   // 用户发的帖子 / 用户的评论: 先挂起(wait), 下次刷新该平台时一并让 AI 回应
   const pendingOf = (f) => f.posts.filter((p) => p.wait || p.comments.some((c) => c.me && c.wait));
   let loading = '';
@@ -20,7 +29,8 @@
     const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
 ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}
-帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pic":"配图画面的中文描述(没有配图就写空字符串)"${canImg ? ',"img":"配图的英文生图提示词(画面、人物外貌、构图、光线)"' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
+帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线)"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
+配图 pics:像真人发${s.name}那样,一条帖子 0~${imgMaxN()} 张,多数 1~3 张,纯文字的帖子写空数组 [];多张时是同一件事的几张不同照片(不同角度、不同对象、细节特写);数组里每个元素只描述一张独立的照片,不要把几张写进同一个元素,也不要写成拼图、九宫格
 评论 = {"user":"${app === 'pyq' ? '名字' : '网名'}","text":"内容","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}${app === 'x' ? '\nX 的帖子和评论正文用英文写,帖子也多加一个字段 "zh":"中文翻译"' : ''}`;
     const j = await aiJSON(sys, `请生成${s.name}的最新内容。`);
     if (D !== dref) return;
@@ -101,7 +111,7 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     const o = {
       prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt, model: S.naiModel || NAIM[0],
       // 负面提示词末尾固定带上排除未成年形象的词, 不随设置改变
-      negative_prompt: (String(S.naiNeg || '').trim() || 'lowres, bad anatomy, bad hands, worst quality, jpeg artifacts, blurry, text, watermark') + ', child, loli, shota',
+      negative_prompt: (String(S.naiNeg || '').trim() || 'lowres, bad anatomy, bad hands, worst quality, jpeg artifacts, blurry, text, watermark, collage, multiple views, split screen, comic') + ', child, loli, shota',
       width: w || 832, height: h || 1216, scale: +S.naiScale || 5, steps: Math.max(1, Math.min(50, Math.round(+S.naiSteps) || 28)), sampler: S.naiSampler || 'k_euler_ancestral', scheduler: 'karras', seed: Math.floor(Math.random() * 4294967295),
     };
     const key = String(S.naiKey || '').trim();
@@ -130,7 +140,7 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');
     let url = S.imgUrl.trim().replace(/\/+$/, '');
     if (!/\/images\/generations$/.test(url)) url += (/\/v\d+$/.test(url) ? '' : '/v1') + '/images/generations';
-    const r = await win.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.imgKey }, body: JSON.stringify({ model: S.imgModel || 'dall-e-3', prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt, n: 1, size: S.imgSize || '1024x1024' }) });
+    const r = await win.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.imgKey }, body: JSON.stringify({ model: S.imgModel || 'dall-e-3', prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt + ', one single photo, not a collage, no split panels', n: 1, size: S.imgSize || '1024x1024' }) });
     if (!r.ok) throw new Error(`生图失败 ${r.status} ${(await r.text()).slice(0, 120)}`);
     const d = ((await r.json()).data || [])[0] || {};
     if (d.b64_json) return uploadData('data:image/png;base64,' + d.b64_json);
@@ -138,10 +148,19 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     throw new Error('生图接口没有返回图片');
   }
   const imgBusy = new Set();
-  async function postImg(p) {
+  // i = 只生成第几张; force = 已经有图也重画(重新生成); 都不给 = 把还没有图的都生成出来
+  async function postImg(p, i, force) {
     if (imgBusy.has(p.id)) return;
     imgBusy.add(p.id); render();
-    try { p.imgUrl = await genImage(p.img || p.pic || p.content); saveD(); } catch (e) { toast(e.message || String(e)); }
+    try {
+      const n = Math.max(1, pSlots(p)), urls = pUrls(p).slice();
+      const todo = i != null && i >= 0 ? [i] : force ? [0] : [...Array(n).keys()].filter((k) => !urls[k]);
+      for (const k of todo) {
+        urls[k] = await genImage((p.prm || [])[k] || (p.pics || [])[k] || p.img || p.pic || p.content);
+        p.urls = Array.from(urls, (x) => x || ''); p.imgUrl = p.urls.find(Boolean) || '';
+        saveD(); render();
+      }
+    } catch (e) { toast(e.message || String(e)); }
     imgBusy.delete(p.id); render();
   }
 

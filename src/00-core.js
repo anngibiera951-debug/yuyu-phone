@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:18 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:19 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -47,10 +47,29 @@
     nick: '', ctxN: 20, histN: 30, usePreset: false, sync: true, apiUrl: '', apiKey: '', apiModel: '', cdn: 0, wall: '',
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
-    imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
+    imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
     ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
+  /* 本机的大图(没传上酒馆的头像/壁纸/表情, 以 data: 开头的整张图)不放 localStorage —— 浏览器给每个网站只有约 5MB, 很容易被撑满。
+     大图放 IndexedDB(容量大得多), localStorage 里只留一份去掉大图的设置; 启动后再把大图补回来 */
+  const bigDb = (mode, f) => new Promise((res, rej) => {
+    let r; try { r = win.indexedDB.open('myphone-big', 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { try { const db = r.result, tx = db.transaction('kv', mode), q = f(tx.objectStore('kv')); tx.oncomplete = () => { db.close(); res(q.result); }; tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); }; } catch (e) { rej(e); } };
+  });
+  const isBig = (v) => typeof v === 'string' && v.length > 1500 && v.startsWith('data:');
+  // 把 src 里的大图补回 dst 里被清空的位置(只补空着的, 不覆盖后来换过的)
+  const bigFill = (dst, src) => { if (!dst || !src || typeof dst !== 'object' || typeof src !== 'object') return; Object.keys(dst).forEach((k) => { if (dst[k] === '' && isBig(src[k])) dst[k] = src[k]; else if (dst[k] && typeof dst[k] === 'object') bigFill(dst[k], src[k]); }); };
+  let bigKeys = Array.isArray(S._big) ? S._big.slice() : [];   // 还没从 IndexedDB 补回来的键
+  delete S._big;
+  const bigReady = !bigKeys.length ? Promise.resolve() : bigDb('readonly', (s) => s.get('S')).then((F) => {
+    if (F) bigKeys.forEach((k) => { if (S[k] === '' && isBig(F[k])) S[k] = F[k]; else bigFill(S[k], F[k]); });
+    bigKeys = [];
+    try { if (typeof render === 'function') { render(); if (typeof scanInline === 'function') scanInline(); } } catch (e) { /* 界面还没建好就不用刷新 */ }
+  }).catch(() => { bigKeys = []; });
+  let bigT = 0;
   // 打开"密钥只存本机"后, 这些键不会同步到酒馆服务器的 settings.json
   const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
   // 生图是否可用: NovelAI(可以直接用酒馆里保存的密钥)或填了 OpenAI 兼容接口
@@ -73,7 +92,15 @@
   let quotaT = 0;
   const saveS = () => {
     S._ts = Date.now();
-    const put = () => win.localStorage.setItem(SKEY, JSON.stringify(S));
+    // 写进 localStorage 的是去掉大图的版本, _big 记下哪些键里有大图
+    const o = {}, big = [];
+    Object.keys(S).forEach((k) => { let hit = false; const s = JSON.stringify(S[k], (kk, v) => (isBig(v) ? (hit = true, '') : v)); if (s === undefined) return; o[k] = JSON.parse(s); if (hit) big.push(k); });
+    o._big = [...new Set(big.concat(bigKeys))];
+    if (o._big.length) {
+      clearTimeout(bigT);
+      bigT = setTimeout(() => bigReady.then(() => bigDb('readwrite', (s) => s.put(JSON.parse(JSON.stringify(S)), 'S'))).catch(() => { try { win.localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { /* IndexedDB 用不了、localStorage 也放不下: 大图只能留到这次关页面为止 */ } }), 400);
+    }
+    const put = () => win.localStorage.setItem(SKEY, JSON.stringify(o));
     try { put(); } catch (e) {
       try { win.localStorage.removeItem('myphone_code_v1'); put(); } catch (e2) {
         if (Date.now() - quotaT > 600000) { quotaT = Date.now(); toast('浏览器本机存储已满,小手机设置这次只存到了酒馆服务器。建议把上传的头像/壁纸/表情换成图床链接'); }
@@ -81,6 +108,8 @@
     }
     clearTimeout(srvT); srvT = setTimeout(pushS, 600);
   };
+  // 旧版本把大图直接存在 localStorage 里: 启动后重新保存一次, 把它们搬去 IndexedDB
+  setTimeout(() => { try { if ((win.localStorage.getItem(SKEY) || '').length > 100000) saveS(); } catch (e) { /* */ } }, 5000);
   // 第一次升级到带同步的版本(服务器上还没有), 或本机的比服务器新: 把本机设置传上去
   if (srvS ? (lsS._ts || 0) > (srvS._ts || 0) : Object.keys(lsS).length) setTimeout(pushS, 2500);
   // 以前没传上服务器、只存在本机的图片(头像/壁纸/表情), 再试着传一次, 传上去别的设备才看得到
