@@ -80,29 +80,39 @@
      onRe(i) = 点"重新生成"时的回调(不传就不显示这个按钮) */
   function zoomImg(list, idx, onRe) {
     list = (Array.isArray(list) ? list : [list]).filter(Boolean); if (!list.length) return;
-    let i = Math.min(list.length - 1, Math.max(0, idx || 0)), x0 = null, swiped = false;
+    let i = Math.min(list.length - 1, Math.max(0, idx || 0)), x0 = null;
     const old = root.getElementById('myphone-zoom'); if (old) old.remove();
     const mk = (tag, css, txt) => { const e = doc.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
-    const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:pan-y'); d.id = 'myphone-zoom';
+    const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none'); d.id = 'myphone-zoom';
     const im = mk('img', 'max-width:100%;max-height:78%;object-fit:contain;pointer-events:none');
     const dots = mk('div', 'position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:7px;pointer-events:none');
     const bar = mk('div', 'position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px');
     const btn = 'padding:8px 18px;border-radius:18px;background:rgba(255,255,255,.18);color:#fff;font-size:14px;text-decoration:none;cursor:pointer';
     const save = mk('a', btn, '保存图片'); save.download = 'yuyu-phone.png'; save.target = '_blank'; save.rel = 'noopener';
-    save.addEventListener('click', (e) => e.stopPropagation()); bar.appendChild(save);
-    if (onRe) { const re = mk('a', btn, '重新生成这张'); re.addEventListener('click', (e) => { e.stopPropagation(); d.remove(); onRe(i); }); bar.appendChild(re); }
+    bar.appendChild(save);
+    if (onRe) { const re = mk('a', btn, '重新生成这张'); re.addEventListener('click', () => { d.remove(); onRe(i); }); bar.appendChild(re); }
     const show = () => {
       im.src = list[i]; save.href = list[i]; dots.textContent = '';
       if (list.length > 1) list.forEach((u, k) => dots.appendChild(mk('i', `width:7px;height:7px;border-radius:50%;background:#fff;opacity:${k === i ? 1 : 0.35}`)));
     };
     const step = (n) => { i = (i + n + list.length) % list.length; show(); };
-    d.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
-    d.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (list.length > 1 && Math.abs(dx) > 40) { swiped = true; step(dx < 0 ? 1 : -1); } });
-    d.addEventListener('click', (e) => {
-      if (swiped) { swiped = false; return; }
-      e.stopPropagation(); const bx = d.getBoundingClientRect(), r = (e.clientX - bx.left) / (bx.width || 1);
-      if (list.length > 1 && r < 0.22) step(-1); else if (list.length > 1 && r > 0.78) step(1); else d.remove();
+    // 关闭: 点任意位置(按钮除外)、点右上角 ✕、或往下滑; 换图: 左右滑, 或点两边的 ‹ ›
+    const close = () => d.remove();
+    const stop = (el, fn) => { ['pointerdown', 'pointerup', 'click'].forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation())); if (fn) el.addEventListener('click', fn); return el; };
+    stop(save); [...bar.children].slice(1).forEach((x) => stop(x));
+    const circ = 'position:absolute;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;';
+    d.appendChild(stop(mk('a', circ + 'top:52px;right:14px;font-size:20px', '✕'), close));
+    if (list.length > 1) { d.appendChild(stop(mk('a', circ + 'left:8px;top:50%;margin-top:-19px;font-size:26px', '‹'), () => step(-1))); d.appendChild(stop(mk('a', circ + 'right:8px;top:50%;margin-top:-19px;font-size:26px', '›'), () => step(1))); }
+    let y0 = 0, handled = 0;
+    d.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+    d.addEventListener('pointerup', (e) => {
+      if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; handled = Date.now();
+      if (list.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+      else if (dy > 60 || (Math.abs(dx) < 12 && Math.abs(dy) < 12)) close();
     });
+    d.addEventListener('pointercancel', () => { x0 = null; });
+    // 有的浏览器不发 pointer 事件、只发 click: 这里兜底
+    d.addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() - handled > 500) close(); });
     d.appendChild(im); d.appendChild(dots); d.appendChild(bar); show(); $('.scr').appendChild(d);   // 放在手机屏幕里面, 不会超出小手机
   }
   function beep(now) {

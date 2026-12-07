@@ -73,13 +73,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     { const b = z().getBoundingClientRect(), s = root.querySelector('.scr').getBoundingClientRect(); log('VIEW insidePhone=' + (Math.abs(b.width - s.width) < 2 && Math.abs(b.left - s.left) < 2 && Math.abs(b.height - s.height) < 2)); }
     log('VIEW open=' + !!z() + ' showsSecond=' + (zsrc() === p1.urls[1]) + ' dots=' + dots() + ' buttons=' + [...z().querySelectorAll('a')].map((a) => a.textContent).join('/'));
     const tap = (x) => { const b = z().getBoundingClientRect(); z().dispatchEvent(new MouseEvent('click', { clientX: b.left + b.width * x / innerWidth, bubbles: true })); };
-    tap(innerWidth * 0.95); log('VIEW tap right -> third=' + (zsrc() === p1.urls[2]) + ' dots=' + dots());
-    tap(innerWidth * 0.05); tap(innerWidth * 0.05); log('VIEW tap left x2 -> first=' + (zsrc() === p1.urls[0]) + ' dots=' + dots());
+    [...z().querySelectorAll('a')].find((a) => a.textContent === '›').click(); log('VIEW tap right -> third=' + (zsrc() === p1.urls[2]) + ' dots=' + dots());
+    { const p = [...z().querySelectorAll('a')].find((a) => a.textContent === '‹'); p.click(); p.click(); } log('VIEW tap left x2 -> first=' + (zsrc() === p1.urls[0]) + ' dots=' + dots());
     const old0 = p1.urls[0]; [...z().querySelectorAll('a')].find((a) => /重新生成/.test(a.textContent)).click(); for (let k = 0; k < 60 && qa('.pgrid img.pcell')[0].getAttribute('src') === old0; k++) await sleep(250);
     await sleep(3000);
     const p1b = vars.myphone.feeds.pyq.posts.find((p) => p.id === 'p1');
     log('VIEW reroll: closed=' + !z() + ' requests=' + nImg + ' lens=' + p1b.urls.map((u) => u.length).join('/') + ' lastPrompt=' + (reqs.filter((r) => r.u.includes('novelai')).pop().body || {}).input + ' toast=' + toasts[toasts.length - 1] + ' old0len=' + old0.length + ' dom0len=' + qa('.pgrid img.pcell')[0].getAttribute('src').length + ' firstChanged=' + (p1b.urls[0] !== old0) + ' othersKept=' + (p1b.urls.length === 3 && p1b.urls[1] === p1.urls[1] && p1b.urls[2] === p1.urls[2]));
-    qa('.pgrid img.pcell')[0].click(); await sleep(30); tap(innerWidth * 0.5); log('VIEW tap middle closes=' + !z());
+    qa('.pgrid img.pcell')[0].click(); await sleep(30); tap(innerWidth * 0.1); log('VIEW tap edge closes=' + !z());
+    qa('.pgrid img.pcell')[0].click(); await sleep(30); { const zz = z(), b = zz.getBoundingClientRect(), ev = (n, x) => zz.dispatchEvent(new PointerEvent(n, { clientX: x, clientY: b.top + 200, bubbles: true })); ev('pointerdown', b.left + 250); ev('pointerup', b.left + 100); const sw = zsrc() === p1b.urls[1]; ev('pointerdown', b.left + 150); ev('pointerup', b.left + 150); log('VIEW swipe next=' + sw + ' thenSingleTapCloses=' + !z()); }
+    qa('.pgrid img.pcell')[0].click(); await sleep(30); [...z().querySelectorAll('a')].find((a) => a.textContent === '✕').click(); log('VIEW x button closes=' + !z());
     // 4. 刷新朋友圈: AI 返回 5 张, 上限 3
     click('[data-act=refresh]'); await sleep(2500);
     const np = vars.myphone.feeds.pyq.posts[0];
