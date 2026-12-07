@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:21 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:22 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -47,7 +47,7 @@
     nick: '', ctxN: 20, histN: 30, usePreset: false, sync: true, apiUrl: '', apiKey: '', apiModel: '', cdn: 0, wall: '',
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
-    imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, iconGlass: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
+    imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, iconGlass: true, css: '', cssInline: '', cssOn: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
     ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
@@ -1309,6 +1309,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const SEC = [
       ['me', 'person-crop-circle-fill #007aff', '个人资料', '昵称、头像、零钱余额', `${f('nick', '我的昵称', '留空则使用酒馆用户名')}${f('myAvatar', '我的头像链接', '留空则使用酒馆头像', 'up')}<label>零钱余额<input data-bal type="number" value="${money(D.balance)}"></label>`],
       ['look', 'paintbrush-fill #ff2d55', '外观', '壁纸、聊天背景、挂饰、气泡颜色、手机大小', `${f('wall', '主屏壁纸', '留空使用默认壁纸', 'up')}${f('lockBg', '锁屏壁纸', '留空则和主屏相同', 'up')}${f('chatBg', '聊天背景', '留空为默认', 'up')}${f('pyqCover', '朋友圈封面', '留空为默认', 'up')}${tg('iconGlass', '主屏图标用毛玻璃风格(关掉是彩色图标)')}${tg('charmOn', '显示手机挂饰')}${f('charm', '挂饰吊坠(emoji 或图片)', '🧸', 'up')}<label>串珠颜色<input type="color" data-set="bead" value="${esc(S.bead)}"></label><label>我的气泡颜色<input type="color" data-set="bubbleColor" value="${esc(S.bubbleColor || '#95ec69')}"></label>${tg('autoDark', '夜间自动切换深色模式(22:00-07:00)')}${tg('lock', '显示锁屏和通知')}${f('zoom', '手机大小(0.5 ~ 1,越小越不挡屏幕)', '1')}`],
+      ['css', 'square-pencil #ff9500', '自定义美化', '用自己的 CSS 改主屏、聊天界面、正文气泡的样子', `${tg('cssOn', '启用自定义美化')}<label>手机界面 CSS(主屏、微信、聊天、各个 App;只影响小手机)<textarea data-set="css" rows="8" spellcheck="false" placeholder="/* 例:把我的聊天气泡改成粉色 */&#10;.msg.me .bb { background: #ffc0cb; }">${esc(S.css || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="css">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><label>正文气泡 CSS(正文里穿插的气泡;选择器请以 #chat .mp- 开头,否则会影响到酒馆页面)<textarea data-set="cssInline" rows="5" spellcheck="false" placeholder="#chat .mp-b { border-radius: 18px; }">${esc(S.cssInline || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="cssInline">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><button data-act="csstpl" style="background:#007aff">下载模板(带各个页面的选择器说明)</button><button data-act="cssexp" style="background:#34c759">导出我现在的美化(可以分享给别人)</button><button class="danger" data-act="cssclr">清空自定义美化</button><p class="tip">改完点一下输入框外面就生效。美化把界面改坏、点不到设置时:点酒馆助手里的「手机位置重置」按钮,会暂时关闭自定义美化。别人分享的 CSS 请确认来源可信再用。</p>`],
       ['role', 'person-2-fill #af52de', '人设与多人卡', '补充人设、说话风格、多人卡角色名单', `<p class="tip">当前角色:${esc(charName())}</p><label>补充人设 / 说话风格(只对这个角色生效,所有手机功能都会带上)<textarea data-persona rows="4" placeholder="例:说话冷淡简短,从不用表情包;叫我&quot;喂&quot;;不会主动转账;生气时只回句号">${esc(personaExtra())}</textarea></label>${stGroup() ? `<p class="wm2" style="text-align:left;margin:10px 0 0">当前是酒馆群聊,成员自动读取:${esc(cast().join('、'))}。主聊天就是群聊,每个成员也有单独的联系人。</p>` : `<label>多人卡:这张卡里的角色名(用逗号分隔;填 2 个以上,主聊天会变成群聊,每个角色另有单独的联系人)<input data-cast value="${esc(cast().join(','))}" placeholder="例如:沈砚,周屿,林晚"></label>`}`],
       ['chat', 'chat-bubble-2-fill #34c759', '聊天模式', '小手机模式 / 正文气泡模式、自动回复、聊天总结', `${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}${tg('autoSum', '智能总结聊天记录(每20条总结一次,5次后二次总结)')}`],
       ['noti', 'bell-fill #ff3b30', '通知与铃声', '提示音、震动、来电铃声', `${tg('sound', '新消息提示音')}${aud('tone', '消息提示音')}${tg('vib', '新消息和来电时震动(安卓手机浏览器;iPhone 不支持)')}<a class="upbtn" data-act="tonetest" data-k="vib">${ico('waveform')} 试一下震动</a><h4>来电</h4>${tg('callIn', 'TA 可以主动给我打电话(小手机模式;可接听或拒绝)')}${aud('ring', '来电铃声(响到接听或挂断)')}`],
@@ -1580,6 +1581,52 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     push(cid, { from: 'sys', type: 'text', text: t }); refreshChat();
     if (isMain()) { pendMain.push('〔手机〕' + t); pendHint(); }
   }
+  const saveText = (name, text) => { const a = doc.createElement('a'); a.href = win.URL.createObjectURL(new win.Blob([text], { type: 'text/css' })); a.download = name; doc.body.appendChild(a); a.click(); setTimeout(() => { win.URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  const CSSTPL = `/* 鱼鱼小手机 · 美化模板
+   用法: 改好后在 设置 → 自定义美化 里上传这个文件(或把内容贴进"手机界面 CSS")。
+   这里的样式排在自带样式后面; 没生效时在属性值后面加 !important。
+   改坏了点不到设置: 点酒馆助手里的「手机位置重置」按钮, 会暂时关闭自定义美化。
+   下面每一段都注释掉了, 想改哪段就去掉那段外面的注释符号。 */
+
+/* ---------- 整机 ---------- */
+/* .phone { border-radius: 52px; }                      手机外壳 */
+/* .scr { background-image: url("https://图片链接"); }    屏幕(壁纸也可以在 设置 → 外观 里换) */
+/* .sb { color: #fff; }                                 顶部状态栏(时间、信号) */
+/* .isl { background: #000; }                           灵动岛 */
+/* .ball { }                                            收起手机后的悬浮球 */
+
+/* ---------- 主屏 ---------- */
+/* .wd h1 { font-size: 76px; font-weight: 300; }        大时钟 */
+/* .wd p { }                                            日期 */
+/* .ic i { border-radius: 50%; }                        App 图标(这一行是改成圆形) */
+/* .ic span { font-size: 12px; }                        图标下面的名字 */
+/* .dock { background: rgba(255,255,255,.2); }          底部 Dock 栏 */
+
+/* ---------- 所有 App 页面通用 ---------- */
+/* .app { background: #f2f2f7; }                        页面背景 */
+/* .nb { background: #f7f7f7; }                         顶部标题栏 */
+/* .nb b { color: #000; }                               标题文字 */
+/* .row { background: #fff; }                           列表里的一行(微信列表、搜索结果等) */
+
+/* ---------- 微信聊天界面 ---------- */
+/* .app.chat .msgs { background: #ededed; }             聊天背景(也可以在 设置 → 外观 里传图) */
+/* .msg .bb { background: #fff; color: #000; border-radius: 6px; }   对方的气泡 */
+/* .msg.me .bb { background: #95ec69; color: #000; }    我的气泡 */
+/* .msg .av { border-radius: 50%; }                     头像(这一行是改成圆形) */
+/* .gw em { color: #888; }                              群聊里气泡上方的名字 */
+/* .sysm { color: #999; }                               时间、"已收款"这类灰色系统提示 */
+/* .inp { background: #f7f7f7; }                        底部输入栏 */
+/* .inp input { background: #fff; border-radius: 6px; } 输入框 */
+/* .snd { background: #07c160; }                        发送按钮 */
+
+/* ---------- 朋友圈 ---------- */
+/* .pq .pqn { color: #576b95; }                         发帖人的名字 */
+/* .pq > div > p { font-size: 15.5px; }                 正文 */
+/* .pqbox { background: #f7f7f7; }                      点赞和评论区 */
+
+/* ---------- 字体(整台手机) ---------- */
+/* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
+`;
   const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
@@ -1604,6 +1651,15 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
     setsec: (d) => go({ p: 'set', id: d.s }),
+    upcss: (d) => pickFile('.css,.txt,text/css,text/plain', async (f) => {
+      if (f.size > 300 * 1024) return toast('文件太大了(300KB 以内)。CSS 里不要直接塞图片,图片请用链接');
+      const t = await f.text();
+      S[d.k] = t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t; S.cssOn = true; saveS(); applyCss(); render(); toast('已应用:' + f.name);
+    }),
+    csstpl: () => saveText('鱼鱼小手机-美化模板.css', CSSTPL),
+    cssexp: () => { if (!S.css && !S.cssInline) return toast('还没有自定义美化'); saveText('鱼鱼小手机-我的美化.css', '/* ===== 手机界面 CSS ===== */\n' + (S.css || '') + '\n\n/* ===== 正文气泡 CSS(要单独贴到"正文气泡 CSS"那一栏) ===== */\n' + (S.cssInline ? '/*\n' + S.cssInline.split('*/').join('* /') + '\n*/' : '') + '\n'); },
+    cssclr: () => { sheet = '<h3>清空自定义美化?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="cssclrok">清空</a></div>'; render(); },
+    cssclrok: () => { sheet = null; S.css = ''; S.cssInline = ''; saveS(); applyCss(); render(); },
     upaud: (d) => pickFile('audio/*', async (f) => {
       if (f.size > 3 * 1024 * 1024) return toast('音频太大了,请选 3MB 以内的');
       await IDB.run('readwrite', (s) => s.put(f, 'aud_' + d.k));
@@ -1897,6 +1953,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
+    if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
     saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
@@ -2199,6 +2256,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   istyle.textContent = "#chat .mp-r,#chat .mp-c{display:flex;gap:9px;align-items:flex-start;text-align:left;white-space:normal;color:#111;font:15px/1.45 -apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif}#chat .mp-r{margin:10px 0}#chat .mp-me{flex-direction:row-reverse}#chat .mp-r>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 94px)}#chat .mp-me>div{align-items:flex-end}#chat .mp-av{position:relative;flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#a1c4fd,#7f9cf5);color:#fff;font-weight:600;font-size:16px;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}#chat .mp-r em{display:block;font-style:normal;font-size:11px;line-height:1.2;color:#9a9a9e;margin:0 2px 3px}#chat .mp-me em{display:none}#chat .mp-s{justify-content:center}#chat .mp-s>span{font-size:12px;line-height:1.5;color:#9a9a9e;padding:2px 10px;border-radius:10px;background:rgba(128,128,128,.2)}#chat .mp-b{position:relative;display:block;max-width:min(100%,420px);padding:9px 12px;border-radius:9px;background:#fff;color:#111;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-b:before{content:\"\";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:#fff}#chat .mp-me .mp-b{background:#95ec69}#chat .mp-me .mp-b:before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:#95ec69}#chat .mp-b b{color:inherit;font-weight:600}#chat .mp-b small{color:#888;font-size:12px}#chat .mp-b q{display:block;quotes:none;margin-bottom:4px;padding-left:6px;border-left:2px solid rgba(0,0,0,.2);font-size:12.5px;color:#777}#chat .mp-stk{max-width:120px;max-height:120px;border-radius:6px}#chat .mp-vo{cursor:pointer}#chat .mp-vo i{font-style:normal;color:#555}#chat .mp-vo svg{vertical-align:-4px}#chat .mp-me .mp-vo svg{transform:scaleX(-1)}#chat .mp-vt{display:none;margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,0,0,.12);font-size:14px;text-align:left}#chat .mp-open .mp-vt{display:block}#chat .mp-tf{cursor:pointer;width:215px;max-width:100%;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#fbab4a,#f78d2c);color:#fff;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-tf>div{display:flex;align-items:center;gap:10px;padding:11px 12px}#chat .mp-tf i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;color:#fff}#chat .mp-tf b{display:block;font-size:16px;font-weight:500;color:#fff}#chat .mp-tf small{font-size:12px;opacity:.9;color:#fff}#chat .mp-tf p{margin:0!important;padding:4px 12px;font-size:11px;line-height:1.5;border-top:1px solid rgba(255,255,255,.3);opacity:.9;color:#fff!important;text-align:left}#chat .mp-hb{background:linear-gradient(135deg,#f6705c,#e94a3c)}#chat .mp-img{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:160px;max-width:100%;min-height:150px;padding:14px 12px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#eef1f6,#cdd5e0);color:#5b6675;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-img svg{flex:none}#chat .mp-img span{display:block;width:100%;max-height:4.5em;overflow:hidden;font-size:12.5px;line-height:1.5;text-align:center;white-space:normal;word-break:break-all;overflow-wrap:anywhere}#chat .mp-img.mp-open span{max-height:none}#chat .mp-od{width:230px;max-width:100%;border-radius:9px;overflow:hidden;background:#fff;color:#111;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-od[data-ask]{cursor:pointer}#chat .mp-odt{padding:10px 12px 4px;font-size:14.5px;line-height:1.4;color:#111}#chat .mp-odm{display:flex;align-items:center;gap:10px;padding:2px 12px 10px;font-size:12.5px;line-height:1.5;color:#8e8e93}#chat .mp-odm span{flex:1;min-width:0;word-break:break-all}#chat .mp-odm i{flex:none;width:50px;height:50px;border-radius:50%;background:#f4f4f6;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px}#chat .mp-odf{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #eee;font-size:12px;color:#666}#chat .mp-odf b{width:16px;height:16px;border-radius:4px;background:#ff5000;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}#chat .mp-odf b.mt{background:#ffc300;color:#000}#chat .mp-odf em{margin-left:auto;font-style:normal;color:#fa9d3b}#chat .mp-act{display:flex;gap:8px;margin-top:6px}#chat .mp-act a{padding:5px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:#07c160;color:#fff;cursor:pointer;text-decoration:none}#chat .mp-act a+a{background:#fff;color:#333;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}#chat .mp-done{margin-top:5px;font-size:12px;color:#9a9a9e}#chat .mp-c{margin:10px 0;max-width:420px;padding:13px 14px;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}#chat .mp-c .mp-av{width:40px;height:40px;border-radius:50%;box-shadow:none}#chat .mp-c>div{flex:1;min-width:0}#chat .mp-c em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:600;font-size:14.5px;line-height:1.3;color:#111}#chat .mp-c em s{text-decoration:none;font-weight:400;font-size:12.5px;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#chat .mp-c em i{flex:none;margin-left:auto;font-style:normal;font-weight:500;font-size:11px;line-height:1.5;padding:0 8px;border-radius:9px;color:#fff;background:#ff2442}#chat .mp-c p{margin:4px 0 9px!important;font-size:15px;line-height:1.55;color:inherit;word-break:break-word;overflow-wrap:anywhere}#chat .mp-c u{color:#3478f6;text-decoration:none}#chat .mp-c small{display:flex;align-items:center;gap:20px;color:#8e8e93;font-size:12.5px;line-height:1.2}#chat .mp-tr{margin-left:auto;cursor:pointer;color:#1d9bf0;text-decoration:none}#chat .mp-c .mp-zh{display:none;margin:-3px 0 9px!important;padding-left:8px;border-left:2px solid #1d9bf0;color:#8b98a5;font-size:14px}#chat .mp-tron .mp-zh{display:block}#chat .mp-xhs u{color:#13386c}#chat .mp-weibo em i{background:#ff8200}#chat .mp-weibo u{color:#eb7350}#chat .mp-pyq .mp-av{border-radius:6px}#chat .mp-pyq em,#chat .mp-pyq u{color:#576b95}#chat .mp-pyq em i{background:#07c160}#chat .mp-x{background:#000;color:#e7e9ea}#chat .mp-x em{color:#e7e9ea}#chat .mp-x em s,#chat .mp-x small{color:#71767b}#chat .mp-x em i{background:#e7e9ea;color:#000}#chat .mp-x u{color:#1d9bf0}";
   const oldStyle = doc.getElementById(istyle.id); if (oldStyle) oldStyle.remove();
   doc.head.appendChild(istyle);
+  /* 自定义美化: 用户自己写/上传的 CSS。手机界面的那份放在手机的 shadow DOM 里(只影响小手机, 排在自带样式后面所以能覆盖);
+     正文气泡的那份放在酒馆页面上(正文里的气泡不在 shadow DOM 里) */
+  const ustyle = doc.createElement('style'); ustyle.id = 'myphone-user-style'; root.appendChild(ustyle);
+  const ustyle2 = doc.createElement('style'); ustyle2.id = 'myphone-user-inline-style';
+  { const o = doc.getElementById(ustyle2.id); if (o) o.remove(); }
+  doc.head.appendChild(ustyle2);
+  function applyCss() { const on = S.cssOn !== false; ustyle.textContent = on ? String(S.css || '') : ''; ustyle2.textContent = on ? String(S.cssInline || '') : ''; }
+  applyCss();
   let scanT = 0;
   const chatEl = doc.getElementById('chat');
   const kick = () => { if (!scanT) scanT = win.setTimeout(() => { scanT = 0; try { scanInline(); } catch (e) { console.warn('[小手机] 渲染气泡出错', e); } }, 200); };
@@ -2215,7 +2280,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #21', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #22', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -2256,7 +2321,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   try {
     if (on) {
       const gb = fn('getButtonEvent');
-      if (gb) { on(gb('手机显隐切换'), () => toggle()); on(gb('手机位置重置'), () => { S.x = S.y = S.mx = S.my = S.bx = S.by = null; saveS(); ball.style.cssText = ''; toggle(true); }); }
+      if (gb) { on(gb('手机显隐切换'), () => toggle()); on(gb('手机位置重置'), () => { S.x = S.y = S.mx = S.my = S.bx = S.by = null; saveS(); ball.style.cssText = ''; if ((S.css || S.cssInline) && S.cssOn !== false) { S.cssOn = false; saveS(); applyCss(); toast('已暂时关闭自定义美化(设置 → 自定义美化里可以重新打开)'); } toggle(true); }); }
       const ev = window.tavern_events || win.tavern_events || API.tavern_events || {};
       on(ev.CHAT_CHANGED || 'chat_id_changed', () => { M.tog = null; setTimeout(boot, 300); });
       [ev.MESSAGE_RECEIVED || 'message_received', ev.MESSAGE_SENT || 'message_sent', ev.MESSAGE_EDITED || 'message_edited', ev.MESSAGE_SWIPED || 'message_swiped', ev.MESSAGE_UPDATED || 'message_updated'].forEach((n) => on(n, (id) => setTimeout(() => importInline(+id), 250)));
@@ -2281,7 +2346,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   // 手机浏览器切到后台时不一定触发 beforeunload: 页面一隐藏就把没存的数据和设置写掉
   const onHide = () => { if (doc.visibilityState !== 'hidden') return; if (saveT) flushD(); if (srvT) { clearTimeout(srvT); srvT = 0; pushS(); } };
   doc.addEventListener('visibilitychange', onHide);
-  window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); host.remove(); });
+  window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v21 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 v22 已加载'); toast(WM + '已加载');
 })();

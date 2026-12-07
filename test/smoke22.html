@@ -1,0 +1,42 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat"><div class="mp-b" id="mpb">x</div></div><pre id="out"></pre>
+<script>
+/* v22 冒烟测试: 自定义美化 CSS */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, _ts: 1 }));
+let vars = { myphone: { memos: [], balance: 5200, bills: [], contacts: [{ id: 'main' }], chats: { main: [{ id: 'a', ts: 1, from: 'me', type: 'text', text: 'hi' }] }, tchats: {}, cmoms: {}, feeds: {}, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [] } };
+const H = {};
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: [], characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => r, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { H[n] = f; }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(800);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const setv = (s, v) => { const e = q(s); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    const bubble = async () => { await home(); click('[data-app=wx]'); await sleep(50); click('[data-act=chat][data-cid=main]'); await sleep(50); return getComputedStyle(q('.msg.me .bb')).backgroundColor; };
+    const openCss = async () => { await home(); click('[data-app=set]'); await sleep(50); const ok = click('[data-act=setsec][data-s=css]'); await sleep(50); return ok; };
+    const before = await bubble();
+    log('SECTION ' + await openCss());
+    setv('textarea[data-set=css]', '.msg.me .bb { background: rgb(255, 192, 203) !important; }');
+    setv('textarea[data-set=cssInline]', '#chat .mp-b { color: rgb(1, 2, 3); }'); await sleep(50);
+    log('APPLY before=' + before + ' after=' + await bubble() + ' inline=' + getComputedStyle(document.getElementById('mpb')).color + ' saved=' + /255, 192, 203/.test(localStorage.getItem('myphone_settings_v1')));
+    await openCss();
+    log('KEPT textarea=' + /255, 192, 203/.test(q('textarea[data-set=css]').value));
+    setv('input[data-set=cssOn]', false); await sleep(50);
+    log('OFF bubble=' + await bubble() + ' inline=' + getComputedStyle(document.getElementById('mpb')).color);
+    await openCss(); setv('input[data-set=cssOn]', true); await sleep(50);
+    log('ON again bubble=' + await bubble());
+    H['btn_手机位置重置'](); await sleep(100);
+    log('RESET button: cssOn=' + JSON.parse(localStorage.getItem('myphone_settings_v1')).cssOn + ' bubble=' + await bubble() + ' toast=' + toasts[toasts.length - 1]);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

@@ -75,6 +75,52 @@
     push(cid, { from: 'sys', type: 'text', text: t }); refreshChat();
     if (isMain()) { pendMain.push('〔手机〕' + t); pendHint(); }
   }
+  const saveText = (name, text) => { const a = doc.createElement('a'); a.href = win.URL.createObjectURL(new win.Blob([text], { type: 'text/css' })); a.download = name; doc.body.appendChild(a); a.click(); setTimeout(() => { win.URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  const CSSTPL = `/* 鱼鱼小手机 · 美化模板
+   用法: 改好后在 设置 → 自定义美化 里上传这个文件(或把内容贴进"手机界面 CSS")。
+   这里的样式排在自带样式后面; 没生效时在属性值后面加 !important。
+   改坏了点不到设置: 点酒馆助手里的「手机位置重置」按钮, 会暂时关闭自定义美化。
+   下面每一段都注释掉了, 想改哪段就去掉那段外面的注释符号。 */
+
+/* ---------- 整机 ---------- */
+/* .phone { border-radius: 52px; }                      手机外壳 */
+/* .scr { background-image: url("https://图片链接"); }    屏幕(壁纸也可以在 设置 → 外观 里换) */
+/* .sb { color: #fff; }                                 顶部状态栏(时间、信号) */
+/* .isl { background: #000; }                           灵动岛 */
+/* .ball { }                                            收起手机后的悬浮球 */
+
+/* ---------- 主屏 ---------- */
+/* .wd h1 { font-size: 76px; font-weight: 300; }        大时钟 */
+/* .wd p { }                                            日期 */
+/* .ic i { border-radius: 50%; }                        App 图标(这一行是改成圆形) */
+/* .ic span { font-size: 12px; }                        图标下面的名字 */
+/* .dock { background: rgba(255,255,255,.2); }          底部 Dock 栏 */
+
+/* ---------- 所有 App 页面通用 ---------- */
+/* .app { background: #f2f2f7; }                        页面背景 */
+/* .nb { background: #f7f7f7; }                         顶部标题栏 */
+/* .nb b { color: #000; }                               标题文字 */
+/* .row { background: #fff; }                           列表里的一行(微信列表、搜索结果等) */
+
+/* ---------- 微信聊天界面 ---------- */
+/* .app.chat .msgs { background: #ededed; }             聊天背景(也可以在 设置 → 外观 里传图) */
+/* .msg .bb { background: #fff; color: #000; border-radius: 6px; }   对方的气泡 */
+/* .msg.me .bb { background: #95ec69; color: #000; }    我的气泡 */
+/* .msg .av { border-radius: 50%; }                     头像(这一行是改成圆形) */
+/* .gw em { color: #888; }                              群聊里气泡上方的名字 */
+/* .sysm { color: #999; }                               时间、"已收款"这类灰色系统提示 */
+/* .inp { background: #f7f7f7; }                        底部输入栏 */
+/* .inp input { background: #fff; border-radius: 6px; } 输入框 */
+/* .snd { background: #07c160; }                        发送按钮 */
+
+/* ---------- 朋友圈 ---------- */
+/* .pq .pqn { color: #576b95; }                         发帖人的名字 */
+/* .pq > div > p { font-size: 15.5px; }                 正文 */
+/* .pqbox { background: #f7f7f7; }                      点赞和评论区 */
+
+/* ---------- 字体(整台手机) ---------- */
+/* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
+`;
   const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
@@ -99,6 +145,15 @@
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
     setsec: (d) => go({ p: 'set', id: d.s }),
+    upcss: (d) => pickFile('.css,.txt,text/css,text/plain', async (f) => {
+      if (f.size > 300 * 1024) return toast('文件太大了(300KB 以内)。CSS 里不要直接塞图片,图片请用链接');
+      const t = await f.text();
+      S[d.k] = t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t; S.cssOn = true; saveS(); applyCss(); render(); toast('已应用:' + f.name);
+    }),
+    csstpl: () => saveText('鱼鱼小手机-美化模板.css', CSSTPL),
+    cssexp: () => { if (!S.css && !S.cssInline) return toast('还没有自定义美化'); saveText('鱼鱼小手机-我的美化.css', '/* ===== 手机界面 CSS ===== */\n' + (S.css || '') + '\n\n/* ===== 正文气泡 CSS(要单独贴到"正文气泡 CSS"那一栏) ===== */\n' + (S.cssInline ? '/*\n' + S.cssInline.split('*/').join('* /') + '\n*/' : '') + '\n'); },
+    cssclr: () => { sheet = '<h3>清空自定义美化?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="cssclrok">清空</a></div>'; render(); },
+    cssclrok: () => { sheet = null; S.css = ''; S.cssInline = ''; saveS(); applyCss(); render(); },
     upaud: (d) => pickFile('audio/*', async (f) => {
       if (f.size > 3 * 1024 * 1024) return toast('音频太大了,请选 3MB 以内的');
       await IDB.run('readwrite', (s) => s.put(f, 'aud_' + d.k));
@@ -392,6 +447,7 @@
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
+    if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
     saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
