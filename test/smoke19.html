@@ -68,10 +68,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     log('GRID gen all: requests=' + nImg + ' imgs=' + qa('.pgrid img.pcell').length + ' urls=' + (p1.urls || []).filter(Boolean).length + ' distinct=' + new Set(p1.urls).size + ' imgUrlCompat=' + (p1.imgUrl === p1.urls[0]) + ' rrGone=' + !q('.rr[data-id=p1]'));
     // 3. 大图查看器
     qa('.pgrid img.pcell')[1].click(); await sleep(50);
-    const z = () => document.getElementById('myphone-zoom');
+    const z = () => root.getElementById('myphone-zoom');
     const zsrc = () => z().querySelector('img').src, dots = () => [...z().querySelectorAll('i')].map((i) => (i.style.opacity === '1' ? '●' : '○')).join('');
+    { const b = z().getBoundingClientRect(), s = root.querySelector('.scr').getBoundingClientRect(); log('VIEW insidePhone=' + (Math.abs(b.width - s.width) < 2 && Math.abs(b.left - s.left) < 2 && Math.abs(b.height - s.height) < 2)); }
     log('VIEW open=' + !!z() + ' showsSecond=' + (zsrc() === p1.urls[1]) + ' dots=' + dots() + ' buttons=' + [...z().querySelectorAll('a')].map((a) => a.textContent).join('/'));
-    const tap = (x) => z().dispatchEvent(new MouseEvent('click', { clientX: x, bubbles: true }));
+    const tap = (x) => { const b = z().getBoundingClientRect(); z().dispatchEvent(new MouseEvent('click', { clientX: b.left + b.width * x / innerWidth, bubbles: true })); };
     tap(innerWidth * 0.95); log('VIEW tap right -> third=' + (zsrc() === p1.urls[2]) + ' dots=' + dots());
     tap(innerWidth * 0.05); tap(innerWidth * 0.05); log('VIEW tap left x2 -> first=' + (zsrc() === p1.urls[0]) + ' dots=' + dots());
     const old0 = p1.urls[0]; [...z().querySelectorAll('a')].find((a) => /重新生成/.test(a.textContent)).click(); for (let k = 0; k < 60 && qa('.pgrid img.pcell')[0].getAttribute('src') === old0; k++) await sleep(250);

@@ -76,15 +76,15 @@
     if (!S.sound) return;
     if (S.tone && !force) playTone('tone', false, 8000).then((a) => { if (!a) beep(); }); else beep();
   }
-  /* 看大图(仿微信): 黑底全屏盖在整个页面上; 多张时左右滑动或点屏幕左右两侧切换, 下面有小圆点; 点中间关闭。
+  /* 看大图(仿微信): 黑底全屏盖满手机屏幕(不超出小手机); 多张时左右滑动或点屏幕左右两侧切换, 下面有小圆点; 点中间关闭。
      onRe(i) = 点"重新生成"时的回调(不传就不显示这个按钮) */
   function zoomImg(list, idx, onRe) {
     list = (Array.isArray(list) ? list : [list]).filter(Boolean); if (!list.length) return;
     let i = Math.min(list.length - 1, Math.max(0, idx || 0)), x0 = null, swiped = false;
-    const old = doc.getElementById('myphone-zoom'); if (old) old.remove();
+    const old = root.getElementById('myphone-zoom'); if (old) old.remove();
     const mk = (tag, css, txt) => { const e = doc.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
-    const d = mk('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#000;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:pan-y'); d.id = 'myphone-zoom';
-    const im = mk('img', 'max-width:100vw;max-height:84vh;object-fit:contain;pointer-events:none');
+    const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:pan-y'); d.id = 'myphone-zoom';
+    const im = mk('img', 'max-width:100%;max-height:78%;object-fit:contain;pointer-events:none');
     const dots = mk('div', 'position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:7px;pointer-events:none');
     const bar = mk('div', 'position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px');
     const btn = 'padding:8px 18px;border-radius:18px;background:rgba(255,255,255,.18);color:#fff;font-size:14px;text-decoration:none;cursor:pointer';
@@ -100,10 +100,10 @@
     d.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (list.length > 1 && Math.abs(dx) > 40) { swiped = true; step(dx < 0 ? 1 : -1); } });
     d.addEventListener('click', (e) => {
       if (swiped) { swiped = false; return; }
-      const r = e.clientX / (win.innerWidth || 1);
+      e.stopPropagation(); const bx = d.getBoundingClientRect(), r = (e.clientX - bx.left) / (bx.width || 1);
       if (list.length > 1 && r < 0.22) step(-1); else if (list.length > 1 && r > 0.78) step(1); else d.remove();
     });
-    d.appendChild(im); d.appendChild(dots); d.appendChild(bar); show(); doc.body.appendChild(d);
+    d.appendChild(im); d.appendChild(dots); d.appendChild(bar); show(); $('.scr').appendChild(d);   // 放在手机屏幕里面, 不会超出小手机
   }
   function beep(now) {
     try {
