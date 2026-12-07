@@ -1,0 +1,14 @@
+<html><head><meta charset="utf-8"></head><body style="margin:0;background:#222"><div id="chat"></div>
+<script>
+/* 主屏外观预览(给截图用): 假酒馆环境 + 一张彩色壁纸 */
+window.toastr = { info() {} };
+localStorage.clear();
+const wall = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a1c71"/><stop offset=".5" stop-color="#d76d77"/><stop offset="1" stop-color="#ffaf7b"/></linearGradient></defs><rect width="400" height="800" fill="url(#g)"/><circle cx="90" cy="250" r="120" fill="#4facfe" opacity=".7"/><circle cx="320" cy="520" r="150" fill="#43e97b" opacity=".55"/><circle cx="200" cy="700" r="90" fill="#fa709a" opacity=".8"/></svg>');
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, wall, iconGlass: !/color/.test(location.search), x: 20, y: 10, _ts: 1 }));
+let vars = { myphone: { memos: [], balance: 5200, bills: [], contacts: [{ id: 'main', unread: 2 }], chats: {}, tchats: {}, cmoms: {}, feeds: {}, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [] } };
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: [], characters: [], characterId: 0, getCurrentChatId: () => 'c1', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => r, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = () => {}; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script></body></html>
