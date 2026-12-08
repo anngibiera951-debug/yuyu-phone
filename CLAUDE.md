@@ -21,9 +21,9 @@ SillyTavern 酒馆助手（Tavern Helper / JS-Slash-Runner）脚本：一个 sha
 | `src/82-pages-read-game.js` | 阅读、游戏 |
 | `src/90-actions.js` | `render()`、事件表 `A`、点击/输入/change 监听、拖动 |
 | `src/95-inline.js` | 正文气泡：`inlinePrompt`、`LINE`/`USERLINE`、`transform`、`scanInline`、`importInline`、气泡 CSS |
-| `src/97-news.js` | 更新报告 `NEWS`(每次发布在最前面加一条)、`showNews`、功能介绍图地址 `GUIDE` |
+| `src/97-news.js` | 更新报告 `NEWS`(有值得告诉玩家的更新时在最前面加一条)、`showNews` |
 | `src/99-boot.js` | `boot()`、`afterLoad()`(本机备份恢复 / 按正文重建 / 对账)、酒馆事件绑定、卸载清理、版本号 |
-| `docs/guide/` | 给玩家的功能介绍图 `1~5.png` 和源文件 `guide.html`(见里面的 README) |
+| `docs/guide/` | 功能介绍图 `1~5.png`(作者自己拿去发布用, 不在小手机里显示)和源文件 `guide.html`(见里面的 README) |
 | `src/loader.js` | 加载器（不参与拼接）：从 jsDelivr 镜像拉 `dist/phone.js` 并运行，带本地缓存 |
 | `meta.json` | 脚本导出的外壳（名字、id、按钮、info），`content` 由构建填入；`loader` 字段是加载器脚本自己的 id 和名字（和完整版分开，两个可以同时导入），不会出现在导出文件里 |
 

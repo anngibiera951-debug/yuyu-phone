@@ -144,9 +144,7 @@
       sheet = `<h3>本机存储占用</h3><div class="stor" style="display:block;border:0;margin:0"><p>一共用了约 <b>${kb(total)}</b>(浏览器上限约 5000 KB,酒馆和所有脚本共用)</p>${rows.slice(0, 6).map((r) => `<p>${mine(r[0]) ? '【小手机】' : ''}${esc(r[0].slice(0, 34))}:${kb(r[1])}</p>`).join('')}<p style="color:#8e8e93">小手机自己的图片(头像、壁纸、表情)现在放在另一个空间更大的地方,不占这里。占用大的如果不是【小手机】的项,就是酒馆或别的脚本的数据。</p></div><div><a data-act="closesheet">关闭</a><a class="ok" data-act="storclean">清理小手机缓存</a></div>`; render();
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
-    setsec: (d) => (d.s === 'news' ? showNews(true) : d.s === 'guide' ? A.guide() : go({ p: 'set', id: d.s })),
-    guide: () => { sheet = `<h3>功能介绍</h3><div class="wrap">${GUIDE.map((t, i) => `<a data-act="guidego" data-i="${i}" style="flex:1 0 100%">${i + 1}. ${t}</a>`).join('')}</div><div><a data-act="closesheet">关闭</a></div>`; render(); },
-    guidego: (d) => { try { win.open(GUIDE_URL + (+d.i + 1) + '.png', '_blank'); } catch (e) { toast('打不开新窗口,请允许弹出窗口'); } },
+    setsec: (d) => (d.s === 'news' ? showNews(true) : go({ p: 'set', id: d.s })),
     rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
     rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
     fmg: () => go({ p: 'fmg', app: top().app || 'pyq', sel: {}, open: '' }),

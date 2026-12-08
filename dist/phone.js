@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:25 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:26 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -1459,7 +1459,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'v' + BUILD + ' 更新了什么,以及最近几版')}${row('guide', 'book-fill #34c759', '功能介绍', '图文说明:有哪些功能、怎么用')}</div>${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'v' + NEWS[0].v + ' 更新了什么,以及最近几版')}</div>${foot}</div></div>`;
     const one = SEC.find((s) => s[0] === o.id);
     return `<div class="app set${gls}">${nb(one ? one[2] : '全部设置')}<div class="body form">${one ? one[4] : SEC.map((s) => `<h4>${s[2]}</h4>${s[4]}`).join('')}${foot}</div></div>`;
   };
@@ -1784,9 +1784,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       sheet = `<h3>本机存储占用</h3><div class="stor" style="display:block;border:0;margin:0"><p>一共用了约 <b>${kb(total)}</b>(浏览器上限约 5000 KB,酒馆和所有脚本共用)</p>${rows.slice(0, 6).map((r) => `<p>${mine(r[0]) ? '【小手机】' : ''}${esc(r[0].slice(0, 34))}:${kb(r[1])}</p>`).join('')}<p style="color:#8e8e93">小手机自己的图片(头像、壁纸、表情)现在放在另一个空间更大的地方,不占这里。占用大的如果不是【小手机】的项,就是酒馆或别的脚本的数据。</p></div><div><a data-act="closesheet">关闭</a><a class="ok" data-act="storclean">清理小手机缓存</a></div>`; render();
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
-    setsec: (d) => (d.s === 'news' ? showNews(true) : d.s === 'guide' ? A.guide() : go({ p: 'set', id: d.s })),
-    guide: () => { sheet = `<h3>功能介绍</h3><div class="wrap">${GUIDE.map((t, i) => `<a data-act="guidego" data-i="${i}" style="flex:1 0 100%">${i + 1}. ${t}</a>`).join('')}</div><div><a data-act="closesheet">关闭</a></div>`; render(); },
-    guidego: (d) => { try { win.open(GUIDE_URL + (+d.i + 1) + '.png', '_blank'); } catch (e) { toast('打不开新窗口,请允许弹出窗口'); } },
+    setsec: (d) => (d.s === 'news' ? showNews(true) : go({ p: 'set', id: d.s })),
     rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
     rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
     fmg: () => go({ p: 'fmg', app: top().app || 'pyq', sel: {}, open: '' }),
@@ -2536,7 +2534,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #25', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #26', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -2571,9 +2569,10 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   };
   doc.addEventListener('click', onVo);
 
-  /* ---------- 更新报告 / 功能介绍 ---------- */
-  const BUILD = +'25' || 0;
-  // 每次发布在最前面加一条; 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版
+  /* ---------- 更新报告 ---------- */
+  const BUILD = +'26' || 0;
+  // 有值得告诉玩家的更新时在最前面加一条(v 写当时的版本号); 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版。
+  // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
     { v: 25, date: '2026-12-08', items: [
       '正文气泡:重 roll、切换、编辑、删除楼层后,手机里的微信和朋友圈会跟着更新,不再留着上一次的内容',
@@ -2583,15 +2582,13 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       'AI 不会再替你点赞、评论;关掉"允许 AI 替我发帖"后,正文里替你发的帖也不会进手机',
       '换头像可以自己裁剪:拖动、缩放选出要用的那一块',
       '正文里的位置卡片和微信里的样子统一了',
-      '新增更新报告(就是这个)和功能介绍(设置首页最下面)',
+      '新增更新报告(就是这个):以后每次更新了什么都会在这里告诉你',
     ] },
     { v: 24, date: '2026-12-07', items: ['看大图更容易关闭:点任意位置、点 ✕ 或往下滑', '修复滑动后第一次点击无效'] },
     { v: 23, date: '2026-12-07', items: ['看大图改在手机屏幕内显示,不再超出小手机'] },
     { v: 22, date: '2026-12-07', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
     { v: 21, date: '2026-12-07', items: ['设置页统一为毛玻璃风格'] },
   ];
-  const GUIDE = ['鱼鱼小手机是什么', '手机里有什么', '微信怎么玩', '正文气泡和朋友圈', '设置和常见问题'];
-  const GUIDE_URL = 'https://cdn.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/docs/guide/';
   let newsPending = false;
   /* 盖在手机屏幕上的卡片(不走 sheet: 切换聊天时 sheet 会被清掉)。all = 从设置里点进来, 连最近几版一起显示 */
   function showNews(all) {
@@ -2667,9 +2664,9 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v25 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 v26 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
-  if ((S.seenBuild || 0) < BUILD) {
+  if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }
     else { S.seenBuild = BUILD; saveS(); }
   }

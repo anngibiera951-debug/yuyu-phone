@@ -49,7 +49,7 @@
   boot();
   console.log('✅ 鱼鱼小手机 v__BUILD__ 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
-  if ((S.seenBuild || 0) < BUILD) {
+  if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }
     else { S.seenBuild = BUILD; saveS(); }
   }
