@@ -29,7 +29,7 @@
     const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
     // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
     const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
-    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText()).filter(Boolean);
+    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText()).filter(Boolean);
     put('myphone_sync', 2, body.length ? `[${userName()}手机里的内容(微信记录等),这些事已经发生,剧情需与之保持一致]\n${body.join('\n\n')}` : '');
   }
   // 允许 TA 偷看我的手机时, 把备忘录和我发过的照片告诉正文的 AI(不额外调用 API, 随正文一起带上)
@@ -112,7 +112,8 @@
   }
   const typing = {};
   // only = 群聊里指定由谁回复(聊天右上角 ··· → 指定回复)
-  async function reply(cid, idle, only) {
+  // why = 这次主动开口的缘由(天气关心、专注结束等), 写在聊天记录后面
+  async function reply(cid, idle, only, why) {
     if (!S.api || isMain()) return;
     if (typing[cid]) { typing[cid] = 2; return; }
     typing[cid] = 1; refreshChat(); island();
@@ -144,7 +145,7 @@
       const atHint = c.group && whoR.length ? (only ? `这一次只由${actor}发言,其他人不说话。` : `${userName()} @ 了${actor},这一次主要由被 @ 的人回复,其他人可以不说话或只插一两句。`) : '';
       const pn = c.cast ? planNow(c.name) : cid === 'main' && !c.group ? planNow() : '';
       const hist = chatOf(cid).slice(-(+S.histN || 30)).map((m) => line(m, c)).join('\n');
-      const out = await ai(sys, `${sums ? `【更早的聊天摘要】\n${sums}\n\n` : ''}【微信聊天记录】\n${hist || '(暂无)'}\n\n${idle ? `${userName()}已经 ${idle} 分钟没有动静了。请以${actor}的身份主动给${userName()}发消息:按人设和当前关系找一个自然的理由(分享日常、看到的东西、问候、想念、追问之前的事等),不一定要提对方没说话;如果按人设TA绝不会主动找人,就发一条很短、很符合性格的消息。${pn ? `按TA的日程,此刻大概在:${pn}。` : ''}` : `请以${actor}的身份${hist ? '回复最新的消息' : '主动发来消息'}。${atHint}`}`);
+      const out = await ai(sys, `${sums ? `【更早的聊天摘要】\n${sums}\n\n` : ''}【微信聊天记录】\n${hist || '(暂无)'}\n\n${why ? why + '\n' : ''}${idle ? `${userName()}已经 ${idle} 分钟没有动静了。请以${actor}的身份主动给${userName()}发消息:按人设和当前关系找一个自然的理由(分享日常、看到的东西、问候、想念、追问之前的事等),不一定要提对方没说话;如果按人设TA绝不会主动找人,就发一条很短、很符合性格的消息。${pn ? `按TA的日程,此刻大概在:${pn}。` : ''}` : `请以${actor}的身份${hist ? '回复最新的消息' : '主动发来消息'}。${atHint}`}`);
       if (D !== dref) return;
       const msgs = c.group ? parseGroup(out, c) : parseReply(out, name, true);
       if (!msgs.length) throw new Error('AI 返回了空内容');

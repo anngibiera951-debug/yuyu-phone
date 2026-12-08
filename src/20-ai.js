@@ -21,6 +21,7 @@
     const guard = setTimeout(release, 180000);
     try {
       sys = personaLock() + '\n' + sys;
+      { const wt = wxText(); if (wt) sys += '\n' + wt; }
       const cfg = { user_input: input, should_silence: true, max_chat_history: noHist ? 0 : Math.max(0, +S.ctxN || 0) };
       if (S.apiUrl) cfg.custom_api = { apiurl: S.apiUrl, key: S.apiKey, model: S.apiModel, source: 'openai' };
       else if (S.apiModel) cfg.custom_api = { model: S.apiModel };

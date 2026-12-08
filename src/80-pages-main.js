@@ -22,8 +22,8 @@
     const n = unreadN();
     // 毛玻璃风格: 半透明的玻璃底 + 白色的单色图标; 关掉后是原来的彩色图标
     const gl = S.iconGlass !== false, g = (k, name) => (gl ? ico(name) : G[k]);
-    return `<div class="home ${gl ? 'glass' : ''}"><div class="wd"><h1>${hm()}</h1><p>${dayStr(d)}</p></div>
-<div class="grid">${ic('xhs', '小红书', 'i-xhs', '小红书')}${ic('x', 'X', 'i-x', G.x)}${ic('wallet', '钱包', 'i-wal', g('wal', 'creditcard-fill'))}${ic('pyq', '朋友圈', 'i-pyq', g('pyq', 'circle-grid-hex-fill') + (D.pyqNew ? `<em>${D.pyqNew}</em>` : ''))}${ic('peek', 'TA的手机', 'i-peek', g('peek', 'search'))}${ic('cal', '日历', 'i-cal', '<u>星期' + '日一二三四五六'[d.getDay()] + '</u><b>' + d.getDate() + '</b>')}${ic('shop', '外卖购物', 'i-shop', g('shop', 'bag-fill'))}${ic('book', '阅读', 'i-book', g('book', 'book-fill'))}${ic('game', '游戏', 'i-game', g('game', 'gamecontroller-fill'))}${ic('memo', '备忘录', 'i-memo', g('memo', 'doc-text-fill'))}${ic('album', '相册', 'i-alb', g('alb', 'photo-fill'))}</div>
+    return `<div class="home ${gl ? 'glass' : ''}"><div class="wd"><h1>${hm()}</h1><p>${dayStr(d)}</p>${wxLine()}</div>
+<div class="grid">${ic('xhs', '小红书', 'i-xhs', '小红书')}${ic('x', 'X', 'i-x', G.x)}${ic('wallet', '钱包', 'i-wal', g('wal', 'creditcard-fill'))}${ic('pyq', '朋友圈', 'i-pyq', g('pyq', 'circle-grid-hex-fill') + (D.pyqNew ? `<em>${D.pyqNew}</em>` : ''))}${ic('peek', 'TA的手机', 'i-peek', g('peek', 'search'))}${ic('cal', '日历', 'i-cal', '<u>星期' + '日一二三四五六'[d.getDay()] + '</u><b>' + d.getDate() + '</b>')}${ic('shop', '外卖购物', 'i-shop', g('shop', 'bag-fill'))}${ic('book', '阅读', 'i-book', g('book', 'book-fill'))}${ic('game', '游戏', 'i-game', g('game', 'gamecontroller-fill'))}${ic('memo', '备忘录', 'i-memo', g('memo', 'doc-text-fill'))}${ic('album', '相册', 'i-alb', g('alb', 'photo-fill'))}${ic('wea', '天气', 'i-wea', g('wea', 'cloud-sun-fill'))}${ic('pomo', '专注', 'i-pomo', g('pomo', 'timer'))}</div>
 <div class="dock">${ic('wx', '', 'i-wx', g('wx', 'chat-bubble-2-fill') + (n ? `<em>${n}</em>` : ''))}${ic('music', '', 'i-mu', g('mu', 'music-note-2'))}${ic('find', '', 'i-find', g('find', 'location-fill'))}${ic('set', '', 'i-set', g('set', 'gear-alt-fill'))}</div></div>`;
   };
   P.wx = (o) => {

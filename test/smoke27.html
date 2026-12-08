@@ -1,0 +1,81 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat"></div><textarea id="send_textarea"></textarea><pre id="out"></pre>
+<script>
+/* v27 冒烟测试: 天气(查询、主屏、提示词、每日关心) + 番茄钟(遮罩、拦键盘、长按放弃、到点完成、刷新恢复) */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+const R2 = /r2/.test(location.search);   // 第二轮: 不清存储, 看专注遮罩在"刷新"后会不会恢复
+if (!R2) { localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, _ts: 1 })); }
+let vars = { myphone: { memos: [], balance: 5200, bills: [], contacts: [{ id: 'main' }], chats: { main: [{ id: 'a', ts: 1, from: 'me', type: 'text', text: 'hi' }] }, tchats: {}, cmoms: {}, feeds: {}, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [], _ts: 5 } };
+const H = {}, inj = {}, gens = [], urls = [];
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: [], characters: [], characterId: 0, getCurrentChatId: () => 'c27', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => r, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const genFn = async (cfg) => { gens.push(JSON.stringify(cfg)); return '[文字]记得多穿点'; };
+window.generateRaw = genFn; window.generate = genFn;
+window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const today = new Date(), iso = (n) => { const d = new Date(today.getTime() + n * 86400000); return d.toISOString().slice(0, 10); };
+window.fetch = async (u) => {
+  u = String(u); urls.push(u);
+  const ok = (o) => ({ ok: true, json: async () => o });
+  if (/geocoding-api/.test(u)) return ok(/Nowhere/.test(decodeURIComponent(u)) ? {} : { results: [{ name: '上海', latitude: 31.22, longitude: 121.46, admin1: '上海市', country: '中国' }] });
+  if (/api\.open-meteo/.test(u)) return ok({ current: { temperature_2m: 8.9, apparent_temperature: 6.4, weather_code: 61, wind_speed_10m: 12, relative_humidity_2m: 88 }, daily: { time: [iso(-1), iso(0), iso(1), iso(2), iso(3)], weather_code: [1, 61, 3, 0, 0], temperature_2m_max: [17.6, 11.2, 10, 9, 12], temperature_2m_min: [9, 6.8, 5, 3, 4], precipitation_probability_max: [0, 90, 20, 0, 0] } });
+  throw new TypeError('blocked');
+};
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const LS = () => JSON.parse(localStorage.getItem('myphone_settings_v1'));
+(async () => {
+  try {
+    await sleep(3500);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const ov = () => document.getElementById('myphone-focus');
+    if (R2) {
+      log('RESUME overlay=' + !!ov() + ' time=' + (ov() ? ov().querySelector('.mpf-ring b').textContent : '-'));
+      // 长按放弃 2 秒
+      const qb = ov().querySelector('.mpf-quit'); qb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(900);
+      log('HOLD 0.9s still locked=' + !!ov().querySelector('.mpf-ring'));
+      await sleep(1500);
+      log('HOLD 2s: gaveUp=' + /先到这里/.test(ov().textContent) + ' log=' + JSON.stringify((LS().pomoLog || []).map((x) => x.ok + ':' + x.min)) + ' pomo=' + JSON.stringify(LS().pomo || null));
+      ov().querySelector('.mpf-ok').click(); await sleep(50);
+      log('CLOSE overlay=' + !!ov());
+      log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END'); return;
+    }
+    log('HOME icons wea=' + !!q('[data-app=wea]') + ' pomo=' + !!q('[data-app=pomo]') + ' weatherLine=' + /°/.test(q('.wd').textContent));
+    // 天气: 找不到的城市
+    click('.ic[data-app=wea]'); await sleep(80);
+    q('#wci').value = 'Nowhere'; click('button[data-act=wxgo]'); await sleep(400);
+    log('WX bad city toast=' + /找不到/.test(toasts[toasts.length - 1] || '') + ' card=' + !!q('.wxc'));
+    q('#wci').value = '上海'; click('button[data-act=wxgo]'); await sleep(600);
+    log('WX card=' + !!q('.wxc') + ' temp=' + (q('.wxh b') || {}).textContent + ' tips=' + [...root.querySelectorAll('.wxt i')].map((x) => x.textContent).join('|') + ' days=' + root.querySelectorAll('.wxd div').length);
+    log('WX inject=' + /上海.*天气.*9°C.*有雨/.test(inj.myphone_sync || '') + ' :: ' + String(inj.myphone_sync || '').replace(/\n/g, ' ').slice(0, 150));
+    await sleep(2500);
+    log('WX daily push: gens=' + gens.length + ' hasWeather=' + /主动关心/.test(gens[0] || '') + ' sysHasWeather=' + /所在城市/.test(gens[0] || '') + ' chat=' + JSON.stringify((vars.myphone.chats.main || []).map((m) => m.from + ':' + m.text)));
+    const n1 = gens.length; await home(); click('.ic[data-app=wea]'); await sleep(50); click('button[data-act=wxgo]'); await sleep(2500);
+    log('WX daily only once: newGens=' + (gens.length - n1) + ' fetches=' + urls.filter((u) => /forecast/.test(u)).length + ' geo=' + urls.filter((u) => /geocoding/.test(u)).length);
+    await home();
+    log('HOME weatherLine=' + q('.wd').textContent.replace(/\s+/g, ' ').slice(-22));
+    // 番茄钟: 1 分钟, 到点完成
+    click('.ic[data-app=pomo]'); await sleep(80);
+    q('#pmn').value = '1'; q('#pmt').value = '背单词'; click('[data-act=pomostart]'); await sleep(300);
+    log('FOCUS overlay=' + !!ov() + ' z=' + (ov() && getComputedStyle(ov()).zIndex) + ' time=' + ov().querySelector('.mpf-ring b').textContent + ' task=' + ov().querySelector('.mpf-task').textContent + ' saved=' + !!LS().pomo);
+    const ta = document.getElementById('send_textarea'); let typed = 0; ta.addEventListener('keydown', () => typed++);
+    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })); ta.focus(); await sleep(50);
+    log('FOCUS blocks: keyReached=' + typed + ' textareaFocused=' + (document.activeElement === ta) + ' topEl=' + (document.elementFromPoint(200, 200) || {}).className);
+    const g0 = gens.length; await sleep(61000);
+    log('FOCUS done: text=' + /专注完成/.test(ov() ? ov().textContent : '') + ' log=' + JSON.stringify((LS().pomoLog || []).map((x) => x.ok + ':' + x.min + ':' + x.task)) + ' pomoCleared=' + !LS().pomo);
+    await sleep(2500);
+    log('FOCUS tell TA: gens=' + (gens.length - g0) + ' hint=' + /刚刚发生.*背单词.*1 分钟/.test(gens[gens.length - 1] || ''));
+    ov().querySelector('.mpf-ok').click(); await sleep(50);
+    log('FOCUS closed=' + !ov());
+    // 再开一次 30 分钟, 留给第二轮看"刷新后恢复"
+    await home(); click('.ic[data-app=pomo]'); await sleep(80); click('[data-act=pomomin][data-n="45"]'); await sleep(50);
+    log('PICK 45: shown=' + q('.pmh b').textContent + ' today=' + /今天专注了 1 分钟/.test(q('.pomo').textContent));
+    click('[data-act=pomostart]'); await sleep(300);
+    log('FOCUS again overlay=' + !!ov() + ' min=' + LS().pomo.min);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>
