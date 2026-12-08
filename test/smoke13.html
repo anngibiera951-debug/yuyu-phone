@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fire('message_sent', 3);
     out.push('hint after plain user msg: ' + !!(inj.myphone_hint || {}).t);
     fire('message_sent', 4); fire('generation_ended');
-    await sleep(1200);
+    await sleep(3500);
     // --- 1/2 气泡与导入
     out.push('bubbles per floor: ' + [...document.querySelectorAll('.mes')].map((m) => m.querySelectorAll('.mp-r').length + '/' + m.querySelectorAll('.mp-c').length).join(' '));
     out.push('floor2 html: ' + document.querySelectorAll('.mes_text')[2].innerHTML.replace(/<span class="mp-av"[\s\S]*?<\/span>/g, '').replace(/ style="[^"]*"/g, '').slice(0, 330));

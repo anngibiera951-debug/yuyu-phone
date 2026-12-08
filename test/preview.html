@@ -1,0 +1,56 @@
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#1f2430;font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#d8dbe2}
+#chat{max-width:560px;padding:18px 20px}.mes{margin-bottom:14px;padding:12px 14px;border-radius:10px;background:#2a3040}.mes_text p{margin:0 0 8px}
+</style></head><body><div id="chat"></div>
+<script>
+/* 各个页面的预览(给截图和功能介绍图用): 假酒馆环境 + 一份示例数据。
+   ?go=home|wx|chat|group|pyq|fmg|xhs|news|crop|set|inline   &color = 彩色图标   &sec=look = 设置分区 */
+window.toastr = { info() {} };
+localStorage.clear();
+const Q = new URLSearchParams(location.search), GO = Q.get('go') || 'home';
+const wall = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24365e"/><stop offset=".55" stop-color="#6d6fb3"/><stop offset="1" stop-color="#f2a98f"/></linearGradient></defs><rect width="400" height="800" fill="url(#g)"/><circle cx="80" cy="230" r="130" fill="#7fb8ff" opacity=".45"/><circle cx="330" cy="560" r="160" fill="#ffd3a8" opacity=".4"/><circle cx="190" cy="720" r="90" fill="#ff9fb5" opacity=".5"/></svg>');
+const face = (c1, c2, t) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><text x="60" y="78" font-size="52" text-anchor="middle" fill="#fff" font-family="sans-serif">${t}</text></svg>`);
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, wall, iconGlass: !Q.has('color'), x: 20, y: 10, shown: GO !== 'inline', mode: 'main', seenBuild: GO === 'news' ? 1 : 999, myAvatar: face('#ffb88c', '#de6262', '鱼'), cav: { 阿哲: face('#4facfe', '#3a5bd9', '哲') }, _ts: 1 }));
+const now = Date.now(), m = (o, i) => Object.assign({ id: 'm' + i + Math.random().toString(36).slice(2, 6), ts: now - (40 - i) * 60000 }, o);
+const vars = { myphone: { memos: [], balance: 5200, bills: [], v: 25,
+  contacts: [{ id: 'main', unread: 0 }, { id: 'n1', name: '林晚', note: '', unread: 2, avatar: face('#f6d365', '#fda085', '晚') }, { id: 'g1', name: '周末去哪玩', group: true, members: ['阿哲', '林晚'], unread: 0 }],
+  chats: {
+    main: [m({ from: 'me', type: 'text', text: '下班了吗' }, 1), m({ from: 'them', type: 'text', text: '刚出公司,在等电梯' }, 2), m({ from: 'them', type: 'voice', text: '今晚想吃什么,我顺路买回去' }, 3), m({ from: 'me', type: 'text', text: '想吃楼下那家馄饨' }, 4), m({ from: 'them', type: 'transfer', amount: 52, note: '奶茶钱', status: 'pending' }, 5), m({ from: 'them', type: 'location', name: '静安路88号梧桐苑3栋', addr: '上海市静安区' }, 6), m({ from: 'them', type: 'text', text: '到这儿了,十分钟到家' }, 7)],
+    n1: [m({ from: 'them', type: 'text', text: '周六的展你去不去' }, 8), m({ from: 'them', type: 'text', text: '我多了一张票' }, 9)],
+    g1: [m({ from: 'them', who: '林晚', type: 'text', text: '周六看展,周日爬山?' }, 10), m({ from: 'them', who: '阿哲', type: 'text', text: '爬山可以,我开车' }, 11), m({ from: 'me', type: 'text', text: '那我带吃的' }, 12)],
+  },
+  tchats: {}, cmoms: {}, loc: {}, peek: {}, days: [{ name: '在一起', date: '2026-02-14' }], plan: [], shop: [], orders: [],
+  feeds: { pyq: { posts: [
+    { id: 'p3', author: '阿哲', title: '', content: '加班到现在,还好有人给我留了灯。', tags: [], emoji: '🌙', likes: 0, likers: ['林晚', '老周'], pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{ user: '林晚', text: '又撒狗粮', zh: '', to: '' }, { user: '阿哲', text: '羡慕就直说', zh: '', to: '林晚' }], zh: '', ts: now - 12 * 60000, src: 6 },
+    { id: 'p2', author: '林晚', title: '', content: '周六的展终于抢到票了!', tags: [], emoji: '🎫', likes: 0, likers: ['阿哲'], pics: ['展览海报'], prm: [], pic: '展览海报', img: '', imgUrl: '', comments: [{ user: '老周', text: '带我一个', zh: '', to: '' }], zh: '', ts: now - 3 * 3600000 },
+    { id: 'p1', author: '小鱼', mine: true, title: '', content: '今天的晚霞。', tags: [], emoji: '🌇', likes: 0, likers: ['阿哲', '林晚'], pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{ user: '阿哲', text: '下次一起看', zh: '', to: '' }], zh: '', ts: now - 26 * 3600000 },
+  ] }, xhs: { posts: [] } } } };
+const chat = [
+  { mes: '电梯门合上的时候,他才想起来还没回消息。\n【微信】阿哲:刚出公司,在等电梯\n【微信】阿哲:[位置]静安路88号梧桐苑3栋|上海市静安区\n【微信】阿哲:[转账]52|奶茶钱\n他把手机塞回口袋,往地铁口走。', name: '阿哲', is_user: false },
+  { mes: '晚上十一点,楼道里的灯还亮着。\n【朋友圈】阿哲:加班到现在,还好有人给我留了灯。\n【朋友圈】林晚→阿哲:又撒狗粮', name: '阿哲', is_user: false },
+];
+if (GO === 'inline') document.getElementById('chat').innerHTML = chat.map((c, i) => `<div class="mes" mesid="${i}" is_user="false"><div class="mes_text">${c.mes.split('\n').map((l) => '<p>' + l + '</p>').join('')}</div></div>`).join('');
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: GO === 'inline' ? chat : [], characters: [], characterId: 0, getCurrentChatId: () => 'pv', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => String(r).split('\n').map((l) => '<p>' + l + '</p>').join(''), eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { f(JSON.parse(JSON.stringify(vars))); };
+window.eventOn = () => {}; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+// 裁剪预览: 选文件的对话框换成一张现成的示例图
+const oc = HTMLInputElement.prototype.click;
+HTMLInputElement.prototype.click = function () {
+  if (this.type !== 'file') return oc.call(this);
+  const cv = document.createElement('canvas'); cv.width = 900; cv.height = 600; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 900, 600); gr.addColorStop(0, '#89f7fe'); gr.addColorStop(1, '#66a6ff'); g.fillStyle = gr; g.fillRect(0, 0, 900, 600);
+  g.fillStyle = '#ffe0bd'; g.beginPath(); g.arc(640, 250, 120, 0, 7); g.fill(); g.fillStyle = '#3b2f2f'; g.beginPath(); g.arc(640, 190, 125, 3.14, 6.28); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(520, 370, 240, 230);
+  cv.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], 'a.jpg', { type: 'image/jpeg' })); this.files = dt.files; this.onchange && this.onchange(); }, 'image/jpeg');
+};
+</script><script src="../dist/phone.js"></script>
+<script>
+setTimeout(async () => {
+  const r = document.getElementById('myphone-host').shadowRoot, c = (s) => { const e = r.querySelector(s); if (e) e.click(); return !!e; }, w = (ms) => new Promise((x) => setTimeout(x, ms));
+  const steps = { wx: ['[data-app=wx]'], chat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], group: ['[data-app=wx]', '[data-act=chat][data-cid=g1]'], pyq: ['[data-app=pyq]'], fmg: ['[data-app=pyq]', '[data-act=fmg]', '[data-act=mgopen][data-id=p3]', '[data-act=mgsel][data-id=p2]'], xhs: ['[data-app=xhs]'],
+    set: ['[data-app=set]'].concat(Q.get('sec') ? ['[data-act=setsec][data-s=' + Q.get('sec') + ']'] : []), crop: ['[data-app=set]', '[data-act=setsec][data-s=me]', '[data-act=up][data-k=myAvatar]'] }[GO] || [];
+  for (const s of steps) { c(s); await w(120); }
+}, 700);
+</script></body></html>

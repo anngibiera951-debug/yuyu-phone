@@ -1,0 +1,47 @@
+  /* ---------- 更新报告 / 功能介绍 ---------- */
+  const BUILD = +'__BUILD__' || 0;
+  // 每次发布在最前面加一条; 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版
+  const NEWS = [
+    { v: 25, date: '2026-12-08', items: [
+      '正文气泡:重 roll、切换、编辑、删除楼层后,手机里的微信和朋友圈会跟着更新,不再留着上一次的内容',
+      '数据更稳:每次保存都在本机留一份备份,酒馆重启没存上时自动恢复;手机空了还能按正文找回(设置 → 数据与诊断 → 从正文重建)',
+      '朋友圈:新的在上、先发的在下;发圈和评论的人会记得之前发过什么;正文里可以写"评论人→发圈的人"给朋友圈留评论',
+      '朋友圈 / 小红书 / X 新增「管理」:批量删帖、逐条删评论、清空点赞',
+      'AI 不会再替你点赞、评论;关掉"允许 AI 替我发帖"后,正文里替你发的帖也不会进手机',
+      '换头像可以自己裁剪:拖动、缩放选出要用的那一块',
+      '正文里的位置卡片和微信里的样子统一了',
+      '新增更新报告(就是这个)和功能介绍(设置首页最下面)',
+    ] },
+    { v: 24, date: '2026-12-07', items: ['看大图更容易关闭:点任意位置、点 ✕ 或往下滑', '修复滑动后第一次点击无效'] },
+    { v: 23, date: '2026-12-07', items: ['看大图改在手机屏幕内显示,不再超出小手机'] },
+    { v: 22, date: '2026-12-07', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
+    { v: 21, date: '2026-12-07', items: ['设置页统一为毛玻璃风格'] },
+  ];
+  const GUIDE = ['鱼鱼小手机是什么', '手机里有什么', '微信怎么玩', '正文气泡和朋友圈', '设置和常见问题'];
+  const GUIDE_URL = 'https://cdn.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/docs/guide/';
+  let newsPending = false;
+  /* 盖在手机屏幕上的卡片(不走 sheet: 切换聊天时 sheet 会被清掉)。all = 从设置里点进来, 连最近几版一起显示 */
+  function showNews(all) {
+    const old = root.getElementById('myphone-news'); if (old) old.remove();
+    const mk = (tag, css, txt) => { const e = doc.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+    const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:59;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)'); d.id = 'myphone-news';
+    const card = mk('div', 'width:312px;max-height:78%;display:flex;flex-direction:column;border-radius:20px;background:rgba(252,252,253,.97);color:#1c1c1e;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif');
+    const head = mk('div', 'padding:20px 20px 10px;text-align:center');
+    head.appendChild(mk('div', 'display:inline-block;padding:2px 10px;border-radius:10px;background:#ff9500;color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px', 'v' + NEWS[0].v + ' · ' + NEWS[0].date));
+    head.appendChild(mk('div', 'margin-top:8px;font-size:18px;font-weight:700', WM + ' 更新了什么'));
+    const body = mk('div', 'flex:1;min-height:0;overflow-y:auto;padding:2px 20px 6px;-webkit-overflow-scrolling:touch');
+    (all ? NEWS : NEWS.slice(0, 1)).forEach((n, i) => {
+      if (i) body.appendChild(mk('div', 'margin:14px 0 2px;font-size:12.5px;font-weight:600;color:#8e8e93', 'v' + n.v + ' · ' + n.date));
+      n.items.forEach((t) => { const r = mk('div', 'display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.5'); r.appendChild(mk('i', 'flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:' + (i ? '#c7c7cc' : '#ff9500'))); r.appendChild(mk('span', 'flex:1;min-width:0', t)); body.appendChild(r); });
+    });
+    const foot = mk('div', 'padding:10px 20px 16px;text-align:center');
+    const ok = mk('a', 'display:block;padding:11px 0;border-radius:13px;background:#007aff;color:#fff;font-size:15.5px;font-weight:600;cursor:pointer', '知道了');
+    foot.appendChild(ok);
+    if (!all) foot.appendChild(mk('div', 'margin-top:8px;font-size:11.5px;color:#8e8e93', '以后可以在 设置 → 本次更新 里再看'));
+    const close = () => { d.remove(); if ((S.seenBuild || 0) < BUILD) { S.seenBuild = BUILD; saveS(); } };
+    ['pointerdown', 'pointerup', 'click', 'mousedown', 'touchstart'].forEach((ev) => d.addEventListener(ev, (e) => e.stopPropagation()));
+    ok.addEventListener('click', close);
+    d.addEventListener('click', (e) => { if (e.target === d) close(); });
+    card.appendChild(head); card.appendChild(body); card.appendChild(foot); d.appendChild(card); $('.scr').appendChild(d);
+  }
+  function newsCheck() { if (!newsPending || !shown) return; newsPending = false; showNews(false); }

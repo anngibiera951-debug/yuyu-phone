@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:24 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:25 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -38,7 +38,7 @@
   const SKEY = 'myphone_settings_v1';
   /* 多端同步: 设置同时存两份 —— 本机 localStorage(缓存, 也保存只属于这台设备的东西)和酒馆服务器的扩展设置(换设备也能读到)。
      启动时谁的时间戳新用谁的; 手机位置、缩放、小说书架只留本机 */
-  const LOCALK = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
+  const LOCALK = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books', 'seenBuild'];
   const lsS = (() => { try { return JSON.parse(win.localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { return {}; } })();
   const srvS = (() => { try { const e = ctx().extensionSettings; return (e && e.myphone) || null; } catch (e) { return null; } })();
   const srvPick = {};
@@ -134,14 +134,48 @@
   let D = null;
   const blank = () => ({ memos: [],balance: 5200, bills: [], contacts: [], chats: {}, tchats: {}, cmoms: {}, feeds: {}, loc: {}, peek: {}, days: [], plan: [], shop: [], orders: [] });
   const chatId = () => { try { const c = ctx(); return String((typeof c.getCurrentChatId === 'function' ? c.getCurrentChatId() : c.chatId) || ''); } catch (e) { return ''; } };
-  let dChat = '';
+  /* dFresh = 这次加载时聊天里还没有手机数据(新聊天, 或酒馆还没把聊天变量准备好);
+     dHold  = 正在查本机备份, 这期间先不往回写, 免得把空白数据盖到真数据上 */
+  let dChat = '', dFresh = false, dHold = false;
+  // 手机里有没有实际内容(聊过天、有帖子、加过联系人)
+  const dHas = (d) => !!d && ((d.contacts || []).length > 1 || Object.keys(d.chats || {}).some((k) => (d.chats[k] || []).length) || Object.keys(d.feeds || {}).some((k) => ((d.feeds[k] || {}).posts || []).length) || (d.memos || []).length > 0);
   function loadD() {
     let d = null;
     try { d = fn('getVariables')({ type: 'chat' }).myphone; } catch (e) { /* */ }
     D = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d)) : {});
+    dFresh = !d;
     if (!D.contacts.find((c) => c.id === 'main')) D.contacts.unshift({ id: 'main' });
     ensureCast();
     dChat = chatId();
+  }
+  /* 本机备份: 每次保存都在浏览器的 IndexedDB 里留一份(按聊天分开)。
+     酒馆重启/断线导致聊天文件里的手机数据没存上时, 下次打开这个聊天会发现本机的更新, 自动恢复 */
+  const BAKIX = 'myphone_bak_v1';
+  function bakPut(id, snap) {
+    if (!id || !dHas(snap)) return;
+    bigDb('readwrite', (s) => s.put(snap, 'D:' + id)).catch(() => {});
+    try {
+      const ix = JSON.parse(win.localStorage.getItem(BAKIX) || '{}') || {}; ix[id] = snap._ts;
+      const ks = Object.keys(ix);
+      if (ks.length > 40) ks.sort((a, b) => ix[a] - ix[b]).slice(0, ks.length - 40).forEach((k) => { delete ix[k]; bigDb('readwrite', (s) => s.delete('D:' + k)).catch(() => {}); });
+      win.localStorage.setItem(BAKIX, JSON.stringify(ix));
+    } catch (e) { /* */ }
+  }
+  async function bakCheck() {
+    const id = dChat, cur = D; if (!id) return false;
+    dHold = true;
+    try {
+      // 有的浏览器(无痕模式等)IndexedDB 打开后一直没回应: 最多等 2 秒, 不能因为它卡住保存
+      const b = await Promise.race([bigDb('readonly', (s) => s.get('D:' + id)), new Promise((res) => setTimeout(() => res(null), 2000))]);
+      if (b && D === cur && chatId() === id && (b._ts || 0) > (cur._ts || 0) && dHas(b)) {
+        D = Object.assign(blank(), b);
+        if (!D.contacts.find((c) => c.id === 'main')) D.contacts.unshift({ id: 'main' });
+        ensureCast(); dFresh = false; dHold = false; saveD();
+        return true;
+      }
+    } catch (e) { /* 没有备份或 IndexedDB 用不了 */ }
+    dHold = false;
+    return false;
   }
   // 多人卡/酒馆群聊: 主聊天变成群聊(成员=卡里的角色), 并给每个角色建一个单独的联系人
   function ensureCast() {
@@ -165,12 +199,21 @@
   const soloName = () => (soloId() === 'main' ? charName() : cast()[0]);
   let saveT = 0;
   // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
-  async function flushD() {
+  async function flushD(now) {
     clearTimeout(saveT); saveT = 0;
     if (!D || chatId() !== dChat) return;
-    const snap = JSON.parse(JSON.stringify(D));
-    try { await fn('updateVariablesWith')((v) => { v.myphone = snap; return v; }, { type: 'chat' }); } catch (e) { console.warn('[小手机] 保存失败', e); }
-    try { const c = ctx(); if (typeof c.saveMetadataDebounced === 'function') c.saveMetadataDebounced(); else if (typeof c.saveMetadata === 'function') c.saveMetadata(); } catch (e) { /* */ }
+    if (dHold) { saveD(); return; }
+    // 加载时是空白, 现在聊天变量里却已经有手机数据了(酒馆当时还没准备好): 不能用空白的盖上去, 改成重新读取
+    if (dFresh) {
+      let cur = null; try { cur = fn('getVariables')({ type: 'chat' }).myphone; } catch (e) { /* */ }
+      if (dHas(cur)) { dFresh = false; boot(); return; }
+    }
+    D._ts = Date.now();
+    const snap = JSON.parse(JSON.stringify(D)), id = dChat;
+    try { await fn('updateVariablesWith')((v) => { v.myphone = snap; return v; }, { type: 'chat' }); dFresh = false; } catch (e) { console.warn('[小手机] 保存失败', e); }
+    // now = 页面要关了/切到后台: 不等酒馆的防抖, 立刻让它存聊天文件
+    try { const c = ctx(); if (now && typeof c.saveMetadata === 'function') c.saveMetadata(); else if (typeof c.saveMetadataDebounced === 'function') c.saveMetadataDebounced(); else if (typeof c.saveMetadata === 'function') c.saveMetadata(); } catch (e) { /* */ }
+    bakPut(id, snap);
     syncInject();
   }
   function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }

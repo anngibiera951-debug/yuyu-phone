@@ -22,6 +22,11 @@
 【微信】某NPC→${egName()}:明天还来吗
 【微信】${egName()}→某NPC:看情况
 ${groupHint()}
+朋友圈下面的评论,名字写成"评论人→发圈的人"(会显示在那个人最近一条朋友圈的下面):
+【朋友圈】${egName()}:今天的晚霞
+【朋友圈】某NPC→${egName()}:拍得真好
+朋友圈是连续的:发新动态、写评论前先想想这个人之前发过什么、别人评论过什么,前后要对得上,不要重复发已经发过的内容。${S.aiPost ? '' : `不要替${userName()}发朋友圈或帖子。`}不要替${userName()}点赞、评论。
+
 X 上的内容用英文写,并在同一行后面加 || 和中文翻译:
 【X】night_owl:what a day || 真是漫长的一天
 
@@ -116,14 +121,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     let zh = ''; if (app === 'x') { const k = text.split(/\s*(?:\|\||｜｜)\s*/); if (k[1]) { text = k[0]; zh = k.slice(1).join(' '); } }
     // 先切出话题再转义, 否则 &#39; 这类转义符里的 # 会被当成话题(英文帖子里的 ' 会显示成乱码)
     const tagify = (t) => String(t).split(/(#[^\s#]+#?)/).map((x, i) => (i % 2 ? `<u>${esc(x)}</u>` : esc(x))).join('');
-    if (app !== 'wx') return `<div class="mp-c mp-${app}" data-app="${app}" ${vis}>${avh}<div><em>${esc(name)}${app === 'x' ? `<s>@${esc(name.replace(/\s/g, '_').slice(0, 14))}</s>` : ''}<i>${esc(SOC[app].name)}</i></em><p>${tagify(text)}</p>${zh ? `<p class="mp-zh">${esc(zh)}</p>` : ''}<small><span>♡ ${fakeN(text)}</span><span>💬 ${fakeN(name + text) % 80}</span><span>↗ 分享</span>${zh ? '<a class="mp-tr">翻译</a>' : ''}</small></div></div><!--mp-->`;
+    if (app !== 'wx') return `<div class="mp-c mp-${app}" data-app="${app}" ${vis}>${avh}<div><em>${esc(name)}${app === 'x' ? `<s>@${esc(name.replace(/\s/g, '_').slice(0, 14))}</s>` : app === 'pyq' && to ? `<s>评论 ${esc(to)}</s>` : ''}<i>${esc(SOC[app].name)}</i></em><p>${tagify(text)}</p>${zh ? `<p class="mp-zh">${esc(zh)}</p>` : ''}<small><span>♡ ${fakeN(text)}</span><span>💬 ${fakeN(name + text) % 80}</span><span>↗ 分享</span>${zh ? '<a class="mp-tr">翻译</a>' : ''}</small></div></div><!--mp-->`;
     const m = parseReply(text, name)[0];
     if (!m) return null;
     if (m.act) return `<div class="mp-r mp-s" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}><span>${esc(name)}${m.act === '收款' ? ' 已收款' : m.act === '退回' ? ' 退回了转账' : ' 已代付'}</span></div><!--mp-->`;
     const b = m.type === 'sticker' ? `<img class="mp-stk" data-bqb="${esc(m.p)}" data-i="${S.cdn}" src="${esc(stkUrl(m.p))}" title="${esc(m.cap)}">`
       : m.type === 'transfer' ? `<div class="mp-tf${m.hb ? ' mp-hb' : ''}" data-n="${esc(name)}"><div><i>${m.hb ? '福' : '¥'}</i><span><b>${m.hb ? esc(m.note || '恭喜发财,大吉大利') : '¥' + money(m.amount)}</b><small>${me ? '已发出' : '点击收款 / 退回'}${!m.hb && m.note ? ' · ' + esc(m.note) : ''}</small></span></div><p>${m.hb ? '微信红包' : '微信转账'}</p></div>`
       : m.type === 'order' ? `<div class="mp-od" data-n="${esc(name)}"${m.kind === 'ask' && !me ? ' data-ask="1"' : ''}><div class="mp-odt">${esc(ordTitle(m, me))}</div><div class="mp-odm"><span>[共1件]${esc(m.name)}<br>¥${money(m.price)}${m.note ? ' · ' + esc(m.note) : ''}</span><i>${esc(m.emoji)}</i></div><div class="mp-odf"><b class="${m.shop === '美团外卖' ? 'mt' : ''}">${m.shop === '美团外卖' ? '美' : '淘'}</b>${esc(m.shop)}${m.kind === 'ask' && !me ? '<em>点击代付 / 拒绝</em>' : ''}</div></div>`
-      : m.type === 'location' ? `<div class="mp-b">📍 <b>${esc(m.name)}</b><br><small>${esc(m.addr || '')}</small></div>`
+      : m.type === 'location' ? `<div class="mp-lc"><b>${esc(m.name)}</b><small>${esc(m.addr || '')}</small><div class="mp-map">${ico('placemark-fill', 'color:#ff3b30;width:26px;height:26px')}</div></div>`
       : m.type === 'image' ? `<div class="mp-img" title="点击展开/收起"><svg viewBox="0 0 48 48" width="40" height="40"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="28" rx="4"/><path d="M7 32l10-9 7 6 5-4 12 9"/><circle cx="31" cy="19" r="2.5"/></g></svg><span>${esc(m.text)}</span></div>`
       : m.type === 'voice' ? `<div class="mp-b mp-vo" data-n="${esc(name)}" style="min-width:${60 + sec(m.text) * 4}px" title="点击转文字">${me ? `<i>${sec(m.text)}″</i> ${WAVE}` : `${WAVE} <i>${sec(m.text)}″</i>`}<div class="mp-vt">${esc(m.text)}</div></div>`
       : `<div class="mp-b">${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
@@ -189,7 +194,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const keep = (m) => !(m.src != null && test(m.src));
     Object.keys(D.chats).forEach((k) => { const a = D.chats[k], b = a.filter(keep); n += a.length - b.length; D.chats[k] = b; });
     Object.keys(D.tchats || {}).forEach((k) => { const t = D.tchats[k], b = t.msgs.filter(keep); n += t.msgs.length - b.length; t.msgs = b; if (!b.length) delete D.tchats[k]; });
-    Object.keys(D.feeds).forEach((k) => { const a = D.feeds[k].posts, b = a.filter(keep); n += a.length - b.length; D.feeds[k].posts = b; });
+    Object.keys(D.feeds).forEach((k) => { const a = D.feeds[k].posts, b = a.filter(keep); n += a.length - b.length; b.forEach((p) => { const c = (p.comments || []).filter(keep); n += (p.comments || []).length - c.length; p.comments = c; }); D.feeds[k].posts = b; });
+    Object.keys(D.archive || {}).forEach((k) => { const a = D.archive[k] || [], b = a.filter(keep); n += a.length - b.length; D.archive[k] = b; });
     notes = notes.filter(keep);
     if (n) {
       D.contacts = D.contacts.filter((c) => !(c.auto && !chatOf(c.id).length));
@@ -211,19 +217,121 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     return raw;
   }
   const purgeActs = (n) => { Object.keys(D.acts || {}).forEach((k) => { if (+k.split(':')[0] >= n) delete D.acts[k]; }); };
-  function importInline(id) {
+  /* ---- 来源对账 ----
+     手机里从正文导入的每条内容都记着来自哪一楼(src); 另外给每一楼记一个"指纹"(D.sig[楼层] = 这一楼文字的校验值)。
+     不管酒馆有没有发出事件, 只要发现某一楼现在的文字和导入时不一样(重 roll、切换 swipe、编辑、删楼后楼层号错位),
+     就清掉这一楼以前导入的内容, 按现在的文字重新导入; 没变的楼层不动(不会重复提醒、不会重复计未读)。
+     nosig = 检查过、里面没有手机内容的楼层(只记在内存里) */
+  const hashS = (s) => { s = String(s); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + '.' + h; };
+  const fpOf = (m) => hashS(m.mes || '');
+  let nosig = {}, lastTs = 0;
+  const nextTs = () => (lastTs = Math.max(Date.now(), lastTs + 1));
+  const srcLists = () => Object.values(D.chats).concat(Object.values(D.tchats || {}).map((t) => t.msgs), Object.values(D.feeds).map((f) => f.posts));
+  const srcTs = (id) => { let t = 0; srcLists().forEach((a) => a.forEach((m) => { if (m.src === id && m.ts && (!t || m.ts < t)) t = m.ts; })); return t; };
+  const srcSet = () => { const s = new Set(); srcLists().forEach((a) => a.forEach((m) => { if (m.src != null) s.add(m.src); })); return s; };
+  const sortFeed = (f) => { f.posts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); };
+  // 在"管理"里手动删掉的、来自正文的帖子: 记下来, 这一楼被重新导入时不再冒出来
+  const goneKey = (author, content) => hashS(author + '|' + content);
+  const markGone = (p) => { if (p.src == null) return; D.gone = D.gone || {}; D.gone[goneKey(p.author, p.content)] = 1; const ks = Object.keys(D.gone); if (ks.length > 300) ks.slice(0, 100).forEach((k) => delete D.gone[k]); };
+  /* full = 检查所有导入过内容的楼层(启动、删楼、生成结束时); 否则只看最后 4 楼(每 1.5 秒一次, 很轻) */
+  function reconcile(full, quiet) {
+    if (!inlineOn() || !D || dHold) return;
+    const chat = ctx().chat || [], n = chat.length; if (!n) return;
+    D.sig = D.sig || {};
+    const ids = new Set(); for (let i = Math.max(0, n - 4); i < n; i++) ids.add(i);
+    let have = null;
+    if (full) {
+      have = srcSet();
+      const cut = purgeSrc((s) => s >= n);
+      Object.keys(D.sig).forEach((k) => { if (+k >= n) delete D.sig[k]; else ids.add(+k); });
+      have.forEach((s) => { if (s < n) ids.add(s); });
+      if (cut) afterPurge();
+    }
+    const base = D.base || 0;
+    [...ids].sort((a, b) => a - b).forEach((id) => {
+      const m = chat[id]; if (!m || id < base) return;
+      const fp = fpOf(m);
+      if (D.sig[id] === fp || nosig[id] === fp) return;
+      // 旧版本导入的内容没有指纹: 认下现在的文字, 不重新导入(否则已收的转账等状态会被重置)
+      if (D.sig[id] == null && nosig[id] == null) { have = have || srcSet(); if (have.has(id)) { D.sig[id] = fp; saveD(); return; } }
+      importInline(id, { quiet });
+    });
+  }
+  /* 按正文把手机内容重新导入一遍。blank = 手机数据是空的(丢了), 连"从手机发到正文"的那些楼也导回来;
+     force = 用户点了"从正文重建": 每一楼都清掉重导 */
+  async function rebuildAll(force, blank2) {
+    if (!inlineOn() || !D) return 0;
+    const dref = D, chat = ctx().chat || [];
+    D.sig = D.sig || {};
+    if (force) { D.base = 0; D.gone = {}; }
+    for (let id = D.base || 0; id < chat.length; id++) {
+      if (D !== dref) return 0;
+      const m = chat[id]; if (!m) continue;
+      if (force) { delete D.sig[id]; delete nosig[id]; }
+      if (!force && !hasPhoneText(String(m.mes || ''), !!m.is_user)) continue;
+      importInline(id, { quiet: true, final: true, blank: blank2 });
+      if (id % 20 === 19) await sleep(0);
+    }
+    let k = 0; srcLists().forEach((a) => a.forEach((x) => { if (x.src != null) k++; }));
+    D.contacts.forEach((c) => { c.unread = 0; });
+    saveD(); badge(); if (shown) render();
+    return k;
+  }
+  // 旧版本留下的朋友圈顺序可能是乱的(旧楼层被重新导入后跳到最上面): 让来自正文的帖子按楼层排回去, 只做一次
+  function fixFeedOrder() {
+    if (!D || D.v >= 25) return;
+    Object.values(D.feeds).forEach((f) => {
+      const ps = f.posts.filter((p) => p.src != null); if (ps.length < 2) return;
+      const tss = ps.map((p) => p.ts || 0).sort((a, b) => b - a);
+      ps.map((p, i) => [p, i]).sort((a, b) => (b[0].src - a[0].src) || (a[1] - b[1])).forEach((x, i) => { x[0].ts = tss[i]; });
+      sortFeed(f);
+    });
+    D.v = 25; saveD();
+  }
+  /* opt.quiet = 不加未读、不弹通知; opt.final = 这一楼已经写完(酒馆发了"收到消息"事件), 不用管是否还在生成;
+     opt.blank = 手机数据丢了正在重建 */
+  function importInline(id, opt) {
+    opt = opt || {};
     if (!inlineOn() || !D || isNaN(id)) return;
-    const mes = (ctx().chat || [])[id];
+    const chat = ctx().chat || [], mes = chat[id];
     if (!mes) { if (purgeSrc((s) => s >= id)) afterPurge(); return; }
-    if (mes.is_user && lastSent && String(mes.mes || '').trim() === lastSent) { lastSent = ''; (mes.extra = mes.extra || {}).mp = 1; return; }
-    if (mes.is_user && mes.extra && mes.extra.mp) return;
+    if (id < (D.base || 0)) return;
+    D.sig = D.sig || {};
+    const fp = fpOf(mes);
+    if (D.sig[id] === fp || nosig[id] === fp) return;   // 这一楼导入过, 文字没变
+    // 最后一楼还在生成(重 roll / 流式输出到一半): 先把这一楼旧的内容清掉, 等写完再导入
+    if (!opt.final && !mes.is_user && id === chat.length - 1 && doc.body.dataset.generating) { delete D.sig[id]; delete nosig[id]; if (purgeSrc((s) => s === id)) afterPurge(); return; }
+    if (mes.is_user && lastSent && String(mes.mes || '').trim() === lastSent) { lastSent = ''; (mes.extra = mes.extra || {}).mp = 1; nosig[id] = fp; return; }
+    if (mes.is_user && mes.extra && mes.extra.mp && !opt.blank) { nosig[id] = fp; return; }
     // 先清掉这一楼以前导入的内容(重 roll / 切换 swipe / 编辑后不会残留旧消息), 即使新内容里没有手机消息也要保存
+    const prevTs = srcTs(id);
     const removed = purgeSrc((s) => s === id);
     const items = [];
     transform(importSource(mes, id), !!mes.is_user, items);
-    if (!items.length) { if (removed) afterPurge(); return; }
-    const ch = charName();
-    items.filter((it) => it.app !== 'wx').forEach((it) => { const k = it.app === 'x' ? it.text.split(/\s*(?:\|\||｜｜)\s*/) : [it.text]; const p = normPost({ author: it.name, content: k[0], zh: k.slice(1).join(' '), likes: fakeN(it.text) }); p.src = id; p.mine = isMe(it.name); feed(it.app).posts.unshift(p); });
+    if (!items.length) { delete D.sig[id]; nosig[id] = fp; if (removed) afterPurge(); return; }
+    D.sig[id] = fp; delete nosig[id];
+    // 旧楼层被重新导入时不再提醒; 时间沿用这一楼原来的(不会跳到最新)
+    const quiet = !!opt.quiet || id < chat.length - 2;
+    let tk = prevTs || 0;
+    const stamp = (m) => { if (m) m.ts = tk ? tk++ : nextTs(); return m; };
+    const ch = charName(), byAi = !mes.is_user, touched = new Set();
+    items.filter((it) => it.app !== 'wx').forEach((it) => {
+      const me = isMe(it.name), f = feed(it.app);
+      // "评论人→发圈的人": 挂到那个人最近一条朋友圈下面。AI 写的、署名是用户的评论一律不收
+      if (it.app === 'pyq' && it.to) {
+        if (me && byAi) return;
+        const tgt = f.posts.find((p) => p.author === it.to || (isMe(it.to) && p.mine));
+        if (tgt) { const c = Object.assign(normCmt({ user: me ? userName() : it.name, text: it.text }), { src: id }); if (me) c.me = true; tgt.comments.push(c); if (!quiet && !me) socNotice('pyq', tgt, [c], []); return; }
+      }
+      // AI 在正文里替用户发的帖: 没开"允许 AI 替我发帖"就不收; 开了的标成"AI 代发"
+      if (me && byAi && !S.aiPost) return;
+      const k = it.app === 'x' ? it.text.split(/\s*(?:\|\||｜｜)\s*/) : [it.text];
+      if ((D.gone || {})[goneKey(me ? userName() : it.name, k[0])]) return;
+      const p = normPost({ author: it.name, content: k[0], zh: k.slice(1).join(' '), likes: fakeN(it.text) });
+      p.src = id; p.mine = me; if (me) { p.author = userName(); if (byAi) p.ghost = true; }
+      stamp(p); f.posts.unshift(p); touched.add(f);
+    });
+    touched.forEach(sortFeed);
     let actNo = 0;
     // 发到群里的消息("发言人→群名"): 直接进对应的群聊, 不参与下面的一对一分段
     const grpOf = (it) => { if (!it.to) return null; const k = it.to.replace(/^群(?:聊)?[:：]?\s*/, ''); return D.contacts.find((x) => x.group && (cname(x) === it.to || cname(x) === k)) || null; };
@@ -231,8 +339,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       const g = grpOf(it), msg = parseReply(it.text, it.name)[0], me = isMe(it.name);
       if (!msg || msg.act) return;
       if (me && chatOf(g.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, g) === line(Object.assign({ from: 'me' }, msg), g))) return;
-      push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg));
-      if (!me) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
+      stamp(push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg)));
+      if (!me && !quiet) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
     });
     runSplit(items.filter((it) => it.app === 'wx' && !grpOf(it)), (it) => it.name, (it) => it.to).forEach((run) => {
       const own = runOwner(run.set);
@@ -240,7 +348,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       run.items.forEach((it) => {
         const msg = parseReply(it.text, it.name)[0];
         if (!msg) return;
-        if (!own.mine) { if (!msg.act) tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg)); return; }
+        if (!own.mine) { if (!msg.act) stamp(tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg))); return; }
         const me = isMe(it.name);
         const who = me ? (it.to && !isMe(it.to) ? it.to : other || ch) : it.name;
         let c = D.contacts.find((x) => cname(x) === who);
@@ -257,20 +365,22 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
             D.acts[key] = 1; const ks = Object.keys(D.acts); if (ks.length > 200) ks.slice(0, 50).forEach((k) => delete D.acts[k]);
             if (pay) { if (me) bill(`帮${who}代付 ${t.name}`, -amt); } else if (me && got) bill('收到' + who + '的' + (t.hb ? '红包' : '转账'), amt); else if (!me && !got) bill(who + '退回转账', amt);
           }
-          push(c.id, { from: 'sys', type: 'text', src: id, text: pay ? `${it.name}已帮${me ? 'TA' : '你'}付款 ¥${money(amt)}「${t.name}」` : `${it.name}${got ? '已收款' : '退回了转账'} ¥${money(amt)}` });
+          stamp(push(c.id, { from: 'sys', type: 'text', src: id, text: pay ? `${it.name}已帮${me ? 'TA' : '你'}付款 ¥${money(amt)}「${t.name}」` : `${it.name}${got ? '已收款' : '退回了转账'} ¥${money(amt)}` }));
           return;
         }
         if (!c) { c = { id: uid(), name: who, note: '', auto: 1 }; D.contacts.push(c); }
         if (me && chatOf(c.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, c) === line(Object.assign({ from: 'me' }, msg), c))) return;
-        push(c.id, Object.assign({ from: me ? 'me' : 'them', src: id }, msg));
-        if (!me) { c.unread = (c.unread || 0) + 1; notify(who + ': ' + it.text, c.id, id); }
+        stamp(push(c.id, Object.assign({ from: me ? 'me' : 'them', src: id }, msg)));
+        if (!me && !quiet) { c.unread = (c.unread || 0) + 1; notify(who + ': ' + it.text, c.id, id); }
       });
     });
+    // 旧楼层重新导入: 消息按时间排回原来的位置, 不堆在聊天末尾
+    if (prevTs) Object.values(D.chats).concat(Object.values(D.tchats || {}).map((t) => t.msgs)).forEach((a) => { if (a.some((m) => m.src === id)) a.sort((x, y) => (x.ts || 0) - (y.ts || 0)); });
     saveD(); badge(); if (shown) render();
   }
   const istyle = doc.createElement('style');
   istyle.id = 'myphone-inline-style';
-  istyle.textContent = "#chat .mp-r,#chat .mp-c{display:flex;gap:9px;align-items:flex-start;text-align:left;white-space:normal;color:#111;font:15px/1.45 -apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif}#chat .mp-r{margin:10px 0}#chat .mp-me{flex-direction:row-reverse}#chat .mp-r>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 94px)}#chat .mp-me>div{align-items:flex-end}#chat .mp-av{position:relative;flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#a1c4fd,#7f9cf5);color:#fff;font-weight:600;font-size:16px;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}#chat .mp-r em{display:block;font-style:normal;font-size:11px;line-height:1.2;color:#9a9a9e;margin:0 2px 3px}#chat .mp-me em{display:none}#chat .mp-s{justify-content:center}#chat .mp-s>span{font-size:12px;line-height:1.5;color:#9a9a9e;padding:2px 10px;border-radius:10px;background:rgba(128,128,128,.2)}#chat .mp-b{position:relative;display:block;max-width:min(100%,420px);padding:9px 12px;border-radius:9px;background:#fff;color:#111;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-b:before{content:\"\";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:#fff}#chat .mp-me .mp-b{background:#95ec69}#chat .mp-me .mp-b:before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:#95ec69}#chat .mp-b b{color:inherit;font-weight:600}#chat .mp-b small{color:#888;font-size:12px}#chat .mp-b q{display:block;quotes:none;margin-bottom:4px;padding-left:6px;border-left:2px solid rgba(0,0,0,.2);font-size:12.5px;color:#777}#chat .mp-stk{max-width:120px;max-height:120px;border-radius:6px}#chat .mp-vo{cursor:pointer}#chat .mp-vo i{font-style:normal;color:#555}#chat .mp-vo svg{vertical-align:-4px}#chat .mp-me .mp-vo svg{transform:scaleX(-1)}#chat .mp-vt{display:none;margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,0,0,.12);font-size:14px;text-align:left}#chat .mp-open .mp-vt{display:block}#chat .mp-tf{cursor:pointer;width:215px;max-width:100%;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#fbab4a,#f78d2c);color:#fff;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-tf>div{display:flex;align-items:center;gap:10px;padding:11px 12px}#chat .mp-tf i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;color:#fff}#chat .mp-tf b{display:block;font-size:16px;font-weight:500;color:#fff}#chat .mp-tf small{font-size:12px;opacity:.9;color:#fff}#chat .mp-tf p{margin:0!important;padding:4px 12px;font-size:11px;line-height:1.5;border-top:1px solid rgba(255,255,255,.3);opacity:.9;color:#fff!important;text-align:left}#chat .mp-hb{background:linear-gradient(135deg,#f6705c,#e94a3c)}#chat .mp-img{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:160px;max-width:100%;min-height:150px;padding:14px 12px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#eef1f6,#cdd5e0);color:#5b6675;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-img svg{flex:none}#chat .mp-img span{display:block;width:100%;max-height:4.5em;overflow:hidden;font-size:12.5px;line-height:1.5;text-align:center;white-space:normal;word-break:break-all;overflow-wrap:anywhere}#chat .mp-img.mp-open span{max-height:none}#chat .mp-od{width:230px;max-width:100%;border-radius:9px;overflow:hidden;background:#fff;color:#111;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-od[data-ask]{cursor:pointer}#chat .mp-odt{padding:10px 12px 4px;font-size:14.5px;line-height:1.4;color:#111}#chat .mp-odm{display:flex;align-items:center;gap:10px;padding:2px 12px 10px;font-size:12.5px;line-height:1.5;color:#8e8e93}#chat .mp-odm span{flex:1;min-width:0;word-break:break-all}#chat .mp-odm i{flex:none;width:50px;height:50px;border-radius:50%;background:#f4f4f6;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px}#chat .mp-odf{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #eee;font-size:12px;color:#666}#chat .mp-odf b{width:16px;height:16px;border-radius:4px;background:#ff5000;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}#chat .mp-odf b.mt{background:#ffc300;color:#000}#chat .mp-odf em{margin-left:auto;font-style:normal;color:#fa9d3b}#chat .mp-act{display:flex;gap:8px;margin-top:6px}#chat .mp-act a{padding:5px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:#07c160;color:#fff;cursor:pointer;text-decoration:none}#chat .mp-act a+a{background:#fff;color:#333;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}#chat .mp-done{margin-top:5px;font-size:12px;color:#9a9a9e}#chat .mp-c{margin:10px 0;max-width:420px;padding:13px 14px;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}#chat .mp-c .mp-av{width:40px;height:40px;border-radius:50%;box-shadow:none}#chat .mp-c>div{flex:1;min-width:0}#chat .mp-c em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:600;font-size:14.5px;line-height:1.3;color:#111}#chat .mp-c em s{text-decoration:none;font-weight:400;font-size:12.5px;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#chat .mp-c em i{flex:none;margin-left:auto;font-style:normal;font-weight:500;font-size:11px;line-height:1.5;padding:0 8px;border-radius:9px;color:#fff;background:#ff2442}#chat .mp-c p{margin:4px 0 9px!important;font-size:15px;line-height:1.55;color:inherit;word-break:break-word;overflow-wrap:anywhere}#chat .mp-c u{color:#3478f6;text-decoration:none}#chat .mp-c small{display:flex;align-items:center;gap:20px;color:#8e8e93;font-size:12.5px;line-height:1.2}#chat .mp-tr{margin-left:auto;cursor:pointer;color:#1d9bf0;text-decoration:none}#chat .mp-c .mp-zh{display:none;margin:-3px 0 9px!important;padding-left:8px;border-left:2px solid #1d9bf0;color:#8b98a5;font-size:14px}#chat .mp-tron .mp-zh{display:block}#chat .mp-xhs u{color:#13386c}#chat .mp-weibo em i{background:#ff8200}#chat .mp-weibo u{color:#eb7350}#chat .mp-pyq .mp-av{border-radius:6px}#chat .mp-pyq em,#chat .mp-pyq u{color:#576b95}#chat .mp-pyq em i{background:#07c160}#chat .mp-x{background:#000;color:#e7e9ea}#chat .mp-x em{color:#e7e9ea}#chat .mp-x em s,#chat .mp-x small{color:#71767b}#chat .mp-x em i{background:#e7e9ea;color:#000}#chat .mp-x u{color:#1d9bf0}";
+  istyle.textContent = "#chat .mp-r,#chat .mp-c{display:flex;gap:9px;align-items:flex-start;text-align:left;white-space:normal;color:#111;font:15px/1.45 -apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif}#chat .mp-r{margin:10px 0}#chat .mp-me{flex-direction:row-reverse}#chat .mp-r>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 94px)}#chat .mp-me>div{align-items:flex-end}#chat .mp-av{position:relative;flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#a1c4fd,#7f9cf5);color:#fff;font-weight:600;font-size:16px;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}#chat .mp-r em{display:block;font-style:normal;font-size:11px;line-height:1.2;color:#9a9a9e;margin:0 2px 3px}#chat .mp-me em{display:none}#chat .mp-s{justify-content:center}#chat .mp-s>span{font-size:12px;line-height:1.5;color:#9a9a9e;padding:2px 10px;border-radius:10px;background:rgba(128,128,128,.2)}#chat .mp-b{position:relative;display:block;max-width:min(100%,420px);padding:9px 12px;border-radius:9px;background:#fff;color:#111;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-b:before{content:\"\";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:#fff}#chat .mp-me .mp-b{background:#95ec69}#chat .mp-me .mp-b:before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:#95ec69}#chat .mp-b b{color:inherit;font-weight:600}#chat .mp-b small{color:#888;font-size:12px}#chat .mp-lc{width:220px;max-width:100%;border-radius:8px;background:#fff;color:#111;overflow:hidden;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-lc b{display:block;padding:9px 11px 0;font-weight:500;font-size:15px;line-height:1.4;color:#111;word-break:break-word}#chat .mp-lc small{display:block;padding:2px 11px 8px;color:#8e8e93;font-size:12px;line-height:1.4;min-height:4px}#chat .mp-map{height:86px;display:flex;align-items:center;justify-content:center;background:#e8ead8;background-image:linear-gradient(90deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(0deg,transparent 30%,#fff 30%,#fff 36%,transparent 36%),linear-gradient(35deg,transparent 60%,#f9e79f 60%,#f9e79f 64%,transparent 64%),radial-gradient(circle at 20% 75%,#bfe3b4 0 18%,transparent 19%),radial-gradient(circle at 82% 22%,#a9d3f5 0 22%,transparent 23%)}#chat .mp-map svg{width:26px;height:26px;flex:none}#chat .mp-b q{display:block;quotes:none;margin-bottom:4px;padding-left:6px;border-left:2px solid rgba(0,0,0,.2);font-size:12.5px;color:#777}#chat .mp-stk{max-width:120px;max-height:120px;border-radius:6px}#chat .mp-vo{cursor:pointer}#chat .mp-vo i{font-style:normal;color:#555}#chat .mp-vo svg{vertical-align:-4px}#chat .mp-me .mp-vo svg{transform:scaleX(-1)}#chat .mp-vt{display:none;margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,0,0,.12);font-size:14px;text-align:left}#chat .mp-open .mp-vt{display:block}#chat .mp-tf{cursor:pointer;width:215px;max-width:100%;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#fbab4a,#f78d2c);color:#fff;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-tf>div{display:flex;align-items:center;gap:10px;padding:11px 12px}#chat .mp-tf i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;color:#fff}#chat .mp-tf b{display:block;font-size:16px;font-weight:500;color:#fff}#chat .mp-tf small{font-size:12px;opacity:.9;color:#fff}#chat .mp-tf p{margin:0!important;padding:4px 12px;font-size:11px;line-height:1.5;border-top:1px solid rgba(255,255,255,.3);opacity:.9;color:#fff!important;text-align:left}#chat .mp-hb{background:linear-gradient(135deg,#f6705c,#e94a3c)}#chat .mp-img{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:160px;max-width:100%;min-height:150px;padding:14px 12px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#eef1f6,#cdd5e0);color:#5b6675;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-img svg{flex:none}#chat .mp-img span{display:block;width:100%;max-height:4.5em;overflow:hidden;font-size:12.5px;line-height:1.5;text-align:center;white-space:normal;word-break:break-all;overflow-wrap:anywhere}#chat .mp-img.mp-open span{max-height:none}#chat .mp-od{width:230px;max-width:100%;border-radius:9px;overflow:hidden;background:#fff;color:#111;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-od[data-ask]{cursor:pointer}#chat .mp-odt{padding:10px 12px 4px;font-size:14.5px;line-height:1.4;color:#111}#chat .mp-odm{display:flex;align-items:center;gap:10px;padding:2px 12px 10px;font-size:12.5px;line-height:1.5;color:#8e8e93}#chat .mp-odm span{flex:1;min-width:0;word-break:break-all}#chat .mp-odm i{flex:none;width:50px;height:50px;border-radius:50%;background:#f4f4f6;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px}#chat .mp-odf{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #eee;font-size:12px;color:#666}#chat .mp-odf b{width:16px;height:16px;border-radius:4px;background:#ff5000;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}#chat .mp-odf b.mt{background:#ffc300;color:#000}#chat .mp-odf em{margin-left:auto;font-style:normal;color:#fa9d3b}#chat .mp-act{display:flex;gap:8px;margin-top:6px}#chat .mp-act a{padding:5px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:#07c160;color:#fff;cursor:pointer;text-decoration:none}#chat .mp-act a+a{background:#fff;color:#333;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}#chat .mp-done{margin-top:5px;font-size:12px;color:#9a9a9e}#chat .mp-c{margin:10px 0;max-width:420px;padding:13px 14px;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}#chat .mp-c .mp-av{width:40px;height:40px;border-radius:50%;box-shadow:none}#chat .mp-c>div{flex:1;min-width:0}#chat .mp-c em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:600;font-size:14.5px;line-height:1.3;color:#111}#chat .mp-c em s{text-decoration:none;font-weight:400;font-size:12.5px;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#chat .mp-c em i{flex:none;margin-left:auto;font-style:normal;font-weight:500;font-size:11px;line-height:1.5;padding:0 8px;border-radius:9px;color:#fff;background:#ff2442}#chat .mp-c p{margin:4px 0 9px!important;font-size:15px;line-height:1.55;color:inherit;word-break:break-word;overflow-wrap:anywhere}#chat .mp-c u{color:#3478f6;text-decoration:none}#chat .mp-c small{display:flex;align-items:center;gap:20px;color:#8e8e93;font-size:12.5px;line-height:1.2}#chat .mp-tr{margin-left:auto;cursor:pointer;color:#1d9bf0;text-decoration:none}#chat .mp-c .mp-zh{display:none;margin:-3px 0 9px!important;padding-left:8px;border-left:2px solid #1d9bf0;color:#8b98a5;font-size:14px}#chat .mp-tron .mp-zh{display:block}#chat .mp-xhs u{color:#13386c}#chat .mp-weibo em i{background:#ff8200}#chat .mp-weibo u{color:#eb7350}#chat .mp-pyq .mp-av{border-radius:6px}#chat .mp-pyq em,#chat .mp-pyq u{color:#576b95}#chat .mp-pyq em i{background:#07c160}#chat .mp-x{background:#000;color:#e7e9ea}#chat .mp-x em{color:#e7e9ea}#chat .mp-x em s,#chat .mp-x small{color:#71767b}#chat .mp-x em i{background:#e7e9ea;color:#000}#chat .mp-x u{color:#1d9bf0}";
   const oldStyle = doc.getElementById(istyle.id); if (oldStyle) oldStyle.remove();
   doc.head.appendChild(istyle);
   /* 自定义美化: 用户自己写/上传的 CSS。手机界面的那份放在手机的 shadow DOM 里(只影响小手机, 排在自带样式后面所以能覆盖);
@@ -286,7 +396,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   const kick = () => { if (!scanT) scanT = win.setTimeout(() => { scanT = 0; try { scanInline(); } catch (e) { console.warn('[小手机] 渲染气泡出错', e); } }, 200); };
   const mo = new win.MutationObserver(kick);
   // 保险: 用酒馆页面自己的定时器每 1.5 秒检查最近 20 楼; 并直接监听酒馆原生的渲染事件
-  const scanIv = win.setInterval(() => { try { scanInline(20); } catch (e) { /* */ } }, 1500);
+  const scanIv = win.setInterval(() => { try { scanInline(20); } catch (e) { /* */ } try { reconcile(false); } catch (e) { console.warn('[小手机] 对账出错', e); } }, 1500);
   const stEs = ctx().eventSource, stEt = ctx().eventTypes || ctx().event_types || {};
   const stEvs = ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED'].map((k) => stEt[k]).filter(Boolean);
   try { if (stEs) stEvs.forEach((k) => stEs.on(k, kick)); } catch (e) { /* */ }

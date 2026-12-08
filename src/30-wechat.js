@@ -27,7 +27,9 @@
     const parts = sync ? D.contacts.map((c) => { const l = chatOf(c.id).filter((m) => m.src == null).slice(-12); return l.length ? `〔与${cname(c)}的微信〕\n` + l.map((m) => line(m, c)).join('\n') : ''; }).filter(Boolean) : [];
     if (sync) Object.values(D.tchats || {}).forEach((t) => { const l = t.msgs.filter((m) => m.src == null).slice(-8); if (l.length) parts.push(`〔${charName()}与${t.name}的微信(${userName()}在${charName()}手机上看到的)〕\n` + l.map((m) => `${m.who}: ${line(m, {}).replace(/^[^:]*: /, '')}`).join('\n')); });
     const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
-    const body = parts.concat(S.sync ? days : '', peekMeText()).filter(Boolean);
+    // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
+    const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
+    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText()).filter(Boolean);
     put('myphone_sync', 2, body.length ? `[${userName()}手机里的内容(微信记录等),这些事已经发生,剧情需与之保持一致]\n${body.join('\n\n')}` : '');
   }
   // 允许 TA 偷看我的手机时, 把备忘录和我发过的照片告诉正文的 AI(不额外调用 API, 随正文一起带上)

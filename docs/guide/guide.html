@@ -1,0 +1,167 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* 鱼鱼小手机 功能介绍图(源文件)。?p=1..5, 用无头 Edge 以 2 倍缩放截图成 1280 宽的 PNG(见 docs/guide/README.md) */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:640px;background:#1f2430;color:#e9ebf1;font:15px/1.6 "PingFang SC","Microsoft YaHei",-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.pg{position:relative;width:640px;padding:34px 34px 30px;overflow:hidden}
+.pg:before{content:"";position:absolute;left:-120px;top:-160px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,159,90,.22),transparent 68%)}
+.pg:after{content:"";position:absolute;right:-160px;top:120px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(111,140,255,.2),transparent 68%)}
+.pg>*{position:relative;z-index:1}
+.top{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#9aa2b6;letter-spacing:.5px}
+.top b{display:flex;align-items:center;gap:8px;font-weight:600;color:#cfd4e2}
+.top b i{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#ffb36b,#ff7a59)}
+.top span{padding:2px 12px;border:1px solid #4a536b;border-radius:12px}
+h1{margin:20px 0 6px;font-size:40px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#fff}
+h1 em{font-style:normal;color:#ffab6b}
+.sub{margin:0 0 22px;font-size:16.5px;color:#b3bacb}
+h2{display:flex;align-items:center;gap:9px;margin:26px 0 12px;font-size:19px;font-weight:700;color:#fff}
+h2:before{content:"";width:5px;height:19px;border-radius:3px;background:#ffab6b}
+.card{padding:16px 18px;border-radius:16px;background:#2a3142;border:1px solid #363e53}
+.card+.card{margin-top:12px}
+.card h3{margin:0 0 4px;font-size:16.5px;color:#fff}
+.card p{margin:0;font-size:14px;color:#b9c0d1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two .card+.card{margin-top:0}
+.tag{display:inline-block;margin-bottom:8px;padding:1px 10px;border-radius:10px;font-size:12px;font-weight:600;color:#1f2430;background:#ffab6b}
+.tag.b{background:#8fb0ff}.tag.g{background:#7fdc9c}
+ul{margin:0;padding:0;list-style:none}
+li{position:relative;padding:5px 0 5px 18px;font-size:14.5px;color:#d3d8e4}
+li:before{content:"";position:absolute;left:2px;top:14px;width:6px;height:6px;border-radius:50%;background:#ffab6b}
+li b,.card p b{color:#fff;font-weight:600}
+li small{display:block;font-size:13px;color:#99a1b5}
+.steps{counter-reset:s}.steps li{padding-left:36px;min-height:34px}
+.steps li:before{counter-increment:s;content:counter(s);left:0;top:6px;width:24px;height:24px;border-radius:50%;background:#ffab6b;color:#1f2430;font-size:13px;font-weight:700;text-align:center;line-height:24px}
+.row{display:flex;gap:22px;align-items:flex-start}.row>div{flex:1;min-width:0}
+.ph{flex:none!important;position:relative;overflow:hidden;border-radius:26px}
+.ph img{position:absolute;display:block}
+.cap{margin-top:6px;text-align:center;font-size:12.5px;color:#99a1b5}
+.shots{display:flex;gap:14px;justify-content:space-between;margin-top:6px}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}
+.app{display:flex;gap:11px;align-items:flex-start}
+.app i{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;font-weight:700;color:#fff}
+.app b{display:block;font-size:15px;color:#fff;line-height:1.3}.app span{font-size:12.5px;color:#a4acbf;line-height:1.4;display:block}
+pre{margin:8px 0 0;padding:11px 14px;border-radius:10px;background:#171b25;border:1px solid #30374a;font:13.5px/1.7 Consolas,"Microsoft YaHei",monospace;color:#ffd9b8;white-space:pre-wrap}
+.note{margin-top:14px;padding:12px 16px;border-radius:12px;border:1px dashed #5a6480;font-size:13.5px;color:#b9c0d1}
+.note b{color:#ffab6b}
+.qa>b{display:block;color:#fff;font-size:14.5px}.qa p{margin:1px 0 9px;font-size:13.5px;color:#aeb5c7}.qa p:last-child{margin-bottom:0}
+.foot{margin-top:24px;text-align:center;font-size:12px;color:#737c93}
+.inl{border-radius:14px;overflow:hidden;border:1px solid #363e53}.inl img{display:block;width:100%}
+</style></head><body><div class="pg" id="pg"></div>
+<script>
+const P = +new URLSearchParams(location.search).get('p') || 1;
+// 手机截图: 从 440x740 的预览截图里裁出手机本体(左 22 / 上 4 / 宽 402 / 高 716)
+const ph = (name, w, cap) => { const k = w / 402; return `<div style="flex:none;width:${w}px"><div class="ph" style="width:${w}px;height:${Math.round(628 * k)}px"><img src="img/${name}.png" style="width:${440 * k}px;left:${-22 * k}px;top:${-4 * k}px"></div>${cap ? `<div class="cap">${cap}</div>` : ''}</div>`; };
+const hd = `<div class="top"><b><i></i>鱼鱼小手机 · 使用说明</b><span>${P} / 5</span></div>`;
+const foot = '<div class="foot">© 鱼鱼小手机 · 作者:鱼鱼 · 原创脚本,禁止抄袭、盗用与倒卖</div>';
+const app = (c, t, n, d) => `<div class="app"><i style="background:${c}">${t}</i><div><b>${n}</b><span>${d}</span></div></div>`;
+const pages = {
+1: `${hd}<h1>装进酒馆里的<br><em>一部小手机</em></h1><p class="sub">微信、朋友圈、小红书、X、音乐、外卖……角色真的会给你发消息。</p>
+<div class="row"><div>
+<div class="card"><span class="tag">玩法一</span><h3>小手机模式</h3><p>手机自己找 AI 要回复,聊天留在手机里,<b>不占正文楼层</b>,也不会掉格式。</p></div>
+<div class="card"><span class="tag b">玩法二</span><h3>正文气泡模式</h3><p>正文照常写剧情,手机消息变成<b>气泡穿插在正文里</b>,手机里同步一份。不额外花 API。</p></div>
+<div class="card"><span class="tag g">可以放进角色卡</span><h3>跟着角色卡一起走</h3><p>把「加载器」放进酒馆助手的<b>角色脚本</b>,导出角色卡时脚本会一起带上。别人导入这张卡,就自带小手机。</p></div>
+</div>${ph('home', 232, '主屏')}</div>
+<h2>怎么装</h2>
+<div class="card"><ul class="steps">
+<li><b>先装「酒馆助手」</b><small>SillyTavern 的扩展,也叫 Tavern Helper / JS-Slash-Runner</small></li>
+<li><b>导入「鱼鱼小手机-加载器」脚本</b><small>放在全局脚本 = 所有角色都能用;放在角色脚本 = 只跟这张卡</small></li>
+<li><b>刷新页面</b><small>看到"鱼鱼小手机已加载"就好了,点屏幕边上的悬浮球打开手机</small></li>
+</ul></div>
+<div class="note"><b>不用手动更新。</b>加载器每次打开酒馆都会自动拉最新版;更新了什么,手机里会弹一张更新报告,之后在 设置 → 本次更新 里还能再看。</div>${foot}`,
+2: `${hd}<h1>手机里<em>有什么</em></h1><p class="sub">新手机默认全部都在,主屏点开就能用。</p>
+<div class="card"><div class="apps">
+${app('#07c160', '微', '微信', '私聊、群聊、红包转账、表情包、语音、来电')}
+${app('#576b95', '圈', '朋友圈', '角色和熟人的动态,可以点赞评论、自己发')}
+${app('#ff2442', '书', '小红书', '图文笔记和评论区')}
+${app('#111', '𝕏', 'X', '英文推文,带中文翻译')}
+${app('#fa2d48', '♪', '音乐', '搜歌播放、一起听、共享歌单')}
+${app('#34c759', '位', '查找', '看看 TA 现在在哪')}
+${app('#5856d6', 'TA', 'TA 的手机', '翻 TA 的备忘录、相册、聊天、朋友圈')}
+${app('#ff9500', '¥', '钱包', '零钱余额和账单,红包外卖共用')}
+${app('#ff3b30', '历', '日历', '月历和纪念日')}
+${app('#ffb300', '购', '外卖购物', '点给自己、送给 TA,或者让 TA 代付')}
+${app('#af52de', '读', '阅读', '导入 txt 小说在手机里看')}
+${app('#5e5ce6', '玩', '游戏', '五子棋、真心话大冒险、2048')}
+${app('#ffcc00', '记', '备忘录', '自己的笔记;可以允许 TA 偷看')}
+${app('#32ade6', '相', '相册', '聊天和帖子里的图,可设为壁纸')}
+${app('#8e8e93', '设', '设置', '所有开关都在这里')}
+</div></div>
+<div class="shots">${ph('wx', 180, '微信')}${ph('pyq', 180, '朋友圈')}${ph('chat', 180, '聊天')}</div>
+<h2>什么时候会花 API</h2>
+<div class="card"><ul>
+<li><b>打开 app、翻一翻,不找 AI。</b></li>
+<li>点 <b>↻ 刷新</b>、<b>让 TA 说话</b>、<b>立即看评论</b> 这类按钮,才请求一次。</li>
+<li><b>正文气泡模式</b>下微信不单独调用 API,回复跟着正文那一次生成一起出来。</li>
+<li>想彻底不让手机请求:点酒馆助手里的「小手机API开关」。</li>
+</ul></div>${foot}`,
+3: `${hd}<h1><em>微信</em>怎么玩</h1><p class="sub">照着真微信做的:能发的基本都能发。</p>
+<div class="row">${ph('chat', 232, '和 TA 的聊天')}<div>
+<div class="card"><h3>能发什么</h3><ul>
+<li>文字、<b>表情包</b>、<b>语音</b>(点一下转文字,可朗读)</li>
+<li><b>转账 / 红包</b>:点卡片选收款或退回</li>
+<li><b>位置</b>、图片、音乐分享</li>
+<li><b>外卖 / 购物</b>:送给对方,或请对方代付</li>
+<li>引用回复、撤回、拍一拍</li>
+</ul></div>
+<div class="card"><h3>小技巧</h3><ul>
+<li><b>长按一条消息</b>:引用、撤回、删除</li>
+<li>右上角 <b>···</b>:换头像(可以自己裁剪)、设音色、搜索聊天记录</li>
+<li>输入框旁的 <b>↑</b>:让 TA 说话 / 把写好的几条一起发到正文</li>
+</ul></div></div></div>
+<h2>群聊和多人卡</h2>
+<div class="row"><div>
+<div class="card"><ul>
+<li>酒馆群聊、或在设置里填了多个角色名的<b>多人卡</b>,主聊天自动变成群。</li>
+<li>群成员可以在聊天右上角 <b>···</b> 里改。</li>
+<li>群里 <b>@某人</b> 或用"指定回复",只让那个人说话。</li>
+<li>每个成员另有单独的私聊。</li>
+</ul></div>
+<div class="card"><h3>TA 也会主动</h3><ul>
+<li>很久没动静时,TA 偶尔会<b>主动发微信</b></li>
+<li>TA 可以<b>打电话</b>过来,能接听也能拒绝</li>
+<li><small>这两项在 设置 → 聊天模式 / 通知与铃声 里开关,只在小手机模式下生效</small></li>
+</ul></div></div>${ph('group', 200, '群聊')}</div>${foot}`,
+4: `${hd}<h1><em>正文气泡</em>和朋友圈</h1><p class="sub">消息写在正文里,手机里自动同步一份。</p>
+<div class="inl"><img src="img/inline.png"></div><div class="cap">正文里的样子:微信、位置、转账、朋友圈都是气泡和卡片</div>
+<h2>正文里怎么写</h2>
+<div class="card"><p>开着正文气泡时,AI 会自己按这个格式写;你在输入框里也可以这样写:</p>
+<pre>【微信】阿哲:到家了吗
+【微信】阿哲:[位置]静安路88号
+【朋友圈】阿哲:加班到现在,还好有人留了灯
+【朋友圈】林晚→阿哲:又撒狗粮      ← 这是评论</pre></div>
+<div class="two" style="margin-top:12px">
+<div class="card"><h3>重 roll 不留旧消息</h3><p>重新生成、切换、编辑、删除楼层后,手机里的微信和朋友圈会<b>跟着正文更新</b>,上一次的内容自动清掉。</p></div>
+<div class="card"><h3>朋友圈有记忆</h3><p>发圈和评论的人会记得之前发过什么。<b>新的在上,先发的在下。</b>AI 不会替你点赞和评论。</p></div>
+</div>
+<h2>管理朋友圈</h2>
+<div class="row">${ph('fmg', 216, '管理页')}<div>
+<div class="card"><ul>
+<li>朋友圈右上角点 <b>管理</b>(小红书、X 也有)</li>
+<li><b>勾选</b>几条,一次删掉</li>
+<li><b>点开一条</b>,可以逐条删评论、清空点赞</li>
+<li>删掉的内容不会再从正文里冒出来</li>
+</ul></div>
+<div class="card"><h3>要不要 AI 替我发帖</h3><p>设置 → 社交平台 → <b>允许 AI 替我发帖</b>。开了会标"AI 代发";关了以后,AI 在正文里替你发的帖也不会进手机。</p></div>
+</div></div>${foot}`,
+5: `${hd}<h1><em>设置</em>和常见问题</h1><p class="sub">点主屏的"设置",按分类找。</p>
+<div class="row">${ph('set', 216, '设置首页')}<div>
+<div class="card"><ul>
+<li><b>聊天模式</b><small>小手机模式 / 正文气泡模式,随时切换</small></li>
+<li><b>AI 接口</b><small>默认跟随酒馆;也可以单独填一个便宜的接口给手机用</small></li>
+<li><b>个人资料 / 外观</b><small>昵称、头像(可裁剪)、壁纸、气泡颜色、手机大小</small></li>
+<li><b>自定义美化</b><small>自己写或导入 CSS,改成任何样子</small></li>
+<li><b>生图 / 语音</b><small>帖子配图(OpenAI 兼容接口或 NovelAI);语音朗读(MiniMax / ElevenLabs)</small></li>
+<li><b>数据与诊断</b><small>导入导出、从正文重建、诊断气泡</small></li>
+</ul></div></div></div>
+<h2>常见问题</h2>
+<div class="card qa">
+<b>酒馆重启后,手机里的消息没了?</b><p>每次保存都会在这台设备上留备份,下次打开聊天会自动恢复。换了设备的话:设置 → 数据与诊断 → <b>从正文重建手机消息</b>。</p>
+<b>正文里的气泡没显示?</b><p>点酒馆助手里的「重新渲染正文气泡」;还不行就把诊断结果发给作者。</p>
+<b>手机挡住屏幕 / 点不到了?</b><p>拖顶部可以移动;设置 → 外观里能调大小。实在乱了点「手机位置重置」。</p>
+<b>想暂时收起手机?</b><p>点悬浮球,或酒馆助手里的「手机显隐切换」。</p>
+<b>AI 老是每一楼都发手机消息?</b><p>设置 → 聊天模式里关掉"每一楼都强调手机格式"。</p>
+</div>
+<div class="shots" style="margin-top:16px">${ph('news', 180, '更新报告')}${ph('crop', 180, '头像裁剪')}${ph('data', 180, '数据与诊断')}</div>${foot}`,
+};
+document.getElementById('pg').innerHTML = pages[P];
+window.addEventListener('load', () => { document.title = String(document.getElementById('pg').offsetHeight); });
+</script></body></html>

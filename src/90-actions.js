@@ -144,7 +144,19 @@
       sheet = `<h3>本机存储占用</h3><div class="stor" style="display:block;border:0;margin:0"><p>一共用了约 <b>${kb(total)}</b>(浏览器上限约 5000 KB,酒馆和所有脚本共用)</p>${rows.slice(0, 6).map((r) => `<p>${mine(r[0]) ? '【小手机】' : ''}${esc(r[0].slice(0, 34))}:${kb(r[1])}</p>`).join('')}<p style="color:#8e8e93">小手机自己的图片(头像、壁纸、表情)现在放在另一个空间更大的地方,不占这里。占用大的如果不是【小手机】的项,就是酒馆或别的脚本的数据。</p></div><div><a data-act="closesheet">关闭</a><a class="ok" data-act="storclean">清理小手机缓存</a></div>`; render();
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
-    setsec: (d) => go({ p: 'set', id: d.s }),
+    setsec: (d) => (d.s === 'news' ? showNews(true) : d.s === 'guide' ? A.guide() : go({ p: 'set', id: d.s })),
+    guide: () => { sheet = `<h3>功能介绍</h3><div class="wrap">${GUIDE.map((t, i) => `<a data-act="guidego" data-i="${i}" style="flex:1 0 100%">${i + 1}. ${t}</a>`).join('')}</div><div><a data-act="closesheet">关闭</a></div>`; render(); },
+    guidego: (d) => { try { win.open(GUIDE_URL + (+d.i + 1) + '.png', '_blank'); } catch (e) { toast('打不开新窗口,请允许弹出窗口'); } },
+    rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
+    rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
+    fmg: () => go({ p: 'fmg', app: top().app || 'pyq', sel: {}, open: '' }),
+    mgsel: (d) => { const o = top(); o.sel = o.sel || {}; if (o.sel[d.id]) delete o.sel[d.id]; else o.sel[d.id] = 1; render(); },
+    mgall: () => { const o = top(), ps = feed(o.app).posts, all = ps.length && ps.every((p) => (o.sel || {})[p.id]); o.sel = {}; if (!all) ps.forEach((p) => { o.sel[p.id] = 1; }); render(); },
+    mgopen: (d) => { const o = top(); o.open = o.open === d.id ? '' : d.id; render(); },
+    mgcd: (d) => { const p = feed(top().app).posts.find((x) => x.id === d.id); if (p) { p.comments.splice(+d.i, 1); saveD(); render(); } },
+    mglk: (d) => { const p = feed(top().app).posts.find((x) => x.id === d.id); if (p) { p.likers = []; saveD(); render(); } },
+    mgdel: () => { const o = top(), n = Object.keys(o.sel || {}).length; if (!n) return toast('先勾选要删除的内容'); sheet = `<h3>删除选中的 ${n} 条?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="mgdelok">删除</a></div>`; render(); },
+    mgdelok: () => { const o = top(), f = feed(o.app), sel = o.sel || {}; f.posts.forEach((p) => { if (sel[p.id]) markGone(p); }); f.posts = f.posts.filter((p) => !sel[p.id]); o.sel = {}; sheet = null; saveD(); render(); },
     upcss: (d) => pickFile('.css,.txt,text/css,text/plain', async (f) => {
       if (f.size > 300 * 1024) return toast('文件太大了(300KB 以内)。CSS 里不要直接塞图片,图片请用链接');
       const t = await f.text();
@@ -236,7 +248,7 @@
     togstart: () => togStart(), togend: () => togEnd(), togtalk: () => togTalk(), togpick: () => togPick(),
     shoptab: (d) => { top().tab = d.t; render(); },
     'p-ord': () => { panel = ''; go({ p: 'shop' }); },
-    cav: () => { const c = contact(top().cid); sheet = null; render(); pickImg(300, (u) => { if (c.id === 'main') { S.cav = S.cav || {}; S.cav[charName()] = u; saveS(); } else { c.avatar = u; saveD(); } render(); scanInline(); }); },
+    cav: () => { const c = contact(top().cid); sheet = null; render(); pickImg(300, (u) => { if (c.id === 'main') { S.cav = S.cav || {}; S.cav[charName()] = u; saveS(); } else { c.avatar = u; saveD(); } render(); scanInline(); }, true); },
     cavx: () => { const c = contact(top().cid); sheet = null; if (c.id === 'main') { if (S.cav) delete S.cav[charName()]; saveS(); } else { c.avatar = ''; saveD(); } render(); },
     impstk: () => pickFile('.txt,.json,.csv,.md,text/plain,application/json', async (f) => {
       const t = await f.text(); let n = 0, j = null;
@@ -302,7 +314,7 @@
       toast('下单成功'); saveD(); render();
     },
     isl: () => { const el = $('.isl'); faceI++; island(); el.classList.remove('boing'); void el.offsetWidth; el.classList.add('boing'); if (M.cur && M.audio && !M.audio.paused && top().p !== 'player') go({ p: 'player' }); },
-    up: (d) => pickImg(['wall', 'lockBg', 'chatBg', 'pyqCover'].includes(d.k) ? 1200 : 300, (u) => { S[d.k] = u; saveS(); render(); }),
+    up: (d) => pickImg(['wall', 'lockBg', 'chatBg', 'pyqCover'].includes(d.k) ? 1200 : 300, (u) => { S[d.k] = u; saveS(); render(); }, d.k === 'myAvatar'),
     upstk: () => pickImg(300, (u) => ask('这个表情的含义', ['如:开心 / 抱抱'], (c) => { S.myStickers.push({ url: u, cap: c || '表情' }); saveS(); })),
     home: () => { nav = [{ p: 'home' }]; panel = ''; sheet = null; render(); },
     back: () => { panel = ''; sheet = null; back(); },
@@ -351,7 +363,7 @@
     like: (d) => { const p = feed(top().app).posts.find((x) => x.id === d.id); if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; saveD(); render(); } },
     compose: () => go({ p: 'compose', app: top().app }),
     publish: () => { const o = top(), g = (id) => { const e = view.querySelector(id); const v = e ? e.value.trim() : ''; if (e) e.value = ''; return v; }; const content = g('#pb'), title = g('#pt'), tags = g('#pg'); if (!content && !o.img) return toast('写点内容吧'); const p = normPost({ author: userName(), title, content, tags: tags ? tags.split(/[\s,，#]+/).filter(Boolean) : [], likes: 0, emoji: '✨', imgUrl: o.img || '' }); p.mine = true; p.likes = 0; p.wait = true; feed(o.app).posts.unshift(p); saveD(); nav.pop(); if (o.app === 'pyq') render(); else go({ p: 'post', app: o.app, id: p.id }); if (S.cmtNow) genComments(o.app, p); else toast('已发布,下次刷新时大家会来评论'); },
-    delp: (d) => { const o = top(), id = d.id || o.id; const f = feed(o.app); f.posts = f.posts.filter((x) => x.id !== id); saveD(); if (o.p === 'post') back(); else render(); },
+    delp: (d) => { const o = top(), id = d.id || o.id; const f = feed(o.app); f.posts.forEach((x) => { if (x.id === id) markGone(x); }); f.posts = f.posts.filter((x) => x.id !== id); saveD(); if (o.p === 'post') back(); else render(); },
     cmt: () => { const o = top(), e = view.querySelector('#cmi'), v = e.value.trim(); if (!v) return; e.value = ''; const p = feed(o.app).posts.find((x) => x.id === o.id); if (!p) return; addCmt(o.app, p, v, o.to || ''); o.to = ''; render(); },
     locate: () => genLoc(top().cid || soloId()),
     findc: (d) => { top().cid = d.cid; render(); },
@@ -387,7 +399,7 @@
     mshare: () => { sendMsg('main', { type: 'music', name: M.cur.name, artist: M.cur.artist }); toast('已分享给 ' + charName()); },
     seek: (d, el, e) => { const a = M.audio, r = el.getBoundingClientRect(); if (a && a.duration) a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; },
     wipe: () => { sheet = `<h3>确定清空本聊天的手机数据?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="wipeok">清空</a></div>`; render(); },
-    wipeok: () => { sheet = null; D = blank(); D.contacts.push({ id: 'main' }); saveD(); nav = [{ p: 'home' }]; render(); },
+    wipeok: () => { sheet = null; D = blank(); D.contacts.push({ id: 'main' }); D.base = (ctx().chat || []).length; D.v = 25; nosig = {}; saveD(); nav = [{ p: 'home' }]; render(); },
   };
   /* 主动找你: 很久没有操作(手机里没动、正文也没发消息)时, char 偶尔主动发一条微信; 每段沉默只发一次, 你有动作后才会重新计时 */
   let lastAct = Date.now(), idleSent = false;

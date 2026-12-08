@@ -1,0 +1,108 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat"></div><pre id="out"></pre>
+<script>
+/* v25 冒烟测试: 重 roll / 删楼 / 编辑后手机内容跟着更新; 朋友圈顺序、评论语法、不替用户点赞评论; 数据重建与本机备份; 更新报告; 管理删除 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+const KEEP = /keep/.test(location.search);   // 第二轮(?keep): 不清本机存储, 模拟"酒馆重启后聊天变量丢了"
+if (!KEEP) { localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'main', aiPost: false, _ts: 1 })); }
+let vars = {};
+const H = {}, chat = [];
+let gen = ''; window.CID = KEEP ? 'c25k' : 'c25';
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => window.CID, getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => r, eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => gen; window.generate = async () => gen;
+window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+/* 第二轮: 正文是空的, 聊天变量也是空的 —— 手机里的内容只可能来自本机备份 */
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const D = () => vars.myphone || {};
+const wx = () => Object.values(D().chats || {}).flat().filter((m) => m.type === 'text').map((m) => m.text);
+const pyq = () => (((D().feeds || {}).pyq || {}).posts || []);
+(async () => {
+  try {
+    await sleep(3500);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    if (KEEP) {
+      // 聊天变量是空的(没存上), 本机备份里有 → 应该自动恢复
+      await sleep(4000);
+      log('BACKUP restore: wx=' + JSON.stringify(wx()) + ' memo=' + ((D().memos || []).length) + ' toast=' + toasts.filter((t) => /备份/.test(t)).length);
+      log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END'); return;
+    }
+    log('NEWS popup=' + !!root.getElementById('myphone-news'));
+    const nb = root.getElementById('myphone-news'); if (nb) [...nb.querySelectorAll('a')].pop().click();
+    log('NEWS closed=' + !root.getElementById('myphone-news') + ' seen=' + JSON.parse(localStorage.getItem('myphone_settings_v1')).seenBuild);
+
+    // 1. 正常收到一楼
+    chat.push({ mes: '开场。', name: '阿哲', is_user: false });
+    chat.push({ mes: '他发来消息。\n【微信】阿哲:第一版A\n【微信】阿哲:[位置]静安路88号梧桐苑3栋502室\n【朋友圈】阿哲:第一版朋友圈', name: '阿哲', is_user: false });
+    fire('message_received', 1); await sleep(3500);
+    log('IMPORT wx=' + JSON.stringify(wx()) + ' pyq=' + JSON.stringify(pyq().map((p) => p.content)) + ' unread=' + (D().contacts[0].unread || 0));
+    // 同一楼事件重复来: 不应重复计未读
+    fire('message_updated', 1); fire('message_received', 1); await sleep(3500);
+    log('REPEAT unread=' + (D().contacts[0].unread || 0) + ' wxN=' + wx().length);
+
+    // 2. 重 roll(swipe): 事件正常 —— 生成中先清掉, 写完后导入新的
+    document.body.dataset.generating = 'true'; chat[1].mes = '...'; fire('message_swiped', 1); await sleep(700);
+    log('SWIPE generating: wx=' + JSON.stringify(wx()) + ' pyq=' + pyq().length);
+    chat[1].mes = '他又发来。\n【微信】阿哲:第二版B\n【朋友圈】阿哲:第二版朋友圈'; delete document.body.dataset.generating; fire('message_received', 1); await sleep(3500);
+    log('SWIPE done: wx=' + JSON.stringify(wx()) + ' pyq=' + JSON.stringify(pyq().map((p) => p.content)));
+
+    // 3. 重 roll 但酒馆一个事件都没发(只有文字变了): 靠定时对账
+    chat[1].mes = '第三次。\n【微信】阿哲:第三版C\n【朋友圈】阿哲:第三版朋友圈'; await sleep(2300);
+    log('NO-EVENT reroll: wx=' + JSON.stringify(wx()) + ' pyq=' + JSON.stringify(pyq().map((p) => p.content)));
+
+    // 4. 重新生成(酒馆先删最后一楼再生成)
+    chat.pop(); fire('message_deleted', 1); await sleep(700);
+    log('REGEN deleted: wx=' + JSON.stringify(wx()) + ' pyq=' + pyq().length);
+    chat.push({ mes: '【微信】阿哲:第四版D\n【朋友圈】阿哲:早上的咖啡', name: '阿哲', is_user: false }); fire('message_received', 1); await sleep(3500);
+
+    // 5. 朋友圈顺序 + 评论语法 + 不替用户发帖/点赞/评论
+    chat.push({ mes: '嗯', name: '小鱼', is_user: true });
+    chat.push({ mes: '【朋友圈】阿哲:晚上的月亮\n【朋友圈】老王→阿哲:拍得真好\n【朋友圈】小鱼→阿哲:AI替我评论\n【朋友圈】小鱼:AI替我发帖', name: '阿哲', is_user: false });
+    fire('message_received', 3); await sleep(3500);
+    log('PYQ order(top first)=' + JSON.stringify(pyq().map((p) => p.content)));
+    log('PYQ comments on newest=' + JSON.stringify(pyq()[0].comments.map((c) => c.user + ':' + c.text)) + ' userPost=' + pyq().some((p) => p.mine));
+    // 编辑旧楼(第 1 楼): 它的朋友圈不应该跳到最上面
+    chat[1].mes = '【微信】阿哲:第四版D改\n【朋友圈】阿哲:早上的咖啡(改)'; fire('message_edited', 1); await sleep(3500);
+    log('EDIT old floor: order=' + JSON.stringify(pyq().map((p) => p.content)) + ' wx=' + JSON.stringify(wx()));
+
+    // 6. 手机里刷新朋友圈: AI 返回里带用户的点赞/评论/帖子 → 全部去掉
+    gen = JSON.stringify({ posts: [{ author: '老王', content: '钓鱼去了', likers: ['阿哲', '小鱼'], comments: [{ user: '小鱼', text: '带我' }, { user: '阿哲', text: '收获如何' }] }, { author: '小鱼', content: '假冒我发的' }] });
+    click('[data-app=pyq]'); await sleep(100); click('[data-act=refresh]'); await sleep(4000);
+    const np = pyq().find((p) => p.content === '钓鱼去了');
+    log('GEN feed: found=' + !!np + ' likers=' + JSON.stringify(np && np.likers) + ' cms=' + JSON.stringify(np && np.comments.map((c) => c.user)) + ' fakeMine=' + pyq().some((p) => p.content === '假冒我发的') + ' top=' + pyq()[0].content);
+
+    // 7. 管理: 删掉一条来自正文的帖子, 之后这一楼被重新导入也不复活
+    log('MGR open=' + click('[data-act=fmg]')); await sleep(100);
+    const tgt = pyq().find((p) => p.content === '晚上的月亮');
+    click(`[data-act=mgsel][data-id="${tgt.id}"]`); await sleep(50); click('[data-act=mgdel]'); await sleep(50); click('[data-act=mgdelok]'); await sleep(600);
+    chat[3].mes += '\n(改了一个字)'; fire('message_edited', 3); await sleep(3500);
+    log('MGR deleted stays gone=' + !pyq().some((p) => p.content === '晚上的月亮') + ' n=' + pyq().length);
+
+    // 8. 删中间一楼(楼层号错位): 对账后内容仍和正文一致
+    chat.splice(2, 1); fire('message_deleted', 3); await sleep(1200);
+    log('SHIFT: wx=' + JSON.stringify(wx()) + ' srcs=' + JSON.stringify([...new Set(Object.values(D().chats).flat().concat(pyq()).filter((m) => m.src != null).map((m) => m.src))].sort()));
+
+    // 9. 手机数据丢了(聊天变量被清空) → 重新加载后按正文找回
+    const memoKeep = D(); memoKeep.memos = [{ t: 'x', ts: 1 }];
+    await sleep(600);
+    vars = {}; window.CID = 'c26';
+    fire('chat_id_changed'); await sleep(4000);
+    log('REBUILD from text: wx=' + JSON.stringify(wx()) + ' pyq=' + JSON.stringify(pyq().map((p) => p.content)) + ' toast=' + toasts.filter((t) => /找回/.test(t)).length);
+
+    // 10. 留一份备份给第二轮(?keep)
+    chat.length = 0; chat.push({ mes: '开场。', name: '阿哲', is_user: false }, { mes: '【微信】阿哲:备份里的消息', name: '阿哲', is_user: false });
+    vars = {}; window.CID = 'c25k'; fire('chat_id_changed'); await sleep(4000);
+    log('PRE-BACKUP wx=' + JSON.stringify(wx()));
+    await sleep(800);
+    const has = await new Promise((res) => { const r = indexedDB.open('myphone-big', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('D:c25k'); g.onsuccess = () => res(!!g.result && !!g.result._ts); g.onerror = () => res(false); }; r.onerror = () => res(false); });
+    log('BACKUP written=' + has);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

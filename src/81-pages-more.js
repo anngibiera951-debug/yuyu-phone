@@ -80,9 +80,9 @@
   PEEK.mom = ['朋友圈', ''];
   const genMoms = (cid) => withLoad('peek', async () => {
     const name = cname(contact(cid)), dref = D;
-    const j = await aiJSON(`【查看手机·TA的朋友圈】现在不是写小说。请根据人设、世界观和当前剧情,生成「${name}」自己发过的 4~6 条微信朋友圈(从近到远),要符合TA的性格、发圈习惯和最近的经历。其中可以有"仅自己可见"或"部分可见(屏蔽了${userName()})"的,写TA不想让${userName()}看到的心思;按人设很少发圈的人就少发、写得克制。只输出 JSON 数组,不要其他文字:[{"content":"配文","pic":"配图画面描述,可为空","emoji":"一个代表配图的emoji","vis":"公开 / 仅自己可见 / 部分可见","ago":"距今多少分钟,数字","likers":["点赞的熟人"],"comments":[{"user":"熟人","text":"评论"}]}]`, `看看${name}的朋友圈。`);
+    const j = await aiJSON(`【查看手机·TA的朋友圈】现在不是写小说。请根据人设、世界观和当前剧情,生成「${name}」自己发过的 4~6 条微信朋友圈(从近到远),要符合TA的性格、发圈习惯和最近的经历。其中可以有"仅自己可见"或"部分可见(屏蔽了${userName()})"的,写TA不想让${userName()}看到的心思;按人设很少发圈的人就少发、写得克制。${noMeHint()}${(() => { const m = feedMemo('pyq', 6, momsOf(cid)); return m ? `\nTA 之前发过的朋友圈(从旧到新,已经发生过):\n${m}\n新生成的要接着这些:近况、口吻前后一致,不要重复发过的内容。\n` : ''; })()}只输出 JSON 数组,不要其他文字:[{"content":"配文","pic":"配图画面描述,可为空","emoji":"一个代表配图的emoji","vis":"公开 / 仅自己可见 / 部分可见","ago":"距今多少分钟,数字","likers":["点赞的熟人"],"comments":[{"user":"熟人","text":"评论"}]}]`, `看看${name}的朋友圈。`);
     if (D !== dref) return;
-    const arr = (Array.isArray(j) ? j : j.posts || []).map((x) => { const p = normPost(Object.assign({}, x, { author: name, likes: 0 })); p.vis = String(x.vis || '公开'); p.ts = Date.now() - (Math.abs(parseInt(x.ago, 10)) || 60) * 60000; return p; }).filter((p) => p.content);
+    const arr = (Array.isArray(j) ? j : j.posts || []).map((x) => { const p = noMe(normPost(Object.assign({}, x, { author: name, likes: 0 }))); p.vis = String(x.vis || '公开'); p.ts = Date.now() - (Math.abs(parseInt(x.ago, 10)) || 60) * 60000; return p; }).filter((p) => p.content);
     if (!arr.length) throw new Error('没有生成出内容,请重试');
     D.cmoms = D.cmoms || {};
     D.cmoms[cid] = arr.filter((p) => !/公开/.test(p.vis)).concat(D.cmoms[cid] || []).slice(0, 20);

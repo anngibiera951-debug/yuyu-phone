@@ -17,6 +17,15 @@
   const pSlots = (p) => Math.max((p.pics || []).length, pUrls(p).length, p.pic || (imgOn() && p.img) ? 1 : 0);
   const findPost = (id) => feed(top().app || 'pyq').posts.concat(...Object.values(D.cmoms || {})).find((x) => x.id === id);
   const normPost = (p) => ({ id: uid(), author: String(p.author || '匿名'), title: String(p.title || ''), content: String(p.content || p.text || ''), tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 5) : [], emoji: String(p.emoji || '').slice(0, 4), likes: parseInt(p.likes, 10) || Math.floor(Math.random() * 900), likers: Array.isArray(p.likers) ? p.likers.map(String).slice(0, 12) : [], pics: postPics(p), prm: postPrm(p), pic: postPics(p)[0] || '', img: postPrm(p)[0] || '', imgUrl: String(p.imgUrl || ''), comments: (Array.isArray(p.comments) ? p.comments : []).map(normCmt).filter((c) => c.text), zh: String(p.zh || ''), ts: Date.now() });
+  /* 平台上已有内容的摘要(从旧到新), 生成新帖子/评论时带上: 让发帖和评论的人"记得"之前发生过什么 */
+  const feedMemo = (app, n, list) => {
+    const ps = (list || feed(app).posts).slice(0, n || 8); if (!ps.length) return '';
+    return ps.slice().reverse().map((p) => `- ${p.author}${p.mine ? `(${userName()}本人)` : ''}: ${(p.title ? '【' + p.title + '】' : '') + String(p.content || '').slice(0, 90)}${(p.comments || []).length ? '\n' + p.comments.slice(-4).map((c) => `    ${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${String(c.text || '').slice(0, 50)}`).join('\n') : ''}`).join('\n');
+  };
+  const memoHint = (app, memo) => (memo ? `\n「${SOC[app].name}」上已经有的内容(从旧到新;这些都是已经发生过的事,当事人都记得):\n${memo}\n新内容要接着这些往下发展:同一个人的口吻、近况和之前保持一致,可以提到或延续之前帖子和评论里的事;不要重复已经发过的内容。` : '');
+  /* 用户的赞和评论只能由用户自己点/写: AI 生成的内容里凡是署名是用户的点赞、评论一律去掉(和"允许 AI 替我发帖"无关) */
+  const noMe = (p) => { p.likers = (p.likers || []).filter((n) => !isMe(n)); p.comments = (p.comments || []).filter((c) => c.me || !isMe(c.user)); return p; };
+  const noMeHint = () => `不要替${userName()}点赞或评论:点赞名单和评论人里都不能出现${userName()}。`;
   // 用户发的帖子 / 用户的评论: 先挂起(wait), 下次刷新该平台时一并让 AI 回应
   const pendingOf = (f) => f.posts.filter((p) => p.wait || p.comments.some((c) => c.me && c.wait));
   let loading = '';
@@ -26,7 +35,8 @@
     const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
     const canImg = imgOn();
     const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
-    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。
+    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
+${noMeHint()}
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
 ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}
 帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线)"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
@@ -34,13 +44,15 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
 评论 = {"user":"${app === 'pyq' ? '名字' : '网名'}","text":"内容","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}${app === 'x' ? '\nX 的帖子和评论正文用英文写,帖子也多加一个字段 "zh":"中文翻译"' : ''}`;
     const j = await aiJSON(sys, `请生成${s.name}的最新内容。`);
     if (D !== dref) return;
-    let posts = (Array.isArray(j) ? j : j.posts || []).map(normPost).filter((p) => p.content || p.title);
+    let posts = (Array.isArray(j) ? j : j.posts || []).map(normPost).map(noMe).filter((p) => p.content || p.title);
+    // 一批里排在前面的算更新的(朋友圈新的在上、先发的在下)
+    { const t0 = Date.now(); posts.forEach((p, i) => { p.ts = t0 - i; }); }
     // AI 替我发的帖: 允许时标成"我的"并注明代发(可删除); 不允许时即使模型硬写了也丢掉
     if (S.aiPost) posts.forEach((p) => { if (isMe(p.author)) { p.mine = true; p.ghost = true; p.author = userName(); } });
     else posts = posts.filter((p) => !isMe(p.author));
     (Array.isArray(j.replies) ? j.replies : []).forEach((r) => {
       const p = pend[(parseInt(r.no, 10) || 0) - 1]; if (!p) return;
-      const cms = (Array.isArray(r.comments) ? r.comments : []).map(normCmt).filter((c) => c.text);
+      const cms = (Array.isArray(r.comments) ? r.comments : []).map(normCmt).filter((c) => c.text && !isMe(c.user));
       const lks = app === 'pyq' && Array.isArray(r.likers) ? r.likers.map(String).filter((n) => n && !isMe(n) && !(p.likers || []).includes(n)) : [];
       cms.forEach((c) => p.comments.push(c)); p.likers = (p.likers || []).concat(lks).slice(0, 12);
       p.wait = false; p.comments.forEach((c) => { c.wait = false; });
@@ -52,10 +64,10 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     if (canImg && S.imgAuto) setTimeout(async () => { for (const p of posts.slice(0, 3)) if (p.img || p.pic) await postImg(p); }, 50);
   });
   const genComments = (app, post, mine) => withLoad('c' + post.id, async () => {
-    const sys = `【社交平台模拟】现在不是写小说。下面是「${SOC[app].name}」上的一条帖子及现有评论。${mine ? `${userName()}刚刚发表了评论:"${mine}"。请生成 1~3 条其他人对这条评论的回复或新的评论。` : `请生成 4~6 条评论${post.mine ? `,其中要有「${charName()}」发的评论(符合人设和与${userName()}的关系)` : ''}。`}评论要像真实的人,有不同态度。${app === 'x' && S.xAdult ? adultX() + '。' : ''}
+    const sys = `【社交平台模拟】现在不是写小说。下面是「${SOC[app].name}」上的一条帖子及现有评论。${mine ? `${userName()}刚刚发表了评论:"${mine}"。请生成 1~3 条其他人对这条评论的回复或新的评论。` : `请生成 4~6 条评论${post.mine ? `,其中要有「${charName()}」发的评论(符合人设和与${userName()}的关系)` : ''}。`}评论要像真实的人,有不同态度。评论的人记得自己以前发过、评论过什么,说的话要和之前对得上。${noMeHint()}${app === 'x' && S.xAdult ? adultX() + '。' : ''}${memoHint(app, feedMemo(app, 6, feed(app).posts.filter((x) => x.id !== post.id)))}
 只输出 JSON 数组,不要其他文字:[{"user":"网名","text":"评论","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}]${app === 'x' ? '(评论用英文写)' : ''}`;
     const j = await aiJSON(sys, `帖子作者:${post.author}\n${post.title ? '标题:' + post.title + '\n' : ''}正文:${post.content}\n现有评论:\n${post.comments.map((c) => c.user + (c.to ? ' 回复 ' + c.to : '') + ': ' + c.text).join('\n') || '(无)'}`);
-    const cms = (Array.isArray(j) ? j : j.comments || []).filter((c) => c && c.text).map(normCmt);
+    const cms = (Array.isArray(j) ? j : j.comments || []).filter((c) => c && c.text).map(normCmt).filter((c) => !isMe(c.user));
     cms.forEach((c) => post.comments.push(c));
     post.wait = false; post.comments.forEach((c) => { c.wait = false; });
     socNotice(app, post, cms, []);

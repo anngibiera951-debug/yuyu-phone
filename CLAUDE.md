@@ -21,7 +21,9 @@ SillyTavern 酒馆助手（Tavern Helper / JS-Slash-Runner）脚本：一个 sha
 | `src/82-pages-read-game.js` | 阅读、游戏 |
 | `src/90-actions.js` | `render()`、事件表 `A`、点击/输入/change 监听、拖动 |
 | `src/95-inline.js` | 正文气泡：`inlinePrompt`、`LINE`/`USERLINE`、`transform`、`scanInline`、`importInline`、气泡 CSS |
-| `src/99-boot.js` | `boot()`、酒馆事件绑定、卸载清理、版本号 |
+| `src/97-news.js` | 更新报告 `NEWS`(每次发布在最前面加一条)、`showNews`、功能介绍图地址 `GUIDE` |
+| `src/99-boot.js` | `boot()`、`afterLoad()`(本机备份恢复 / 按正文重建 / 对账)、酒馆事件绑定、卸载清理、版本号 |
+| `docs/guide/` | 给玩家的功能介绍图 `1~5.png` 和源文件 `guide.html`(见里面的 README) |
 | `src/loader.js` | 加载器（不参与拼接）：从 jsDelivr 镜像拉 `dist/phone.js` 并运行，带本地缓存 |
 | `meta.json` | 脚本导出的外壳（名字、id、按钮、info），`content` 由构建填入；`loader` 字段是加载器脚本自己的 id 和名字（和完整版分开，两个可以同时导入），不会出现在导出文件里 |
 
@@ -39,6 +41,8 @@ cd test && timeout 100 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge
 ```
 
 发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新;其余版本号都由构建从它推导:代码里的 `__BUILD__`、`meta.json` info 里的 `vN`、`manifest.json` 的 `version`,不要手改)→ 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
+
+正文导入的内容靠"来源对账"保持和正文一致:`D.sig[楼层]` 是导入时这一楼文字的指纹,`reconcile()`(`95-inline.js`)发现文字变了就清掉重导,不依赖酒馆事件。`test/smoke25.html` 覆盖这部分(第二轮加 `?keep`,要和第一轮共用同一个浏览器用户目录,测本机备份恢复)。`test/preview.html?go=…` 是各页面的截图预览。
 
 ## 约定
 
