@@ -21,6 +21,8 @@
     const guard = setTimeout(release, 180000);
     try {
       sys = personaLock() + '\n' + sys;
+      // 用户自己写的附加提示词(破限词等): 放在最前面, 手机的每次请求都带
+      if (String(S.jb || '').trim()) sys = String(S.jb).trim() + '\n' + ADULT + '\n\n' + sys;
       { const wt = wxText(); if (wt) sys += '\n' + wt; }
       const cfg = { user_input: input, should_silence: true, max_chat_history: noHist ? 0 : Math.max(0, +S.ctxN || 0) };
       if (S.apiUrl) cfg.custom_api = { apiurl: S.apiUrl, key: S.apiKey, model: S.apiModel, source: 'openai' };

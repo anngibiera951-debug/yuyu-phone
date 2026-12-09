@@ -35,7 +35,7 @@
     const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
     const canImg = imgOn();
     const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
-    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
+    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${String(S[app === 'x' ? 'pX' : 'pXhs'] || '').trim() && app !== 'pyq' ? String(S[app === 'x' ? 'pX' : 'pXhs']).trim() + '。' + ADULT : s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
 ${noMeHint()}
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
 ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}

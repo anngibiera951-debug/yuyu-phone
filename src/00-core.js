@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:27 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:28 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -219,6 +219,10 @@
   function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
+  /* 按名字找头像(朋友圈、TA 的聊天、群里的发言人都用它): 我 → 我的头像; 主角色 → 主聊天头像;
+     通讯录里有这个人 → 用那边设的头像; 都没有 → 在"TA 的聊天"里单独给这个 NPC 设的头像(D.navs) */
+  const nameAv = (n) => { if (!n || !D) return ''; if (n === userName() || n === ctx().name1) return S.myAvatar || userAvatar(); if (n === charName()) return cavatar(contact('main')); const c = D.contacts.find((x) => x.id !== 'main' && !x.group && x.name === n); return (c && cavatar(c)) || (D.navs || {})[n] || (cast().includes(n) ? thumb((stChar(n) || {}).avatar) : ''); };
+  const ADULT = '硬性要求:涉及亲密或成人内容时,所有人物都必须是成年人,不得涉及未成年人或在校学生。';
   const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : cast().includes(c.name) ? thumb((stChar(c.name) || {}).avatar) : '');
   const chatOf = (id) => D.chats[id] || (D.chats[id] = []);
   const bill = (title, amount) => { D.balance = +money(D.balance + amount); D.bills.unshift({ title, amount, ts: Date.now() }); D.bills.length = Math.min(D.bills.length, 60); };

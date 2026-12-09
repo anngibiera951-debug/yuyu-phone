@@ -216,6 +216,7 @@
     ttstest: () => { if (!S.ttsOn) return toast('先打开"开启语音"'); speak('你好呀,今天过得怎么样?', charName()); },
     wxtab: (d) => { top().tab = d.t; render(); },
     tchat: (d) => go({ p: 'tchat', k: d.k }),
+    tcav: () => { const o = top(), t = D.tchats[o.k]; if (!t) return; const set = (n) => pickImg(300, (u) => { const c = D.contacts.find((x) => x.id !== 'main' && !x.group && x.name === n); if (c) c.avatar = u; else { D.navs = D.navs || {}; D.navs[n] = u; } saveD(); render(); scanInline(); }, true); const ns = t.name.split('、'); if (ns.length > 1) pick('给谁换头像', ns.map((n) => ({ id: n, label: n })), '', (x) => set(x && x.id ? x.id : x)); else set(ns[0]); },
     tcdel: () => { delete D.tchats[top().k]; saveD(); back(); },
     tcmore: () => { const k = top().k, t = D.tchats[k]; if (!t) return; const ch = charName(); withLoad('tc', async () => {
       const out = await ai(`【${ch}的手机·微信私聊】现在不是写小说。这是「${ch}」和「${t.name}」之间的微信,${userName()}不在这个聊天里,是在偷看${ch}的手机。请根据人设、两人的关系和当前剧情,续写他们接下来的 2~6 条微信。每行一条,格式:发言人名字: [标签] 内容。可用标签 [文字] [表情] [语音] [图片] [转账]金额|备注 [位置]。只输出消息。`, `【聊天记录】\n${t.msgs.slice(-20).map((m) => m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')).join('\n') || '(暂无)'}`);

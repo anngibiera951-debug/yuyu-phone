@@ -91,7 +91,10 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     list.forEach((it) => {
       const a = nameOf(it), b = toOf(it), set = run && run.set;
       // 用"A→B"写法开出来的 char↔NPC 对话, 后面不带箭头的消息视为发给 user 的, 另起一段
-      const fits = run && (b ? (set.has(a) && set.has(b)) || (set.size < 2 && (set.has(a) || set.has(b))) : (set.has(a) || set.size < 2) && !(run.arrow && ![...set].some(isMe)));
+      /* 不带箭头的消息一律当作"和 user 的聊天": 每个人各是一段(user 自己的消息跟着前面那个人)。
+         以前是"两个人先后出现就当他们在互相聊", 结果 char 和 NPC 先后各给 user 发消息时, 会被当成 char↔NPC 的聊天收进"TA 的聊天", user 这边只剩后半段 */
+      const nm = set ? [...set].filter((n) => !isMe(n)) : [];
+      const fits = run && (b ? (set.has(a) && set.has(b)) || (set.size < 2 && (set.has(a) || set.has(b))) : run.arrow ? [...set].some(isMe) && set.has(a) : isMe(a) ? nm.length <= 1 : nm.every((x) => x === a));
       if (!fits) { run = { set: new Set(), items: [], arrow: false }; runs.push(run); }
       run.set.add(a); if (b) { run.set.add(b); run.arrow = true; } run.items.push(it);
     });

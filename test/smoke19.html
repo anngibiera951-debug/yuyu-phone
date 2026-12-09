@@ -59,7 +59,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await home(); click('[data-app=game]'); await sleep(80);
     log('ICON games svgs=' + qa('.gcard svg.ico').length);
     // 2. 朋友圈多图
-    await home(); click('[data-app=pyq]'); await sleep(80);
+    await home(); click('.ic[data-app=wx]'); await sleep(60); click('.tab [data-app=pyq]'); await sleep(80);
     log('GRID p1 cells=' + qa('.pgrid .pcell').length + ' placeholders=' + qa('.pgrid div.pcell').length + ' text=' + qa('.pgrid div.pcell span').map((s) => s.textContent).join('/') + ' p2 single=' + !!q('.pph[data-id=p2]'));
     click('.pgrid div.pcell[data-i="1"]'); await sleep(1500);
     log('GRID gen one: requests=' + nImg + ' prompt=' + (reqs.filter((r) => r.u.includes('novelai')).pop().body || {}).input + ' imgs=' + qa('.pgrid img.pcell').length + ' placeholders=' + qa('.pgrid div.pcell').length);

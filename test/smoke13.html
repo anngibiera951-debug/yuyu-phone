@@ -72,7 +72,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     out.push('main chat: ' + JSON.stringify(((d.chats || {}).main || []).map((m) => m.from + ':' + m.text + '@' + m.src)));
     out.push('contacts: ' + JSON.stringify((d.contacts || []).map((c) => c.name || c.id)));
     // --- 4 朋友圈人名
-    await click('.home [data-app="pyq"]');
+    await click('.home [data-app="wx"]'); await click('.tab [data-app="pyq"]');
     const pn = q('.pqn');
     out.push('pyq name: ' + (pn ? pn.textContent + ' h=' + Math.round(pn.getBoundingClientRect().height) + ' cssH=' + getComputedStyle(pn).height : 'NONE'));
     await click('[data-act="home"]');

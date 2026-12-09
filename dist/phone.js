@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:27 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:28 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -219,6 +219,10 @@
   function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
+  /* 按名字找头像(朋友圈、TA 的聊天、群里的发言人都用它): 我 → 我的头像; 主角色 → 主聊天头像;
+     通讯录里有这个人 → 用那边设的头像; 都没有 → 在"TA 的聊天"里单独给这个 NPC 设的头像(D.navs) */
+  const nameAv = (n) => { if (!n || !D) return ''; if (n === userName() || n === ctx().name1) return S.myAvatar || userAvatar(); if (n === charName()) return cavatar(contact('main')); const c = D.contacts.find((x) => x.id !== 'main' && !x.group && x.name === n); return (c && cavatar(c)) || (D.navs || {})[n] || (cast().includes(n) ? thumb((stChar(n) || {}).avatar) : ''); };
+  const ADULT = '硬性要求:涉及亲密或成人内容时,所有人物都必须是成年人,不得涉及未成年人或在校学生。';
   const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : cast().includes(c.name) ? thumb((stChar(c.name) || {}).avatar) : '');
   const chatOf = (id) => D.chats[id] || (D.chats[id] = []);
   const bill = (title, amount) => { D.balance = +money(D.balance + amount); D.bills.unshift({ title, amount, ts: Date.now() }); D.bills.length = Math.min(D.bills.length, 60); };
@@ -334,6 +338,8 @@
     const guard = setTimeout(release, 180000);
     try {
       sys = personaLock() + '\n' + sys;
+      // 用户自己写的附加提示词(破限词等): 放在最前面, 手机的每次请求都带
+      if (String(S.jb || '').trim()) sys = String(S.jb).trim() + '\n' + ADULT + '\n\n' + sys;
       { const wt = wxText(); if (wt) sys += '\n' + wt; }
       const cfg = { user_input: input, should_silence: true, max_chat_history: noHist ? 0 : Math.max(0, +S.ctxN || 0) };
       if (S.apiUrl) cfg.custom_api = { apiurl: S.apiUrl, key: S.apiKey, model: S.apiModel, source: 'openai' };
@@ -672,7 +678,7 @@
     const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
     const canImg = imgOn();
     const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
-    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
+    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${String(S[app === 'x' ? 'pX' : 'pXhs'] || '').trim() && app !== 'pyq' ? String(S[app === 'x' ? 'pX' : 'pXhs']).trim() + '。' + ADULT : s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
 ${noMeHint()}
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
 ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}
@@ -1232,18 +1238,18 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
   P.home = () => {
     const d = new Date();
     const ic = (id, lb, cls, g) => `<div class="ic" data-act="open" data-app="${id}"><i class="${cls}">${g}</i><span>${lb}</span></div>`;
-    const n = unreadN();
+    const n = unreadN() + (D.pyqNew || 0);   // 朋友圈入口在微信里(底部"朋友圈"), 新动态的红点也算在微信图标上
     // 毛玻璃风格: 半透明的玻璃底 + 白色的单色图标; 关掉后是原来的彩色图标
     const gl = S.iconGlass !== false, g = (k, name) => (gl ? ico(name) : G[k]);
     return `<div class="home ${gl ? 'glass' : ''}"><div class="wd"><h1>${hm()}</h1><p>${dayStr(d)}</p>${wxLine()}</div>
-<div class="grid">${ic('xhs', '小红书', 'i-xhs', '小红书')}${ic('x', 'X', 'i-x', G.x)}${ic('wallet', '钱包', 'i-wal', g('wal', 'creditcard-fill'))}${ic('pyq', '朋友圈', 'i-pyq', g('pyq', 'circle-grid-hex-fill') + (D.pyqNew ? `<em>${D.pyqNew}</em>` : ''))}${ic('peek', 'TA的手机', 'i-peek', g('peek', 'search'))}${ic('cal', '日历', 'i-cal', '<u>星期' + '日一二三四五六'[d.getDay()] + '</u><b>' + d.getDate() + '</b>')}${ic('shop', '外卖购物', 'i-shop', g('shop', 'bag-fill'))}${ic('book', '阅读', 'i-book', g('book', 'book-fill'))}${ic('game', '游戏', 'i-game', g('game', 'gamecontroller-fill'))}${ic('memo', '备忘录', 'i-memo', g('memo', 'doc-text-fill'))}${ic('album', '相册', 'i-alb', g('alb', 'photo-fill'))}${ic('wea', '天气', 'i-wea', g('wea', 'cloud-sun-fill'))}${ic('pomo', '专注', 'i-pomo', g('pomo', 'timer'))}</div>
+<div class="grid">${ic('xhs', '小红书', 'i-xhs', '小红书')}${ic('x', 'X', 'i-x', G.x)}${ic('wallet', '钱包', 'i-wal', g('wal', 'creditcard-fill'))}${ic('peek', 'TA的手机', 'i-peek', g('peek', 'search'))}${ic('cal', '日历', 'i-cal', '<u>星期' + '日一二三四五六'[d.getDay()] + '</u><b>' + d.getDate() + '</b>')}${ic('shop', '外卖购物', 'i-shop', g('shop', 'bag-fill'))}${ic('book', '阅读', 'i-book', g('book', 'book-fill'))}${ic('game', '游戏', 'i-game', g('game', 'gamecontroller-fill'))}${ic('memo', '备忘录', 'i-memo', g('memo', 'doc-text-fill'))}${ic('album', '相册', 'i-alb', g('alb', 'photo-fill'))}${ic('wea', '天气', 'i-wea', g('wea', 'cloud-sun-fill'))}${ic('pomo', '专注', 'i-pomo', g('pomo', 'timer'))}</div>
 <div class="dock">${ic('wx', '', 'i-wx', g('wx', 'chat-bubble-2-fill') + (n ? `<em>${n}</em>` : ''))}${ic('music', '', 'i-mu', g('mu', 'music-note-2'))}${ic('find', '', 'i-find', g('find', 'location-fill'))}${ic('set', '', 'i-set', g('set', 'gear-alt-fill'))}</div></div>`;
   };
   P.wx = (o) => {
     const ta = o.tab === 'ta', ch = charName();
     const seg = `<div class="seg"><a data-act="wxtab" data-t="" class="${ta ? '' : 'on'}">我的聊天</a><a data-act="wxtab" data-t="ta" class="${ta ? 'on' : ''}">${esc(ch)}的聊天</a></div>`;
     let rows;
-    if (ta) rows = Object.keys(D.tchats).map((k) => { const t = D.tchats[k], m = t.msgs[t.msgs.length - 1]; return `<div class="row" data-act="tchat" data-k="${esc(k)}">${av('', t.name)}<div><b>${esc(t.name)}</b><p>${m ? esc(m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')) : ''}</p></div><small>${m ? hm(m.ts) : ''}</small></div>`; }).join('') || `<p class="emp">${esc(ch)}和别人的微信会出现在这里<br>(正文里 ${esc(ch)} 和 NPC 的微信对话会自动归到这一栏)</p>`;
+    if (ta) rows = Object.keys(D.tchats).map((k) => { const t = D.tchats[k], m = t.msgs[t.msgs.length - 1]; return `<div class="row" data-act="tchat" data-k="${esc(k)}">${av(nameAv(t.name.split('、')[0]), t.name)}<div><b>${esc(t.name)}</b><p>${m ? esc(m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')) : ''}</p></div><small>${m ? hm(m.ts) : ''}</small></div>`; }).join('') || `<p class="emp">${esc(ch)}和别人的微信会出现在这里<br>(正文里 ${esc(ch)} 和 NPC 的微信对话会自动归到这一栏)</p>`;
     else rows = D.contacts.map((c) => { const l = chatOf(c.id); const m = l[l.length - 1]; return `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), cname(c))}<div><b>${esc(cname(c))}</b><p>${m ? esc(line(m, c).replace(/^[^:]*: /, '')) : '点击开始聊天'}</p></div><small>${m ? hm(m.ts) : ''}${c.unread ? `<em>${c.unread}</em>` : ''}</small></div>`; }).join('');
     return `<div class="app wxl">${nb('微信', `<a data-act="csearch" style="font-size:19px;margin-right:14px">${ico('search')}</a><a data-act="addc">⊕</a>`)}<div class="body">${seg}${rows}</div><div class="tab"><a class="on">${ico('chat-bubble-fill')}<br>微信</a><a data-act="open" data-app="pyq">${ico('compass-fill')}<br>朋友圈${D.pyqNew ? ` (${D.pyqNew})` : ''}</a><a data-act="open" data-app="wallet">${ico('person-fill')}<br>我 · 钱包</a></div></div>`;
   };
@@ -1251,8 +1257,8 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
   P.tchat = (o) => {
     const t = D.tchats[o.k]; if (!t) return P.wx({ tab: 'ta' });
     const ch = charName(); let last = 0;
-    const html = t.msgs.map((m) => { const tm = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; const me = m.who === ch; const c = me ? contact('main') : D.contacts.find((x) => cname(x) === m.who) || { name: m.who }; return tm + bubble(Object.assign({}, m, { from: me ? 'me' : 'them', who: t.name.includes('、') && !me ? m.who : '' }), c, me ? cavatar(contact('main')) : null, me ? ch : null); }).join('');
-    return `<div class="app chat">${nb(esc(ch) + ' ↔ ' + esc(t.name))}<div class="body msgs" id="msgs">${html || '<p class="emp">还没有消息</p>'}</div><div class="tcbar"><a data-act="tcmore">${loading === 'tc' ? '偷看中…' : ico('eye-fill') + ' 看他们继续聊'}</a><a data-act="tcdel">删除这段</a></div></div>`;
+    const html = t.msgs.map((m) => { const tm = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; const me = m.who === ch; const c = me ? contact('main') : { name: m.who, avatar: nameAv(m.who) }; return tm + bubble(Object.assign({}, m, { from: me ? 'me' : 'them', who: t.name.includes('、') && !me ? m.who : '' }), c, me ? cavatar(contact('main')) : null, me ? ch : null); }).join('');
+    return `<div class="app chat">${nb(esc(ch) + ' ↔ ' + esc(t.name))}<div class="body msgs" id="msgs">${html || '<p class="emp">还没有消息</p>'}</div><div class="tcbar"><a data-act="tcmore">${loading === 'tc' ? '偷看中…' : ico('eye-fill') + ' 看他们继续聊'}</a><a data-act="tcav">换头像</a><a data-act="tcdel">删除这段</a></div></div>`;
   };
   P.addc = () => `<div class="app">${nb('添加联系人')}<div class="body form"><label>名字<input id="cn" placeholder="例如:妈妈 / 闺蜜小林"></label><label>人物设定(可选)<textarea id="cnote" placeholder="性格、与你的关系等,AI 会按这个扮演"></textarea></label><label>头像图片链接(可选)<input id="cav"></label><label>群成员(用逗号分隔;填了就是群聊,不用写自己)<input id="cmem" placeholder="例如:小林,阿哲,班长"></label><button data-act="savec">添加</button></div></div>`;
   const sk = (d) => `<svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
@@ -1289,7 +1295,7 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     else if (m.type === 'image') b = m.url ? `<img class="pic" data-act="zoom" src="${esc(m.url)}" title="${esc(m.text)}">` : `<div class="im" data-act="exp" title="点击展开/收起">${ico('photo', 'font-size:26px')}<p>${esc(m.text)}</p></div>`;
     else if (m.type === 'music') b = `<div class="ms" data-act="msong" data-kw="${esc(m.name + ' ' + (m.artist || ''))}"><i>♪</i><span><b>${esc(m.name)}</b><small>${esc(m.artist || '点击播放')}</small></span></div>`;
     else b = `<div class="bb">${m.quote ? `<q>${esc(m.quote.who)}: ${esc(m.quote.text)}</q>` : ''}${esc(m.text)}</div>`;
-    return `<div class="msg ${me ? 'me' : ''}" data-mid="${m.id || ''}">${av(me ? (meAv != null ? meAv : S.myAvatar || userAvatar()) : m.who ? (c && c.avatar) || '' : cavatar(c), who)}${m.who && !me ? `<div class="gw"><em data-act="at" data-n="${esc(m.who)}">${esc(m.who)}</em>${b}</div>` : b}</div>`;
+    return `<div class="msg ${me ? 'me' : ''}" data-mid="${m.id || ''}">${av(me ? (meAv != null ? meAv : S.myAvatar || userAvatar()) : m.who ? nameAv(m.who) || (c && !c.group && c.avatar) || '' : cavatar(c), who)}${m.who && !me ? `<div class="gw"><em data-act="at" data-n="${esc(m.who)}">${esc(m.who)}</em>${b}</div>` : b}</div>`;
   };
   // 最后一条是我发的时, 下面标一行状态: 小手机模式 = 已送达 / 已读(对方正在输入); 正文气泡模式 = 待发到正文 / 已发送
   const seenHtml = (cid) => { const l = chatOf(cid), m = l[l.length - 1]; return m && m.from === 'me' ? `<div class="seen">${isMain() ? (pendMain.length ? '待发到正文' : '已发送') : typing[cid] ? '已读' : '已送达'}</div>` : ''; };
@@ -1359,7 +1365,7 @@ ${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.t
     const posts = f.posts.map((p) => {
       const likers = (p.likers || []).concat(p.liked ? [userName()] : []);
       const cms = p.comments.map((c, i) => `<p data-act="pqr" data-id="${p.id}" data-i="${i}"><b>${esc(c.user)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}: ${esc(c.text)}${c.wait ? ' <i>(等待回复)</i>' : ''}</p>`).join('');
-      return `<div class="pq">${av(p.mine ? S.myAvatar || userAvatar() : p.author === charName() ? cavatar(contact('main')) : '', p.author)}<div><b class="pqn">${esc(p.author)}</b><p>${esc(p.content)}</p>${picHtml(p)}<div class="pqf"><small>${ago(p.ts)}${p.ghost ? ' · AI 代发' : ''}${p.mine ? '<a data-act="delp" data-id="' + p.id + '">删除</a>' : ''}</small>${o.menu === p.id ? `<div class="pqmn"><a data-act="like" data-id="${p.id}">${p.liked ? '取消' : '♡ 赞'}</a><a data-act="pqc" data-id="${p.id}">${ico('chat-bubble')} 评论</a></div>` : ''}<a class="pqd" data-act="pqm" data-id="${p.id}"><i></i><i></i></a></div>${likers.length || cms ? `<div class="pqbox">${likers.length ? `<p class="lk">♡ ${esc(likers.join(', '))}</p>` : ''}${cms}</div>` : ''}</div></div>`;
+      return `<div class="pq">${av(p.mine ? S.myAvatar || userAvatar() : nameAv(p.author), p.author)}<div><b class="pqn">${esc(p.author)}</b><p>${esc(p.content)}</p>${picHtml(p)}<div class="pqf"><small>${ago(p.ts)}${p.ghost ? ' · AI 代发' : ''}${p.mine ? '<a data-act="delp" data-id="' + p.id + '">删除</a>' : ''}</small>${o.menu === p.id ? `<div class="pqmn"><a data-act="like" data-id="${p.id}">${p.liked ? '取消' : '♡ 赞'}</a><a data-act="pqc" data-id="${p.id}">${ico('chat-bubble')} 评论</a></div>` : ''}<a class="pqd" data-act="pqm" data-id="${p.id}"><i></i><i></i></a></div>${likers.length || cms ? `<div class="pqbox">${likers.length ? `<p class="lk">♡ ${esc(likers.join(', '))}</p>` : ''}${cms}</div>` : ''}</div></div>`;
     }).join('');
     return `<div class="app soc pyq pyqv"><div class="pqnav"><a data-act="back">‹</a><span><a data-act="fmg" style="font-size:14px">管理</a><a data-act="refresh" class="${ld ? 'spin' : ''}">↻</a><a data-act="compose">${ico('camera-fill')}</a></span></div><div class="body"><div class="pcov" data-act="up" data-k="pyqCover" style="${S.pyqCover ? `background-image:url(&quot;${esc(S.pyqCover)}&quot;)` : ''}" title="点击更换封面"></div><div class="pme"><b>${esc(userName())}</b>${av(S.myAvatar || userAvatar(), userName())}</div>${waitHint(f)}${posts || `<p class="emp">${ld ? '正在刷新…' : '点右上角 ↻ 看看大家在发什么'}</p>`}</div></div>`;
   };
@@ -1451,8 +1457,8 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['role', 'person-2-fill #af52de', '人设与多人卡', '补充人设、说话风格、多人卡角色名单', `<p class="tip">当前角色:${esc(charName())}</p><label>补充人设 / 说话风格(只对这个角色生效,所有手机功能都会带上)<textarea data-persona rows="4" placeholder="例:说话冷淡简短,从不用表情包;叫我&quot;喂&quot;;不会主动转账;生气时只回句号">${esc(personaExtra())}</textarea></label>${stGroup() ? `<p class="wm2" style="text-align:left;margin:10px 0 0">当前是酒馆群聊,成员自动读取:${esc(cast().join('、'))}。主聊天就是群聊,每个成员也有单独的联系人。</p>` : `<label>多人卡:这张卡里的角色名(用逗号分隔;填 2 个以上,主聊天会变成群聊,每个角色另有单独的联系人)<input data-cast value="${esc(cast().join(','))}" placeholder="例如:沈砚,周屿,林晚"></label>`}`],
       ['chat', 'chat-bubble-2-fill #34c759', '聊天模式', '小手机模式 / 正文气泡模式、自动回复、聊天总结', `${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}${tg('autoSum', '智能总结聊天记录(每20条总结一次,5次后二次总结)')}`],
       ['noti', 'bell-fill #ff3b30', '通知与铃声', '提示音、震动、来电铃声', `${tg('sound', '新消息提示音')}${aud('tone', '消息提示音')}${tg('vib', '新消息和来电时震动(安卓手机浏览器;iPhone 不支持)')}<a class="upbtn" data-act="tonetest" data-k="vib">${ico('waveform')} 试一下震动</a><h4>来电</h4>${tg('callIn', 'TA 可以主动给我打电话(小手机模式;可接听或拒绝)')}${aud('ring', '来电铃声(响到接听或挂断)')}`],
-      ['ai', 'wand-stars #5856d6', 'AI 接口', '默认跟随酒馆当前 API;也可以单独指定接口', `${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${tg('aiStream', '手机请求使用流式(接口只支持流式时开启;遇到 not valid JSON 报错会自动开启)')}${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">${ico('arrow-clockwise')} 拉取模型列表</a>`],
-      ['soc', 'globe #32ade6', '社交平台', '朋友圈、小红书、X、购物', `${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}`],
+      ['ai', 'wand-stars #5856d6', 'AI 接口', '默认跟随酒馆当前 API;也可以单独指定接口', `${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${tg('aiStream', '手机请求使用流式(接口只支持流式时开启;遇到 not valid JSON 报错会自动开启)')}<label>自定义提示词 / 破限词(可选;手机的每一次请求都会放在最前面。只想用酒馆预设里的破限,开上面的"使用酒馆预设"就行)<textarea data-set="jb" rows="4" placeholder="留空则不加">${esc(S.jb || '')}</textarea></label>${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">${ico('arrow-clockwise')} 拉取模型列表</a>`],
+      ['soc', 'globe #32ade6', '社交平台', '朋友圈、小红书、X、购物', `${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}<label>小红书的自定义提示词(留空用默认;写你想要的内容方向和风格,刷新小红书时生效)<textarea data-set="pXhs" rows="3" placeholder="例:多发校园八卦和探店,语气夸张,少用 emoji">${esc(S.pXhs || '')}</textarea></label><label>X 的自定义提示词(留空用默认)<textarea data-set="pX" rows="3" placeholder="例:以游戏圈和同人圈的讨论为主">${esc(S.pX || '')}</textarea></label>${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}`],
       ['img', 'photo-fill #ff9500', '生图', '朋友圈 / X / 小红书配图:OpenAI 兼容接口或 NovelAI', imgRows],
       ['tts', 'mic-fill #00c7be', '语音', 'MiniMax / ElevenLabs 朗读语音消息', `${tg('ttsOn', '开启语音:点语音消息会朗读')}${tg('ttsAuto', '对方发来语音消息时自动播放')}${ttsRows}${f('ttsSpeed', el ? '语速(0.7~1.2)' : '语速(0.5~2)', '1', 'n')}<p class="tip">每个联系人可在聊天右上角 ··· 里单独设置音色</p><button data-act="ttstest" style="background:#5e5ce6">试听 TA 的声音</button>`],
       ['other', 'square-grid-2x2-fill #8e8e93', '其他', '偷看手机、一起听歌、日记、表情包线路、音乐接口', `${tg('peekMe', '允许 TA 偷看我的手机(备忘录、我发过的照片,剧情里 TA 有机会时能看到)')}${tg('listenTalk', '一起听歌时 TA 会对每首歌说句话(每首调用一次 API)')}${tg('diaryOn', '随机让 TA 写日记(偶尔自己写一篇备忘录)')}<label>表情包线路(图片裂了就换)<select data-set="cdn">${CDNS.map((c, i) => `<option value="${i}" ${+S.cdn === i ? 'selected' : ''}>线路${i + 1} · ${c.split('/')[2]}</option>`).join('')}</select></label><label>音乐接口(一行一个,按顺序尝试)<textarea data-set="musicApi" rows="4">${esc(S.musicApi.join('\n'))}</textarea></label>`],
@@ -1860,6 +1866,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     ttstest: () => { if (!S.ttsOn) return toast('先打开"开启语音"'); speak('你好呀,今天过得怎么样?', charName()); },
     wxtab: (d) => { top().tab = d.t; render(); },
     tchat: (d) => go({ p: 'tchat', k: d.k }),
+    tcav: () => { const o = top(), t = D.tchats[o.k]; if (!t) return; const set = (n) => pickImg(300, (u) => { const c = D.contacts.find((x) => x.id !== 'main' && !x.group && x.name === n); if (c) c.avatar = u; else { D.navs = D.navs || {}; D.navs[n] = u; } saveD(); render(); scanInline(); }, true); const ns = t.name.split('、'); if (ns.length > 1) pick('给谁换头像', ns.map((n) => ({ id: n, label: n })), '', (x) => set(x && x.id ? x.id : x)); else set(ns[0]); },
     tcdel: () => { delete D.tchats[top().k]; saveD(); back(); },
     tcmore: () => { const k = top().k, t = D.tchats[k]; if (!t) return; const ch = charName(); withLoad('tc', async () => {
       const out = await ai(`【${ch}的手机·微信私聊】现在不是写小说。这是「${ch}」和「${t.name}」之间的微信,${userName()}不在这个聊天里,是在偷看${ch}的手机。请根据人设、两人的关系和当前剧情,续写他们接下来的 2~6 条微信。每行一条,格式:发言人名字: [标签] 内容。可用标签 [文字] [表情] [语音] [图片] [转账]金额|备注 [位置]。只输出消息。`, `【聊天记录】\n${t.msgs.slice(-20).map((m) => m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')).join('\n') || '(暂无)'}`);
@@ -2222,7 +2229,10 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     list.forEach((it) => {
       const a = nameOf(it), b = toOf(it), set = run && run.set;
       // 用"A→B"写法开出来的 char↔NPC 对话, 后面不带箭头的消息视为发给 user 的, 另起一段
-      const fits = run && (b ? (set.has(a) && set.has(b)) || (set.size < 2 && (set.has(a) || set.has(b))) : (set.has(a) || set.size < 2) && !(run.arrow && ![...set].some(isMe)));
+      /* 不带箭头的消息一律当作"和 user 的聊天": 每个人各是一段(user 自己的消息跟着前面那个人)。
+         以前是"两个人先后出现就当他们在互相聊", 结果 char 和 NPC 先后各给 user 发消息时, 会被当成 char↔NPC 的聊天收进"TA 的聊天", user 这边只剩后半段 */
+      const nm = set ? [...set].filter((n) => !isMe(n)) : [];
+      const fits = run && (b ? (set.has(a) && set.has(b)) || (set.size < 2 && (set.has(a) || set.has(b))) : run.arrow ? [...set].some(isMe) && set.has(a) : isMe(a) ? nm.length <= 1 : nm.every((x) => x === a));
       if (!fits) { run = { set: new Set(), items: [], arrow: false }; runs.push(run); }
       run.set.add(a); if (b) { run.set.add(b); run.arrow = true; } run.items.push(it);
     });
@@ -2538,7 +2548,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #27', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #28', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -2737,10 +2747,16 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'27' || 0;
+  const BUILD = +'28' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的版本号); 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版。
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 28, date: '2026-12-09', items: [
+      '修复:正文里 TA 和别人先后给你发消息时,前半段被收进"TA 的聊天"、你这边只剩后半段(已经错位的,可以在 设置 → 数据与诊断 → 从正文重建)',
+      '头像统一:朋友圈、群聊里的发言人、"TA 的聊天"里的 NPC,都会用你在通讯录里给这个人设的头像;"TA 的聊天"里也能直接换头像',
+      '主屏的朋友圈图标收进微信了(微信底部的"朋友圈"),新动态的红点显示在微信图标上',
+      '可以自己写提示词:设置 → AI 接口 里的"自定义提示词 / 破限词";设置 → 社交平台 里小红书和 X 各有一个自定义提示词',
+    ] },
     { v: 27, date: '2026-12-08', items: [
       '新 App「天气」:填上你所在的城市,主屏显示实时天气和未来几天;TA 也会知道你那边的冷暖,在聊天和剧情里提醒你加衣、带伞',
       '小手机模式下,TA 每天会主动发一次微信关心天气(天气 App 里可以关;每天多调用一次 API)',
@@ -2837,7 +2853,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v27 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 v28 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }

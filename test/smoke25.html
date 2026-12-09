@@ -73,7 +73,7 @@ const pyq = () => (((D().feeds || {}).pyq || {}).posts || []);
 
     // 6. 手机里刷新朋友圈: AI 返回里带用户的点赞/评论/帖子 → 全部去掉
     gen = JSON.stringify({ posts: [{ author: '老王', content: '钓鱼去了', likers: ['阿哲', '小鱼'], comments: [{ user: '小鱼', text: '带我' }, { user: '阿哲', text: '收获如何' }] }, { author: '小鱼', content: '假冒我发的' }] });
-    click('[data-app=pyq]'); await sleep(100); click('[data-act=refresh]'); await sleep(4000);
+    click('.ic[data-app=wx]'); await sleep(100); click('.tab [data-app=pyq]'); await sleep(100); click('[data-act=refresh]'); await sleep(4000);
     const np = pyq().find((p) => p.content === '钓鱼去了');
     log('GEN feed: found=' + !!np + ' likers=' + JSON.stringify(np && np.likers) + ' cms=' + JSON.stringify(np && np.comments.map((c) => c.user)) + ' fakeMine=' + pyq().some((p) => p.content === '假冒我发的') + ' top=' + pyq()[0].content);
 
