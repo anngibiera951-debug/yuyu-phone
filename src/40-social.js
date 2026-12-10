@@ -1,11 +1,14 @@
   /* ---------- 社交平台 ---------- */
   const SOC = {
     xhs: { name: '小红书', style: '种草/日常分享/吐槽/八卦吃瓜,标题党,多用 emoji 和话题标签,语气活泼', n: 6 },
-    weibo: { name: '微博' },   // 微博 App 已下线: 正文里写成【微博】的内容仍会渲染, 并归到小红书的信息流
+    weibo: { name: '微博', style: '微博:明星八卦、社会热点、吃瓜爆料、追星超话、营销号搬运、路人吐槽和玩梗,网感强,话题写成 #话题#', n: 6 },
     x: { name: 'X', style: 'X(推特)推文,简短随性,正文用英文写,带 #hashtag', n: 7 },
     pyq: { name: '朋友圈', style: '微信朋友圈:发布者只能是主角本人以及双方认识的熟人,author 用真实名字或备注名而不是网名;内容是生活动态、照片配文;点赞和评论的也都是熟人', n: 5 },
   };
-  const feed = (app) => { if (app === 'weibo') app = 'xhs'; return D.feeds[app] || (D.feeds[app] = { posts: [] }); };
+  const feed = (app) => D.feeds[app] || (D.feeds[app] = { posts: [] });
+  const pKey = (app) => ({ x: 'pX', xhs: 'pXhs', weibo: 'pWb' })[app];   // 各平台的自定义提示词存在哪个设置里
+  const heatS = (n) => (n >= 1e4 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1) + '万' : String(n || 0));
+  const inTopic = (p, t) => p.topic === t || (p.tags || []).some((x) => String(x).replace(/#/g, '') === t);
   const normCmt = (c) => ({ user: String(c.user || '网友'), text: String(c.text || ''), zh: String(c.zh || ''), to: String(c.to || '') });
   /* 帖子配图: 一条帖子可以有多张。pics = 每张的中文描述, prm = 每张的英文生图提示词, urls = 已生成的图片地址(和 pics 按位置对应, 没生成的是空串)。
      pic / img / imgUrl 是第一张, 给只认单张图的旧代码和旧数据用 */
@@ -31,15 +34,16 @@
   let loading = '';
   async function withLoad(key, f) { if (loading) return; loading = key; render(); try { await f(); } catch (e) { if (e !== CANCEL) toast(e.message || String(e)); } loading = ''; render(); }
   const adultX = () => '这里的 X 以成人向内容为主(七成以上):福利姬/约拍账号、深夜发言、擦边自拍配文、性话题吐槽、评论区调情和开黄腔,可以直白。硬性要求:涉及的所有人物都必须是成年人,不得涉及未成年人或在校学生,设定里未成年的角色不得出现在这类帖子里';
-  const genFeed = (app) => withLoad(app, async () => {
+  // topic: 只有微博用 —— 点开一条热搜时, 生成这个词条下面的讨论
+  const genFeed = (app, topic) => withLoad(app, async () => {
     const s = SOC[app], f = feed(app), pend = pendingOf(f).slice(0, 6), dref = D;
     const canImg = imgOn();
     const pendTxt = pend.map((p, i) => `#${i + 1} 作者:${p.author}${p.mine ? `(就是${userName()}本人)` : ''}\n正文:${p.content}\n已有评论:\n${p.comments.slice(-8).map((c) => `${c.user}${c.to ? ' 回复 ' + c.to : ''}: ${c.text}`).join('\n') || '(无)'}`).join('\n\n');
-    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${s.n} 条新帖子。发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${String(S[app === 'x' ? 'pX' : 'pXhs'] || '').trim() && app !== 'pyq' ? String(S[app === 'x' ? 'pX' : 'pXhs']).trim() + '。' + ADULT : s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
+    const sys = `【社交平台模拟】现在不是写小说。请根据当前世界观、人设与剧情进展,生成「${s.name}」上 ${topic ? 5 : s.n} 条新帖子。${topic ? `这些帖子全部是在讨论微博热搜词条「#${topic}#」的(当事人、营销号、吃瓜路人、粉丝等,态度各不相同),每条的 tags 里都带上这个词条。` : ''}发帖人可以是「${charName()}」(${app === 'pyq' ? '用本名' : '用符合其性格的网名'})、剧情中的其他角色或路人;风格:${String(S[pKey(app)] || '').trim() ? String(S[pKey(app)]).trim() + '。' + ADULT : s.style}${app === 'x' && S.xAdult ? ';' + adultX() : ''}。内容应与剧情世界相关,可以有人讨论最近发生的事。${memoHint(app, feedMemo(app, 8))}
 ${noMeHint()}
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
-${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]}
-帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线)"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
+${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]${app === 'weibo' && !topic ? ',"hot":[热搜]' : ''}}
+${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)","heat":热度数字(几十万到几千万),"tag":"爆、沸、热、新 之一,或空字符串"},一共 10 条,按热度从高到低。这是这个世界里此刻的微博热搜榜:娱乐八卦、社会新闻、生活话题混着来;其中 1~3 条和最近的剧情或剧情里的人物有关(他们不是公众人物时,写成路人视角的同城、校园或行业话题),posts 里也要有帖子在聊榜上的词条\n' : ''}帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线)"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
 配图 pics:像真人发${s.name}那样,一条帖子 0~${imgMaxN()} 张,多数 1~3 张,纯文字的帖子写空数组 [];多张时是同一件事的几张不同照片(不同角度、不同对象、细节特写);数组里每个元素只描述一张独立的照片,不要把几张写进同一个元素,也不要写成拼图、九宫格
 评论 = {"user":"${app === 'pyq' ? '名字' : '网名'}","text":"内容","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}${app === 'x' ? '\nX 的帖子和评论正文用英文写,帖子也多加一个字段 "zh":"中文翻译"' : ''}`;
     const j = await aiJSON(sys, `请生成${s.name}的最新内容。`);
@@ -47,6 +51,11 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     let posts = (Array.isArray(j) ? j : j.posts || []).map(normPost).map(noMe).filter((p) => p.content || p.title);
     // 一批里排在前面的算更新的(朋友圈新的在上、先发的在下)
     { const t0 = Date.now(); posts.forEach((p, i) => { p.ts = t0 - i; }); }
+    if (topic) posts.forEach((p) => { p.topic = topic; if (!inTopic({ tags: p.tags }, topic)) p.tags.unshift(topic); });
+    if (app === 'weibo' && !topic && Array.isArray(j.hot) && j.hot.length) {
+      const list = j.hot.map((h) => ({ title: String((h && h.title) || (typeof h === 'string' ? h : '')).replace(/#/g, '').trim().slice(0, 24), heat: Math.max(0, parseInt(h && h.heat, 10) || 0), tag: String((h && h.tag) || '').trim().slice(0, 1) })).filter((h) => h.title).slice(0, 10);
+      if (list.length) f.hot = { ts: Date.now(), list };
+    }
     // AI 替我发的帖: 允许时标成"我的"并注明代发(可删除); 不允许时即使模型硬写了也丢掉
     if (S.aiPost) posts.forEach((p) => { if (isMe(p.author)) { p.mine = true; p.ghost = true; p.author = userName(); } });
     else posts = posts.filter((p) => !isMe(p.author));
@@ -59,7 +68,7 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
       socNotice(app, p, cms, lks);
     });
     if (!posts.length && !pend.length) throw new Error('没有生成出帖子,请重试');
-    f.posts = posts.concat(f.posts).slice(0, 40);
+    f.posts = posts.concat(f.posts).slice(0, app === 'weibo' ? 60 : 40);
     saveD();
     if (canImg && S.imgAuto) setTimeout(async () => { for (const p of posts.slice(0, 3)) if (p.img || p.pic) await postImg(p); }, 50);
   });

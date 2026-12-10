@@ -1,0 +1,80 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他刷着微博。</p><p>【微博】吃瓜bot:听说今晚有大瓜<br>【微博】路人甲→吃瓜bot:蹲</p><p>【小红书】HuoXu:今天的跟拍</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v30 冒烟测试: 微博 + 热搜; 提醒事项 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'main', seenBuild: 999, pWb: '多写娱乐圈', _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', lastSys = '';
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c30', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { try { lastSys = JSON.stringify(a); } catch (e) { lastSys = String(a); } return gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const F = (k) => ((vars.myphone.feeds[k] || {}).posts || []).map((p) => p.author + ':' + p.content + ' [' + p.comments.map((c) => c.user + ':' + c.text).join('|') + ']');
+    log('IMPORT weibo=' + JSON.stringify(F('weibo')) + ' xhs=' + JSON.stringify(F('xhs')));
+    log('CARD ' + [...document.querySelectorAll('.mp-c')].map((c) => c.dataset.app + '/cm=' + c.querySelectorAll('.mp-cm').length).join(' '));
+    // 微博 + 热搜
+    log('HOME icon=' + click('.ic[data-app=weibo]')); await sleep(80);
+    log('WEIBO page=' + !!q('.app.weibo') + ' hotCard=' + !!q('.hot') + ' rows=' + qa('.hot .hr').length + ' tw=' + qa('.tw').length);
+    gen = JSON.stringify({ posts: [{ author: '娱乐扒一扒', content: '某顶流深夜现身医院', tags: ['顶流深夜就医'], likes: 300, comments: [{ user: '路人', text: '保重' }] }, { author: '同城小喇叭', content: '梧桐路新开了家咖啡店', likes: 12 }], hot: [{ title: '顶流深夜就医', heat: 23456789, tag: '爆' }, { title: '#梧桐路咖啡店#', heat: 876543, tag: '新' }, '只有标题的词条', { title: '四', heat: 4000 }, { title: '五', heat: 3000 }, { title: '六', heat: 2000 }, { title: '七', heat: 1000 }] });
+    click('[data-act=refresh]'); await sleep(2500);
+    log('HOT rows=' + qa('.hot .hr').length + ' first=' + q('.hot .hr').textContent + ' saved=' + vars.myphone.feeds.weibo.hot.list.length + ' title2=' + vars.myphone.feeds.weibo.hot.list[1].title + ' tw=' + qa('.tw').length);
+    log('PROMPT custom=' + /多写娱乐圈/.test(lastSys) + ' adult=' + /成年/.test(lastSys) + ' hotFmt=' + /热搜 = /.test(lastSys));
+    click('[data-act=hotall]'); await sleep(60); log('HOT all rows=' + qa('.hot .hr').length);
+    // 点一条已经有帖子的热搜: 不调 API
+    lastSys = ''; click('.hot .hr[data-i="0"]'); await sleep(600);
+    log('TOPIC has posts: head=' + q('.hth b').textContent + ' tw=' + qa('.tw').length + ' apiCalled=' + !!lastSys);
+    click('[data-act=back]'); await sleep(60);
+    // 点一条还没帖子的热搜: 生成这个词条下的讨论
+    gen = JSON.stringify({ posts: [{ author: '店长本人', content: '谢谢大家捧场', likes: 5 }, { author: '探店的阿梨', content: '拿铁不错', likes: 9 }], hot: [{ title: '不该覆盖', heat: 1 }] });
+    click('.hot .hr[data-i="1"]'); await sleep(2500);
+    log('TOPIC gen: head=' + q('.hth b').textContent + ' tw=' + qa('.tw').length + ' topicPrompt=' + /梧桐路咖啡店/.test(lastSys) + ' noHotFmt=' + !/热搜 = /.test(lastSys) + ' hotKept=' + (vars.myphone.feeds.weibo.hot.list[0].title === '顶流深夜就医') + ' tags=' + JSON.stringify(vars.myphone.feeds.weibo.posts[0].tags));
+    click('.tw'); await sleep(80); log('POST open=' + !!q('.app.det.weibo')); await home();
+    log('XHS untouched n=' + F('xhs').length);
+    // 提醒事项
+    click('.ic[data-app=memo]'); await sleep(80);
+    log('MEMO remBox=' + !!q('[data-act=remadd]'));
+    const p2 = (n) => String(n).padStart(2, '0'), dl = (t) => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+    click('[data-act=remadd]'); await sleep(60);
+    q('#sf0').value = '交报告'; q('#sf1').value = dl(Date.now() + 5 * 3600000); click('[data-act=sheetok]'); await sleep(700);
+    log('REM add: n=' + (vars.myphone.rems || []).length + ' done=' + vars.myphone.rems[0].done + ' row=' + qa('.row b').map((e) => e.textContent).join(',') + ' inject=' + /提醒事项[\s\S]*交报告/.test(inj.myphone_sync || ''));
+    // 已经到点的: 立刻响
+    click('[data-act=remadd]'); await sleep(60);
+    q('#sf0').value = '吃药'; q('#sf1').value = dl(Date.now() - 120000); click('[data-act=sheetok]'); await sleep(700);
+    const r2 = vars.myphone.rems.find((r) => r.text === '吃药');
+    log('REM due: done=' + r2.done + ' toast=' + toasts.filter((t) => /吃药/.test(t)).length + ' rowDone=' + !!q('.row.rdone') + ' injectGone=' + !/吃药/.test(inj.myphone_sync || ''));
+    // 到点后等定时器(20 秒一次)
+    click('[data-act=remadd]'); await sleep(60);
+    q('#sf0').value = '开会'; q('#sf1').value = dl(Date.now() + 120000); click('[data-act=sheetok]'); await sleep(700);
+    log('REM timer before: done=' + vars.myphone.rems.find((r) => r.text === '开会').done);
+    await sleep(145000);
+    log('REM timer after: done=' + vars.myphone.rems.find((r) => r.text === '开会').done + ' toast=' + toasts.filter((t) => /开会/.test(t)).length);
+    const n0 = vars.myphone.rems.length; click('[data-act=remdel]'); await sleep(900); log('REM del ' + n0 + '->' + vars.myphone.rems.length);
+    await home(); click('.ic[data-app=cal]'); await sleep(80); log('CAL remBox=' + !!q('[data-act=remadd]'));
+    // 自定义时间下设提醒: 填的是手机时间
+    await home(); click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=time]'); await sleep(60); click('[data-act=clkcus]'); await sleep(60);
+    q('#clkv').value = '2019-02-14T08:05'; click('[data-act=clkset]'); await sleep(500); await home();
+    click('.ic[data-app=memo]'); await sleep(80); click('[data-act=remadd]'); await sleep(60);
+    const def = q('#sf1').value; q('#sf0').value = '情人节订花'; q('#sf1').value = '2019-02-14T10:05'; click('[data-act=sheetok]'); await sleep(700);
+    const r3 = vars.myphone.rems.find((r) => r.text === '情人节订花');
+    log('REM custom clock: default=' + def + ' inMin=' + Math.round((r3.at - Date.now()) / 60000) + ' shown=' + qa('.row p').map((e) => e.textContent).filter((t) => /今天 10:05/.test(t)).length);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

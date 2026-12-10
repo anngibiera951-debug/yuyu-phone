@@ -148,7 +148,54 @@
   };
   G.wea = svg('<circle cx="18" cy="18" r="7.500" fill="#ffd60a"/><path d="M15 38a8 8 0 0 1 1.200-15.900A10 10 0 0 1 35.500 25 6.500 6.500 0 0 1 35 38z" fill="#fff"/>');
   G.pomo = svg('<circle cx="24" cy="27" r="14" fill="#fff"/><path d="M24 18v9l6 4" fill="none" stroke="#ff5a4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 8h10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>');
+  G.wb = svg('<path d="M25.500 5c.8 7.500 9.500 11 9.500 21.500a11 11 0 0 1-22 0c0-5.500 3.200-9 5.300-12.300.9 3.200 2.300 4.900 4.400 5.900-.3-5.600.300-10.300 2.800-15.100z" fill="#fff"/>');
+  /* ---------- 提醒事项 ----------
+     D.rems = [{ id, text, at(现实时间戳), done }]。填的是手机时间, 存的时候减掉手机时间和现实的差值。
+     到点: 手机响一下 + 通知; 再让 TA 来提醒一句(小手机模式调一次 API 发微信, 正文模式是在下一次正文里带一句提示) */
+  const p2d = (n) => String(n).padStart(2, '0');
+  function remFmt(at) { const d = new Date(at + clkOff()), n = pnow(); return (d.toDateString() === n.toDateString() ? '今天' : `${d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '年' : ''}${d.getMonth() + 1}月${d.getDate()}日`) + ` ${p2d(d.getHours())}:${p2d(d.getMinutes())}`; }
+  function remHtml() {
+    const l = ((D && D.rems) || []).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.done ? b.at - a.at : a.at - b.at));
+    return `<div class="remh">提醒事项<a data-act="remadd">＋ 新提醒</a></div>${l.map((r) => `<div class="row ${r.done ? 'rdone' : ''}"><div><b>${esc(r.text)}</b><p>⏰ ${remFmt(r.at)}${r.done ? ' · 已提醒' : ''}</p></div><small data-act="remdel" data-id="${r.id}">删除</small></div>`).join('') || '<p class="emp" style="padding:14px 0">设一个提醒,到点手机会响</p>'}<label class="tg" style="margin:10px 12px 0">到点时让 ${esc(charName())} 也来提醒我<input type="checkbox" data-set="remTalk" ${S.remTalk !== false ? 'checked' : ''}><i></i></label>`;
+  }
+  function remText() {
+    try {
+      if (!D || S.remTalk === false) return '';
+      const now = Date.now(), l = (D.rems || []).filter((r) => !r.done && r.at - now < 48 * 3600000).sort((a, b) => a.at - b.at).slice(0, 5);
+      if (!l.length) return '';
+      return `〔${userName()}手机里的提醒事项(${userName()}跟${charName()}提过,${charName()}记得;快到时间时可以自然地提一句,不用每次都说)〕\n${l.map((r) => `- ${remFmt(r.at)} ${r.text}`).join('\n')}`;
+    } catch (e) { return ''; }
+  }
+  function remCheck() {
+    try {
+      if (!D || !Array.isArray(D.rems) || focusOn()) return;
+      const now = Date.now(), due = D.rems.filter((r) => !r.done && r.at <= now);
+      if (!due.length) return;
+      due.forEach((r) => { r.done = true; });
+      D.rems = D.rems.filter((r) => !r.done || now - r.at < 30 * 864e5).slice(-60);
+      saveD(); syncInject();
+      ping(true); toast('⏰ 提醒:' + due.map((r) => r.text).join('、')); notify('提醒: ' + due[0].text, '', null, 'memo'); render();
+      const fresh = due.filter((r) => now - r.at < 3 * 3600000);   // 过了很久才补响的(比如一直没开酒馆), 就不让 TA 再来说了
+      if (!fresh.length || S.remTalk === false) return;
+      const what = fresh.map((r) => `"${r.text}"`).join('、');
+      if (isMain()) nudge('main', `${userName()}手机上设的提醒到点了:${what}。${charName()}知道这件事,可以在接下来的正文里自然地提醒或催一下`);
+      else if (S.api && !busy && !Object.values(typing).some(Boolean) && !doc.body.dataset.generating) reply(soloId(), 0, null, `【提醒】${userName()}之前在手机里设了提醒:${what},现在时间到了。请主动给${userName()}发一两条微信提醒或催一下这件事,语气符合人设和你们现在的关系,不要像闹钟播报。`);
+    } catch (e) { console.warn('[小手机] 提醒出错', e); }
+  }
   Object.assign(A, {
+    remadd: () => {
+      const d = new Date(pnow().getTime() + 3600000);
+      sheet = `<h3>新提醒</h3><input id="sf0" placeholder="提醒我做什么" maxlength="60"><input id="sf1" type="datetime-local" value="${d.getFullYear()}-${p2d(d.getMonth() + 1)}-${p2d(d.getDate())}T${p2d(d.getHours())}:${p2d(d.getMinutes())}"><div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`;
+      askCb = (text, when) => {
+        const t = new Date(when).getTime();
+        if (!text) return toast('写一下要提醒什么');
+        if (isNaN(t)) return toast('选一个提醒的时间');
+        D.rems = (D.rems || []).concat({ id: uid(), text: text.slice(0, 60), at: t - clkOff(), done: false });
+        saveD(); syncInject(); remCheck();
+      };
+      render(); const e = view.querySelector('#sf0'); if (e) e.focus();
+    },
+    remdel: (d) => { D.rems = (D.rems || []).filter((r) => r.id !== d.id); saveD(); syncInject(); render(); },
     wxgo: async () => { const e = view.querySelector('#wci'), v = e ? e.value.trim() : String(S.wCity || ''); if (!v) { S.wCity = ''; S.wx = null; saveS(); syncInject(); return render(); } if (v !== S.wCity) { S.wCity = v; saveS(); } await wxFetch(true); },
     pomomin: (d) => { const o = top(), t = view.querySelector('#pmt'); o.min = +d.n; if (t) o.task = t.value; render(); },
     pomostart: () => {
@@ -159,5 +206,7 @@
   });
   // 每分钟: 天气过期了就更新(页面在前台时), 顺便看今天的天气关心发了没有
   const lifeIv = win.setInterval(() => { try { if (doc.visibilityState !== 'hidden' && S.wCity && !focusOn()) { const w = wxNow(); if (!w || Date.now() - w.ts > 3600000) wxFetch(); else wxDaily(); } } catch (e) { /* */ } }, 60000);
-  window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); focusClose(); });
+  const remIv = win.setInterval(remCheck, 20000);
+  setTimeout(remCheck, 4000);
+  window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);

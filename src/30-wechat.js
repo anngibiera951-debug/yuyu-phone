@@ -29,7 +29,7 @@
     const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
     // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
     const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
-    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText()).filter(Boolean);
+    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText(), remText()).filter(Boolean);
     put('myphone_sync', 2, body.length ? `[${userName()}手机里的内容(微信记录等),这些事已经发生,剧情需与之保持一致]\n${body.join('\n\n')}` : '');
   }
   // 允许 TA 偷看我的手机时, 把备忘录和我发过的照片告诉正文的 AI(不额外调用 API, 随正文一起带上)

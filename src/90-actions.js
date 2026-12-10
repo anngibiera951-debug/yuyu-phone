@@ -360,7 +360,9 @@
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
-    refresh: () => genFeed(top().app),
+    refresh: () => genFeed(top().app, top().p === 'hot' ? top().t : ''),
+    hot: (d) => { const f = feed('weibo'), h = ((f.hot || {}).list || [])[+d.i]; if (!h) return; go({ p: 'hot', app: 'weibo', t: h.title }); if (!f.posts.some((p) => inTopic(p, h.title))) genFeed('weibo', h.title); },
+    hotall: () => { const o = top(); o.all = !o.all; render(); },
     post: (d) => go({ p: 'post', app: top().app, id: d.id }),
     like: (d) => { const p = feed(top().app).posts.find((x) => x.id === d.id); if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; saveD(); render(); } },
     compose: () => go({ p: 'compose', app: top().app }),

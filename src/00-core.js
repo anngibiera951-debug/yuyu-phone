@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:29 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:30 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -143,7 +143,7 @@
      dHold  = 正在查本机备份, 这期间先不往回写, 免得把空白数据盖到真数据上 */
   let dChat = '', dFresh = false, dHold = false;
   // 手机里有没有实际内容(聊过天、有帖子、加过联系人)
-  const dHas = (d) => !!d && ((d.contacts || []).length > 1 || Object.keys(d.chats || {}).some((k) => (d.chats[k] || []).length) || Object.keys(d.feeds || {}).some((k) => ((d.feeds[k] || {}).posts || []).length) || (d.memos || []).length > 0);
+  const dHas = (d) => !!d && ((d.contacts || []).length > 1 || Object.keys(d.chats || {}).some((k) => (d.chats[k] || []).length) || Object.keys(d.feeds || {}).some((k) => ((d.feeds[k] || {}).posts || []).length) || (d.memos || []).length > 0 || (d.rems || []).length > 0);
   function loadD() {
     let d = null;
     try { d = fn('getVariables')({ type: 'chat' }).myphone; } catch (e) { /* */ }

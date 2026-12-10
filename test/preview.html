@@ -4,7 +4,7 @@ body{margin:0;background:#1f2430;font:15px/1.7 -apple-system,"PingFang SC","Micr
 </style></head><body><div id="chat"></div>
 <script>
 /* 各个页面的预览(给截图和功能介绍图用): 假酒馆环境 + 一份示例数据。
-   ?go=home|wx|chat|group|pyq|fmg|xhs|news|crop|set|inline|wea|pomo|focus   &color = 彩色图标   &sec=look = 设置分区 */
+   ?go=home|wx|chat|group|pyq|fmg|xhs|weibo|hot|memo|rem|cal|news|crop|set|inline|wea|pomo|focus   &color = 彩色图标   &sec=look = 设置分区 */
 window.toastr = { info() {} };
 localStorage.clear();
 const Q = new URLSearchParams(location.search), GO = Q.get('go') || 'home';
@@ -26,7 +26,7 @@ const vars = { myphone: { memos: [], balance: 5200, bills: [], v: 25,
     { id: 'p3', author: '阿哲', title: '', content: '加班到现在,还好有人给我留了灯。', tags: [], emoji: '🌙', likes: 0, likers: ['林晚', '老周'], pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{ user: '林晚', text: '又撒狗粮', zh: '', to: '' }, { user: '阿哲', text: '羡慕就直说', zh: '', to: '林晚' }], zh: '', ts: now - 12 * 60000, src: 6 },
     { id: 'p2', author: '林晚', title: '', content: '周六的展终于抢到票了!', tags: [], emoji: '🎫', likes: 0, likers: ['阿哲'], pics: ['展览海报'], prm: [], pic: '展览海报', img: '', imgUrl: '', comments: [{ user: '老周', text: '带我一个', zh: '', to: '' }], zh: '', ts: now - 3 * 3600000 },
     { id: 'p1', author: '小鱼', mine: true, title: '', content: '今天的晚霞。', tags: [], emoji: '🌇', likes: 0, likers: ['阿哲', '林晚'], pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{ user: '阿哲', text: '下次一起看', zh: '', to: '' }], zh: '', ts: now - 26 * 3600000 },
-  ] }, xhs: { posts: [] } } } };
+  ] }, xhs: { posts: [] }, weibo: { hot: { ts: now - 4 * 60000, list: [{ title: '顶流深夜现身医院', heat: 23456789, tag: '爆' }, { title: '梧桐路新开的咖啡店', heat: 8765432, tag: '沸' }, { title: '周六美术馆特展一票难求', heat: 5120000, tag: '热' }, { title: '打工人加班图鉴', heat: 3340000, tag: '' }, { title: '今年初雪预报', heat: 2210000, tag: '新' }, { title: '地铁十号线延误', heat: 980000, tag: '' }] }, posts: [{ id: 'w1', author: '娱乐扒一扒', title: '', content: '有网友拍到某顶流凌晨一点出现在市一院急诊,工作室暂未回应。', tags: ["顶流深夜现身医院"], emoji: '📝', likes: 32000, pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{"user":"路人","text":"保重身体","zh":"","to":""}], zh: '', ts: now - 6 * 60000, topic: '顶流深夜现身医院' }, { id: 'w2', author: '同城小喇叭', title: '', content: '梧桐路那家新开的咖啡店排队排到街角了,有人去过吗?', tags: ["梧桐路新开的咖啡店"], emoji: '📝', likes: 860, pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [], zh: '', ts: now - 25 * 60000 }, { id: 'w3', author: '阿哲今天不加班', title: '', content: '加班到现在,楼下便利店的关东煮救我一命。', tags: [], emoji: '📝', likes: 47, pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{"user":"林晚","text":"又加班","zh":"","to":""}], zh: '', ts: now - 90 * 60000 }] } }, rems: [{ id: 'r1', text: '交季度报告', at: now + 3 * 3600000, done: false }, { id: 'r2', text: '给妈妈打电话', at: now + 27 * 3600000, done: false }, { id: 'r3', text: '吃药', at: now - 3600000, done: true }] } };
 const chat = [
   { mes: '电梯门合上的时候,他才想起来还没回消息。\n【微信】阿哲:刚出公司,在等电梯\n【微信】阿哲:[位置]静安路88号梧桐苑3栋|上海市静安区\n【微信】阿哲:[转账]52|奶茶钱\n他把手机塞回口袋,往地铁口走。', name: '阿哲', is_user: false },
   { mes: '晚上十一点,楼道里的灯还亮着。\n【朋友圈】阿哲:加班到现在,还好有人给我留了灯。\n【朋友圈】林晚→阿哲:又撒狗粮', name: '阿哲', is_user: false },
@@ -51,7 +51,7 @@ HTMLInputElement.prototype.click = function () {
 <script>
 setTimeout(async () => {
   const r = document.getElementById('myphone-host').shadowRoot, c = (s) => { const e = r.querySelector(s); if (e) e.click(); return !!e; }, w = (ms) => new Promise((x) => setTimeout(x, ms));
-  const steps = { wx: ['[data-app=wx]'], chat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], group: ['[data-app=wx]', '[data-act=chat][data-cid=g1]'], pyq: ['[data-app=pyq]'], fmg: ['[data-app=pyq]', '[data-act=fmg]', '[data-act=mgopen][data-id=p3]', '[data-act=mgsel][data-id=p2]'], xhs: ['[data-app=xhs]'], wea: ['.ic[data-app=wea]'], pomo: ['.ic[data-app=pomo]'], focus: ['.ic[data-app=pomo]', '[data-act=pomostart]'],
+  const steps = { wx: ['[data-app=wx]'], chat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], group: ['[data-app=wx]', '[data-act=chat][data-cid=g1]'], pyq: ['[data-app=pyq]'], fmg: ['[data-app=pyq]', '[data-act=fmg]', '[data-act=mgopen][data-id=p3]', '[data-act=mgsel][data-id=p2]'], xhs: ['[data-app=xhs]'], weibo: ['.ic[data-app=weibo]'], hot: ['.ic[data-app=weibo]', '.hot .hr[data-i="0"]'], memo: ['.ic[data-app=memo]'], rem: ['.ic[data-app=memo]', '[data-act=remadd]'], cal: ['.ic[data-app=cal]'], wea: ['.ic[data-app=wea]'], pomo: ['.ic[data-app=pomo]'], focus: ['.ic[data-app=pomo]', '[data-act=pomostart]'],
     set: ['[data-app=set]'].concat(Q.get('sec') ? ['[data-act=setsec][data-s=' + Q.get('sec') + ']'] : []), crop: ['[data-app=set]', '[data-act=setsec][data-s=me]', '[data-act=up][data-k=myAvatar]'] }[GO] || [];
   for (const s of steps) { c(s); await w(120); }
 }, 700);
