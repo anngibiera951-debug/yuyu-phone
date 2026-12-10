@@ -101,7 +101,7 @@
   };
   P.cal = (o) => {
     const cs = cast(), pw = cs.length > 1 ? (cs.includes(o.pw) ? o.pw : cs[0]) : '';
-    const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = new Date(y, m, now.getDate());
+    const now = pnow(), y = now.getFullYear(), m = now.getMonth(), today = new Date(y, m, now.getDate());
     const marks = new Set(D.days.map((d) => { const t = new Date(d.date); return t.getMonth() === m ? t.getDate() : 0; }));
     let cells = '<i></i>'.repeat(new Date(y, m, 1).getDay());
     for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) cells += `<i class="${d === now.getDate() ? 'td' : ''} ${marks.has(d) ? 'mk' : ''}">${d}</i>`;
@@ -115,5 +115,5 @@
     const ords = (D.orders || []).map((x) => `<div class="row"><i class="gi">${esc(x.emoji)}</i><div><b>${esc(x.name)}</b><p>${esc(x.plat)} · ${{ self: '自己买的', gift: '送给' + esc(charName()), ask: '请 ' + esc(charName()) + ' 代付', got: esc(charName()) + ' 送我的' }[x.kind] || ''} · ${new Date(x.ts).toLocaleString()}</p></div><small>¥${money(x.price)}</small></div>`).join('') || '<p class="emp">还没有订单</p>';
     return `<div class="app shop">${nb('外卖 · 购物')}<div class="body"><div class="srch"><input id="shq" placeholder="奶茶 / 鲜花 / 礼物 / ${S.shopAdult ? '情趣内衣' : '零食'}…" value="${esc(o.q || '')}" enterkeyhint="search"><a data-act="shopgo">${ld ? '搜索中…' : '搜索'}</a></div><div class="ptab"><a data-act="shoptab" data-t="res" class="${tab === 'res' ? 'on' : ''}">商品</a><a data-act="shoptab" data-t="ord" class="${tab === 'ord' ? 'on' : ''}">我的订单</a></div>${tab === 'ord' ? ords : D.shop.length ? `<div class="sgd">${D.shop.map(card).join('')}</div>` : `<p class="emp">${ld ? '搜索中…' : '搜一下,看看有什么'}</p>`}</div></div>`;
   };
-  P.lock = () => `<div class="home lock" data-act="unlock"><div class="wd"><p>${dayStr(new Date())}</p><h1>${hm()}</h1></div><div class="nts">${notes.slice(0, 4).map((n) => `<div class="nt1" data-act="${n.app ? 'open' : 'chat'}" data-app="${n.app || ''}" data-cid="${n.cid}"><b>${ico(n.app ? 'compass-fill' : 'chat-bubble-fill')} ${esc(n.name)}</b><p>${esc(n.text)}</p></div>`).join('')}</div><p class="ul">轻点解锁</p><p class="wm">${WM}</p></div>`;
+  P.lock = () => `<div class="home lock" data-act="unlock"><div class="wd"><p>${dayStr(pnow())}</p><h1>${hm()}</h1></div><div class="nts">${notes.slice(0, 4).map((n) => `<div class="nt1" data-act="${n.app ? 'open' : 'chat'}" data-app="${n.app || ''}" data-cid="${n.cid}"><b>${ico(n.app ? 'compass-fill' : 'chat-bubble-fill')} ${esc(n.name)}</b><p>${esc(n.text)}</p></div>`).join('')}</div><p class="ul">轻点解锁</p><p class="wm">${WM}</p></div>`;
 

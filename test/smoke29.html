@@ -1,0 +1,52 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他刷着手机。</p><p>【小红书】HuoXu:今天的跟拍<br>【小红书】碳酸气泡水:哟哟哟还专属不外借<br>【小红书】HuoXu→碳酸气泡水:少打听</p><p>他又切到另一个软件。</p><p>【X】night_owl:what a day || 真是漫长的一天<br>【X】moon→night_owl:same here || 我也是</p><p>【朋友圈】阿哲:加班<br>【朋友圈】林晚→阿哲:辛苦<br>【朋友圈】林晚:我也加班</p></div></div>
+<div class="mes" mesid="2" is_user="false"><div class="mes_text"><p>过了一会儿。</p><p>【小红书】路人乙→HuoXu:蹲一个后续</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v29 冒烟测试: 帖子和评论合成一张卡片、评论进手机挂在帖子下面; 自定义手机时间 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+window.toastr = { info() {} };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'main', seenBuild: 999, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c29', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const d = vars.myphone, F = (k) => ((d.feeds[k] || {}).posts || []).map((p) => p.author + ':' + p.content + (p.zh ? '(' + p.zh + ')' : '') + ' [' + p.comments.map((c) => c.user + (c.to ? '>' + c.to : '') + ':' + c.text + (c.zh ? '(' + c.zh + ')' : '')).join(' | ') + ']');
+    log('XHS ' + JSON.stringify(F('xhs')));
+    log('X ' + JSON.stringify(F('x')));
+    log('PYQ ' + JSON.stringify(F('pyq')));
+    const cards = (i) => [...document.querySelectorAll('.mes')[i].querySelectorAll('.mp-c')].map((c) => c.dataset.app + ':' + c.querySelector('em').firstChild.textContent + '/p=' + (c.querySelector('p') ? c.querySelector('p').textContent : '-') + '/cm=' + c.querySelectorAll('.mp-cm').length);
+    log('CARDS floor1 ' + JSON.stringify(cards(1)));
+    log('CARDS floor2 ' + JSON.stringify(cards(2)) + ' old=' + !!document.querySelectorAll('.mes')[2].querySelector('.mp-old'));
+    log('TEXT kept=' + /他又切到另一个软件/.test(document.querySelectorAll('.mes_text')[1].textContent) + ' reply=' + /回复/.test(document.querySelectorAll('.mes')[1].querySelector('.mp-cms').textContent));
+    // 自定义时间
+    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=time]'); await sleep(60);
+    log('CLOCK page real=' + q('.mseg a.on').textContent + ' input=' + !!q('#clkv'));
+    click('[data-act=clkcus]'); await sleep(60);
+    q('#clkv').value = '2019-02-14T08:05'; click('[data-act=clkset]'); await sleep(700);
+    log('CLOCK set: status=' + q('.clock').textContent + ' saved=' + JSON.stringify(Object.keys(vars.myphone.clk || {})) + ' inject=' + /2019年2月14日 星期四 8:05/.test(inj.myphone_sync || ''));
+    await home();
+    log('CLOCK home=' + q('.wd').textContent.replace(/\s+/g, ' ').slice(0, 24) + ' calIcon=' + q('[data-app=cal] b').textContent);
+    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=time]'); await sleep(60);
+    q('#clkfz').checked = true; q('#clkv').value = '2031-07-01T23:30'; click('[data-act=clkset]'); await sleep(500);
+    log('CLOCK frozen: status=' + q('.clock').textContent + ' fix=' + (vars.myphone.clk.fix != null));
+    click('[data-act=clkreal]'); await sleep(500);
+    log('CLOCK real again: clk=' + (vars.myphone.clk == null) + ' inject=' + !/手机上现在的日期/.test(inj.myphone_sync || ''));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

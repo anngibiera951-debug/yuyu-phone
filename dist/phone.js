@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:28 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:29 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -20,7 +20,12 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   const money = (n) => (Math.round((+n || 0) * 100) / 100).toFixed(2);
-  const hm = (t) => { const d = new Date(t || Date.now()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  /* 手机时间: 默认和现实一样; 每个聊天可以自定义 —— D.clk = { off: 和现实相差的毫秒 }(时间照常往前走)或 { fix: 停住的那一刻 }。
+     界面上显示的时刻(状态栏、主屏、日历、消息时间)都加上这个差值; 存下来的时间戳仍是现实时间 */
+  const clkOff = () => { try { const c = D && D.clk; return c ? (c.fix != null ? c.fix - Date.now() : +c.off || 0) : 0; } catch (e) { return 0; } };
+  const pnow = () => new Date(Date.now() + clkOff());
+  const clkText = () => { try { if (!D || !D.clk) return ''; const d = pnow(); return `〔${userName()}手机上现在的日期和时间〕${d.getFullYear()}年${dayStr(d)} ${hm()}(剧情里的"现在"以这个为准,不是现实中的日期)`; } catch (e) { return ''; } };
+  const hm = (t) => { const d = new Date((t || Date.now()) + clkOff()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const toast = (m) => { try { win.toastr && win.toastr.info(m, '', { timeOut: 2500 }); } catch (e) { /* */ } };
   const ctx = () => { try { return win.SillyTavern.getContext(); } catch (e) { return {}; } };
   // 酒馆的群聊(多张角色卡在一个聊天里): 取当前群和成员
@@ -340,7 +345,7 @@
       sys = personaLock() + '\n' + sys;
       // 用户自己写的附加提示词(破限词等): 放在最前面, 手机的每次请求都带
       if (String(S.jb || '').trim()) sys = String(S.jb).trim() + '\n' + ADULT + '\n\n' + sys;
-      { const wt = wxText(); if (wt) sys += '\n' + wt; }
+      { const wt = wxText(); if (wt) sys += '\n' + wt; const ct = clkText(); if (ct) sys += '\n' + ct; }
       const cfg = { user_input: input, should_silence: true, max_chat_history: noHist ? 0 : Math.max(0, +S.ctxN || 0) };
       if (S.apiUrl) cfg.custom_api = { apiurl: S.apiUrl, key: S.apiKey, model: S.apiModel, source: 'openai' };
       else if (S.apiModel) cfg.custom_api = { model: S.apiModel };
@@ -450,7 +455,7 @@
     const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
     // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
     const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
-    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText()).filter(Boolean);
+    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText()).filter(Boolean);
     put('myphone_sync', 2, body.length ? `[${userName()}手机里的内容(微信记录等),这些事已经发生,剧情需与之保持一致]\n${body.join('\n\n')}` : '');
   }
   // 允许 TA 偷看我的手机时, 把备忘录和我发过的照片告诉正文的 AI(不额外调用 API, 随正文一起带上)
@@ -1236,7 +1241,7 @@ ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评�
     set: svg('<circle cx="24" cy="24" r="15" fill="none" stroke="#eeeef2" stroke-width="7" stroke-dasharray="5.200 2.654"/><circle cx="24" cy="24" r="11.500" fill="none" stroke="#eeeef2" stroke-width="4"/><circle cx="24" cy="24" r="4" fill="#eeeef2"/>'),
   };
   P.home = () => {
-    const d = new Date();
+    const d = pnow();
     const ic = (id, lb, cls, g) => `<div class="ic" data-act="open" data-app="${id}"><i class="${cls}">${g}</i><span>${lb}</span></div>`;
     const n = unreadN() + (D.pyqNew || 0);   // 朋友圈入口在微信里(底部"朋友圈"), 新动态的红点也算在微信图标上
     // 毛玻璃风格: 半透明的玻璃底 + 白色的单色图标; 关掉后是原来的彩色图标
@@ -1355,8 +1360,8 @@ ${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.t
     const empty = `<p class="emp">${ld ? '正在刷新…' : '还没有内容,点右上角 ↻ 刷新'}</p>`;
     if (app === 'pyq') return P.pyq(o);
     let body;
-    if (app === 'xhs') body = `<div class="wf">${f.posts.map((p) => `<div class="xc" data-act="post" data-id="${p.id}"><div class="cv" style="background:linear-gradient(135deg,${grad(p)})">${p.imgUrl ? `<img src="${esc(p.imgUrl)}" onerror="this.remove()">` : ''}<i>${esc(p.emoji || '📝')}</i><p>${esc((p.title || p.content).slice(0, 28))}</p></div><b>${esc(p.title || p.content.slice(0, 24))}</b><small>${av(p.mine ? S.myAvatar || userAvatar() : '', p.author, 'xs')}${esc(p.author)}<span>♡ ${p.likes}</span></small></div>`).join('')}</div>${f.posts.length ? '' : empty}`;
-    else body = f.posts.map((p) => `<div class="tw" data-act="post" data-id="${p.id}">${av(p.mine ? S.myAvatar || userAvatar() : '', p.author)}<div><b>${esc(p.author)}</b><small> @${esc(p.author.replace(/\s/g, '_').slice(0, 12))} · ${hm(p.ts)}</small><p>${esc(p.title ? '【' + p.title + '】' : '')}${esc(p.content)} ${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p>${zhHtml(p)}${picHtml(p)}<div class="ops">${trBtn(p)}<span>${ico('chat-bubble')} ${p.comments.length}</span><span>${ico('arrow-2-squarepath')} ${Math.floor(p.likes / 7)}</span><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span></div></div></div>`).join('') || empty;
+    if (app === 'xhs') body = `<div class="wf">${f.posts.map((p) => `<div class="xc" data-act="post" data-id="${p.id}"><div class="cv" style="background:linear-gradient(135deg,${grad(p)})">${p.imgUrl ? `<img src="${esc(p.imgUrl)}" onerror="this.remove()">` : ''}<i>${esc(p.emoji || '📝')}</i><p>${esc((p.title || p.content).slice(0, 28))}</p></div><b>${esc(p.title || p.content.slice(0, 24))}</b><small>${av(p.mine ? S.myAvatar || userAvatar() : nameAv(p.author), p.author, 'xs')}${esc(p.author)}<span>♡ ${p.likes}</span></small></div>`).join('')}</div>${f.posts.length ? '' : empty}`;
+    else body = f.posts.map((p) => `<div class="tw" data-act="post" data-id="${p.id}">${av(p.mine ? S.myAvatar || userAvatar() : nameAv(p.author), p.author)}<div><b>${esc(p.author)}</b><small> @${esc(p.author.replace(/\s/g, '_').slice(0, 12))} · ${hm(p.ts)}</small><p>${esc(p.title ? '【' + p.title + '】' : '')}${esc(p.content)} ${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p>${zhHtml(p)}${picHtml(p)}<div class="ops">${trBtn(p)}<span>${ico('chat-bubble')} ${p.comments.length}</span><span>${ico('arrow-2-squarepath')} ${Math.floor(p.likes / 7)}</span><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span></div></div></div>`).join('') || empty;
     return `<div class="app soc ${app}">${nb(app === 'x' ? '𝕏' : s.name, `<a data-act="fmg" style="font-size:14px;margin-right:12px">管理</a><a data-act="refresh" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body">${waitHint(f)}${body}</div><a class="fab" data-act="compose">＋</a></div>`;
   };
   // 微信朋友圈(参照真实朋友圈: 封面 + 头像昵称 + 方头像蓝名字 + 配图 + 时间 + ·· 菜单 + 灰底赞/评论区)
@@ -1382,7 +1387,7 @@ ${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.t
   P.post = (o) => {
     const p = feed(o.app).posts.find((x) => x.id === o.id); if (!p) return P.feed(o);
     const ld = loading === 'c' + p.id;
-    return `<div class="app soc ${o.app} det">${nb(esc(p.author))}<div class="body">${o.app === 'xhs' ? (p.imgUrl ? `<img class="pimg" data-act="zoom" data-id="${p.id}" style="max-width:100%;max-height:none;width:100%;margin:0" src="${esc(p.imgUrl)}"><div style="padding:0 14px">${imgOn() && !p.mine ? rrHtml(p) : ''}</div>` : `<div class="cv big" style="background:linear-gradient(135deg,${grad(p)})" data-act="${imgOn() ? 'genimg' : ''}" data-id="${p.id}"><i>${imgBusy.has(p.id) ? '⏳' : esc(p.emoji || '📝')}</i>${imgOn() ? `<p style="font-size:12px;font-weight:400">${esc(p.pic || '')}<br>点击生成配图</p>` : ''}</div>`) : ''}<div class="pc">${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p>${esc(p.content)}</p>${zhHtml(p)}${o.app === 'x' ? picHtml(p) : ''}<p>${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p><div class="ops"><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span><span>${ico('chat-bubble')} ${p.comments.length}</span>${trBtn(p)}${p.ghost ? '<span>AI 代发</span>' : ''}${p.mine ? `<span data-act="delp" data-id="${p.id}">删除</span>` : ''}<span data-act="cnow">${ld ? '加载中…' : '立即看评论'}</span></div></div><h4>评论 ${p.wait ? '· 刷新列表时会有人回应' : ''}</h4>${p.comments.map((c, i) => `<div class="cm" data-act="cre" data-i="${i}">${av(c.me ? S.myAvatar || userAvatar() : '', c.user, 'xs')}<div><b>${esc(c.user)}${c.to ? ' ▸ ' + esc(c.to) : ''}</b><p>${esc(c.text)}${c.wait ? ' <span class="wt">(等待回复)</span>' : ''}</p>${c.zh && TR.has(p.id) ? `<p class="zh">${esc(c.zh)}</p>` : ''}</div></div>`).join('') || '<p class="emp">还没有评论</p>'}</div><div class="inp"><input id="cmi" placeholder="${o.to ? '回复 ' + esc(o.to) : '说点什么…'}" enterkeyhint="send"><a class="snd" data-act="cmt">发送</a></div></div>`;
+    return `<div class="app soc ${o.app} det">${nb(esc(p.author))}<div class="body">${o.app === 'xhs' ? (p.imgUrl ? `<img class="pimg" data-act="zoom" data-id="${p.id}" style="max-width:100%;max-height:none;width:100%;margin:0" src="${esc(p.imgUrl)}"><div style="padding:0 14px">${imgOn() && !p.mine ? rrHtml(p) : ''}</div>` : `<div class="cv big" style="background:linear-gradient(135deg,${grad(p)})" data-act="${imgOn() ? 'genimg' : ''}" data-id="${p.id}"><i>${imgBusy.has(p.id) ? '⏳' : esc(p.emoji || '📝')}</i>${imgOn() ? `<p style="font-size:12px;font-weight:400">${esc(p.pic || '')}<br>点击生成配图</p>` : ''}</div>`) : ''}<div class="pc">${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p>${esc(p.content)}</p>${zhHtml(p)}${o.app === 'x' ? picHtml(p) : ''}<p>${p.tags.map((t) => `<u>#${esc(t.replace(/^#|#$/g, ''))}</u>`).join(' ')}</p><div class="ops"><span class="${p.liked ? 'lk' : ''}" data-act="like" data-id="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes}</span><span>${ico('chat-bubble')} ${p.comments.length}</span>${trBtn(p)}${p.ghost ? '<span>AI 代发</span>' : ''}${p.mine ? `<span data-act="delp" data-id="${p.id}">删除</span>` : ''}<span data-act="cnow">${ld ? '加载中…' : '立即看评论'}</span></div></div><h4>评论 ${p.wait ? '· 刷新列表时会有人回应' : ''}</h4>${p.comments.map((c, i) => `<div class="cm" data-act="cre" data-i="${i}">${av(c.me ? S.myAvatar || userAvatar() : nameAv(c.user), c.user, 'xs')}<div><b>${esc(c.user)}${c.to ? ' ▸ ' + esc(c.to) : ''}</b><p>${esc(c.text)}${c.wait ? ' <span class="wt">(等待回复)</span>' : ''}</p>${c.zh && TR.has(p.id) ? `<p class="zh">${esc(c.zh)}</p>` : ''}</div></div>`).join('') || '<p class="emp">还没有评论</p>'}</div><div class="inp"><input id="cmi" placeholder="${o.to ? '回复 ' + esc(o.to) : '说点什么…'}" enterkeyhint="send"><a class="snd" data-act="cmt">发送</a></div></div>`;
   };
   P.compose = (o) => `<div class="app soc ${o.app}">${nb('发布', '<a data-act="publish" class="pub">发布</a>')}<div class="body form">${o.app === 'xhs' ? '<label>标题(可选)<input id="pt"></label>' : ''}<label>正文<textarea id="pb" rows="7" placeholder="分享你的想法…"></textarea></label>${o.app === 'pyq' ? '' : '<label>话题(空格分隔,可选)<input id="pg"></label>'}<label>配图</label><a class="upbtn" data-act="cimg">${ico('photo')} 选择图片</a>${o.img ? `<img class="pimg" src="${esc(o.img)}">` : ''}<button data-act="ghost" style="background:#5e5ce6">${loading === 'ghost' ? '正在替你写…' : ico('sparkles') + ' 让 AI 替我写'}</button><p class="tip">正文里先写几个字,AI 会按这个方向写;写完还能再改。</p><p class="tip">发布后,下次点 ↻ 刷新时大家会来评论${S.cmtNow ? '(已开启"立即获得回复")' : ''}</p></div></div>`;
   // 搜索聊天记录(含已归档的旧消息); 从某个聊天的 ··· 进来只搜这个聊天, 从微信列表进来搜全部
@@ -1450,9 +1455,12 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const imgRows = `<label>生图服务<select data-set="imgProv"><option value="openai" ${nai ? '' : 'selected'}>OpenAI 兼容接口</option><option value="nai" ${nai ? 'selected' : ''}>NovelAI (NAI)</option></select></label>` + (nai
       ? f('naiKey', 'NovelAI Token(留空 = 使用酒馆里已经保存的 NovelAI 密钥)', 'pst-...', 'pw') + f('naiModel', '模型', 'nai-diffusion-4-5-full') + '<a class="upbtn" data-act="getmodels" data-k="img">选择模型</a>' + f('naiSize', '尺寸(宽x高)', '832x1216 竖图 / 1216x832 横图 / 1024x1024 方图') + f('naiSteps', '步数(超过 28 会额外消耗点数)', '28', 'n') + f('naiScale', '提示词相关度(Scale)', '5', 'n') + f('naiSampler', '采样器', 'k_euler_ancestral') + f('naiNeg', '负面提示词(留空用默认)', 'lowres, bad anatomy, bad hands, worst quality …') + f('imgStyle', '固定画风 / 质量词前缀(英文 tag,可选)', 'masterpiece, best quality, very aesthetic') + '<p class="tip">需要 NovelAI 订阅账号。Token 在 NovelAI 网站的 设置 → Account → Get Persistent API Token 里获取;已经在酒馆里连接过 NovelAI 的可以留空。</p>'
       : f('imgUrl', '接口地址', 'https://xxx/v1 或完整的 /v1/images/generations') + f('imgKey', '密钥', 'sk-...', 'pw') + f('imgModel', '模型', 'dall-e-3 / flux / gpt-image-1 …') + '<a class="upbtn" data-act="getmodels" data-k="img">' + ico('arrow-clockwise') + ' 拉取模型列表</a>' + f('imgSize', '尺寸', '1024x1024') + f('imgStyle', '固定画风前缀(英文,可选)', 'photo, iphone snapshot, natural light')) + f('imgMax', '每条帖子最多几张配图(1~9;每张图调用一次生图接口)', '3', 'n') + tg('imgAuto', '刷新时自动给前 3 条帖子生成配图(有几张生成几张)');
+    const ck = D.clk, pn = pnow(), p2 = (n) => String(n).padStart(2, '0');
+    const clkBox = `<div class="mseg"><a data-act="clkreal" class="${ck ? '' : 'on'}">现实时间</a><a data-act="clkcus" class="${ck ? 'on' : ''}">自定义时间</a></div><p class="mtip">${ck ? '手机上的日期和时间按下面设的来,并且会告诉 AI"现在"是什么时候。' : '手机上的日期和时间和现实一样。剧情不在现在这个时间时,可以改成自定义。'}</p>${ck ? `<label>手机现在的日期和时间<input type="datetime-local" id="clkv" value="${pn.getFullYear()}-${p2(pn.getMonth() + 1)}-${p2(pn.getDate())}T${p2(pn.getHours())}:${p2(pn.getMinutes())}"></label><label class="tg">让时间停在这一刻(关掉则从设定的时间开始照常往前走)<input type="checkbox" id="clkfz" ${ck.fix != null ? 'checked' : ''}><i></i></label><button data-act="clkset" style="background:#007aff">保存</button>` : ''}<p class="tip">只对当前这个聊天生效(每个聊天可以有自己的时间)。状态栏、主屏、日历和消息时间都会跟着变。</p>`;
     const SEC = [
       ['me', 'person-crop-circle-fill #007aff', '个人资料', '昵称、头像、零钱余额', `${f('nick', '我的昵称', '留空则使用酒馆用户名')}${f('myAvatar', '我的头像链接', '留空则使用酒馆头像', 'up')}<label>零钱余额<input data-bal type="number" value="${money(D.balance)}"></label>`],
       ['look', 'paintbrush-fill #ff2d55', '外观', '壁纸、聊天背景、挂饰、气泡颜色、手机大小', `${f('wall', '主屏壁纸', '留空使用默认壁纸', 'up')}${f('lockBg', '锁屏壁纸', '留空则和主屏相同', 'up')}${f('chatBg', '聊天背景', '留空为默认', 'up')}${f('pyqCover', '朋友圈封面', '留空为默认', 'up')}${tg('iconGlass', '主屏图标用毛玻璃风格(关掉是彩色图标)')}${tg('charmOn', '显示手机挂饰')}${f('charm', '挂饰吊坠(emoji 或图片)', '🧸', 'up')}<label>串珠颜色<input type="color" data-set="bead" value="${esc(S.bead)}"></label><label>我的气泡颜色<input type="color" data-set="bubbleColor" value="${esc(S.bubbleColor || '#95ec69')}"></label>${tg('autoDark', '夜间自动切换深色模式(22:00-07:00)')}${tg('lock', '显示锁屏和通知')}${f('zoom', '手机大小(0.5 ~ 1,越小越不挡屏幕)', '1')}`],
+      ['time', 'timer #5ac8fa', '日期与时间', '用现实时间,或给这个聊天设一个剧情里的时间', clkBox],
       ['css', 'square-pencil #ff9500', '自定义美化', '用自己的 CSS 改主屏、聊天界面、正文气泡的样子', `${tg('cssOn', '启用自定义美化')}<label>手机界面 CSS(主屏、微信、聊天、各个 App;只影响小手机)<textarea data-set="css" rows="8" spellcheck="false" placeholder="/* 例:把我的聊天气泡改成粉色 */&#10;.msg.me .bb { background: #ffc0cb; }">${esc(S.css || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="css">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><label>正文气泡 CSS(正文里穿插的气泡;选择器请以 #chat .mp- 开头,否则会影响到酒馆页面)<textarea data-set="cssInline" rows="5" spellcheck="false" placeholder="#chat .mp-b { border-radius: 18px; }">${esc(S.cssInline || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="cssInline">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><button data-act="csstpl" style="background:#007aff">下载模板(带各个页面的选择器说明)</button><button data-act="cssexp" style="background:#34c759">导出我现在的美化(可以分享给别人)</button><button class="danger" data-act="cssclr">清空自定义美化</button><p class="tip">改完点一下输入框外面就生效。美化把界面改坏、点不到设置时:点酒馆助手里的「手机位置重置」按钮,会暂时关闭自定义美化。别人分享的 CSS 请确认来源可信再用。</p>`],
       ['role', 'person-2-fill #af52de', '人设与多人卡', '补充人设、说话风格、多人卡角色名单', `<p class="tip">当前角色:${esc(charName())}</p><label>补充人设 / 说话风格(只对这个角色生效,所有手机功能都会带上)<textarea data-persona rows="4" placeholder="例:说话冷淡简短,从不用表情包;叫我&quot;喂&quot;;不会主动转账;生气时只回句号">${esc(personaExtra())}</textarea></label>${stGroup() ? `<p class="wm2" style="text-align:left;margin:10px 0 0">当前是酒馆群聊,成员自动读取:${esc(cast().join('、'))}。主聊天就是群聊,每个成员也有单独的联系人。</p>` : `<label>多人卡:这张卡里的角色名(用逗号分隔;填 2 个以上,主聊天会变成群聊,每个角色另有单独的联系人)<input data-cast value="${esc(cast().join(','))}" placeholder="例如:沈砚,周屿,林晚"></label>`}`],
       ['chat', 'chat-bubble-2-fill #34c759', '聊天模式', '小手机模式 / 正文气泡模式、自动回复、聊天总结', `${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}${tg('autoSum', '智能总结聊天记录(每20条总结一次,5次后二次总结)')}`],
@@ -1577,7 +1585,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
   };
   P.cal = (o) => {
     const cs = cast(), pw = cs.length > 1 ? (cs.includes(o.pw) ? o.pw : cs[0]) : '';
-    const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = new Date(y, m, now.getDate());
+    const now = pnow(), y = now.getFullYear(), m = now.getMonth(), today = new Date(y, m, now.getDate());
     const marks = new Set(D.days.map((d) => { const t = new Date(d.date); return t.getMonth() === m ? t.getDate() : 0; }));
     let cells = '<i></i>'.repeat(new Date(y, m, 1).getDay());
     for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) cells += `<i class="${d === now.getDate() ? 'td' : ''} ${marks.has(d) ? 'mk' : ''}">${d}</i>`;
@@ -1591,7 +1599,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const ords = (D.orders || []).map((x) => `<div class="row"><i class="gi">${esc(x.emoji)}</i><div><b>${esc(x.name)}</b><p>${esc(x.plat)} · ${{ self: '自己买的', gift: '送给' + esc(charName()), ask: '请 ' + esc(charName()) + ' 代付', got: esc(charName()) + ' 送我的' }[x.kind] || ''} · ${new Date(x.ts).toLocaleString()}</p></div><small>¥${money(x.price)}</small></div>`).join('') || '<p class="emp">还没有订单</p>';
     return `<div class="app shop">${nb('外卖 · 购物')}<div class="body"><div class="srch"><input id="shq" placeholder="奶茶 / 鲜花 / 礼物 / ${S.shopAdult ? '情趣内衣' : '零食'}…" value="${esc(o.q || '')}" enterkeyhint="search"><a data-act="shopgo">${ld ? '搜索中…' : '搜索'}</a></div><div class="ptab"><a data-act="shoptab" data-t="res" class="${tab === 'res' ? 'on' : ''}">商品</a><a data-act="shoptab" data-t="ord" class="${tab === 'ord' ? 'on' : ''}">我的订单</a></div>${tab === 'ord' ? ords : D.shop.length ? `<div class="sgd">${D.shop.map(card).join('')}</div>` : `<p class="emp">${ld ? '搜索中…' : '搜一下,看看有什么'}</p>`}</div></div>`;
   };
-  P.lock = () => `<div class="home lock" data-act="unlock"><div class="wd"><p>${dayStr(new Date())}</p><h1>${hm()}</h1></div><div class="nts">${notes.slice(0, 4).map((n) => `<div class="nt1" data-act="${n.app ? 'open' : 'chat'}" data-app="${n.app || ''}" data-cid="${n.cid}"><b>${ico(n.app ? 'compass-fill' : 'chat-bubble-fill')} ${esc(n.name)}</b><p>${esc(n.text)}</p></div>`).join('')}</div><p class="ul">轻点解锁</p><p class="wm">${WM}</p></div>`;
+  P.lock = () => `<div class="home lock" data-act="unlock"><div class="wd"><p>${dayStr(pnow())}</p><h1>${hm()}</h1></div><div class="nts">${notes.slice(0, 4).map((n) => `<div class="nt1" data-act="${n.app ? 'open' : 'chat'}" data-app="${n.app || ''}" data-cid="${n.cid}"><b>${ico(n.app ? 'compass-fill' : 'chat-bubble-fill')} ${esc(n.name)}</b><p>${esc(n.text)}</p></div>`).join('')}</div><p class="ul">轻点解锁</p><p class="wm">${WM}</p></div>`;
 
   /* ---------- 阅读 / 游戏 ---------- */
   const IDB = { run(mode, f) { return new Promise((res, rej) => { const r = win.indexedDB.open('myphone', 1); r.onupgradeneeded = () => r.result.createObjectStore('books'); r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction('books', mode); const q = f(tx.objectStore('books')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }; }); } };
@@ -1637,7 +1645,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const b = view.querySelector('.body');
     if (b) b.scrollTop = o.p === 'chat' || o.p === 'call' || o.p === 'tchat' ? b.scrollHeight : pg === view.dataset.pg ? sc : 0;
     const wp = locked && S.lock && S.lockBg ? S.lockBg : S.wall; $('.scr').style.backgroundImage = wp ? `url("${String(wp).replace(/"/g, '%22')}")` : '';
-    const h = new Date().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
+    const h = pnow().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
     $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (o.p === 'set' && S.iconGlass !== false) || (locked && S.lock));
     $('.scr').style.setProperty('--bubble-me', S.bubbleColor || '#95ec69');
     tick(); badge(); charm();
@@ -1794,6 +1802,9 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       sheet = `<h3>本机存储占用</h3><div class="stor" style="display:block;border:0;margin:0"><p>一共用了约 <b>${kb(total)}</b>(浏览器上限约 5000 KB,酒馆和所有脚本共用)</p>${rows.slice(0, 6).map((r) => `<p>${mine(r[0]) ? '【小手机】' : ''}${esc(r[0].slice(0, 34))}:${kb(r[1])}</p>`).join('')}<p style="color:#8e8e93">小手机自己的图片(头像、壁纸、表情)现在放在另一个空间更大的地方,不占这里。占用大的如果不是【小手机】的项,就是酒馆或别的脚本的数据。</p></div><div><a data-act="closesheet">关闭</a><a class="ok" data-act="storclean">清理小手机缓存</a></div>`; render();
     },
     storclean: () => { sheet = null; try { win.localStorage.removeItem('myphone_code_v1'); win.localStorage.removeItem('myphone_version_v1'); win.localStorage.removeItem('myphone_last_method_v1'); } catch (e) { /* */ } saveS(); render(); toast('已清理(代码缓存下次打开会自动重新下载)'); },
+    clkreal: () => { delete D.clk; saveD(); tick(); render(); },
+    clkcus: () => { if (!D.clk) { D.clk = { off: 0 }; saveD(); } render(); },
+    clkset: () => { const e = view.querySelector('#clkv'), fz = view.querySelector('#clkfz'), t = e && e.value ? new Date(e.value).getTime() : NaN; if (isNaN(t)) return toast('先选一个日期和时间'); D.clk = fz && fz.checked ? { fix: t } : { off: t - Date.now() }; saveD(); tick(); render(); toast('手机时间已设置'); },
     setsec: (d) => (d.s === 'news' ? showNews(true) : go({ p: 'set', id: d.s })),
     rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
     rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
@@ -2154,15 +2165,17 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
 示例:
 【微信】${userName()}:你好
 【微信】${egName()}:到家了吗
-【小红书】吃瓜路人甲:这也太甜了吧
+【小红书】${egName()}:周末探店,这家真的绝
 
 不是和${userName()}聊、而是${egName()}和别人(NPC)之间的微信,名字写成"发送人→接收人":
 【微信】某NPC→${egName()}:明天还来吗
 【微信】${egName()}→某NPC:看情况
 ${groupHint()}
-朋友圈下面的评论,名字写成"评论人→发圈的人"(会显示在那个人最近一条朋友圈的下面):
-【朋友圈】${egName()}:今天的晚霞
-【朋友圈】某NPC→${egName()}:拍得真好
+帖子下面的评论(朋友圈、小红书、X 都一样):紧跟在那条帖子后面一行一条地写,名字写成"评论人→发帖人";评论区里回复别的评论,写成"评论人→被回复的人"。帖子和它的评论会显示在同一张卡片里:
+【小红书】${egName()}:今天的晚霞
+【小红书】吃瓜路人甲→${egName()}:这也太甜了吧
+【小红书】${egName()}→吃瓜路人甲:谢谢夸奖
+评论之前已经发过的帖子,也是写"评论人→发帖人"。不同的帖子之间用正文叙述隔开;评论不要写成一条新帖子。
 朋友圈是连续的:发新动态、写评论前先想想这个人之前发过什么、别人评论过什么,前后要对得上,不要重复发已经发过的内容。${S.aiPost ? '' : `不要替${userName()}发朋友圈或帖子。`}不要替${userName()}点赞、评论。
 
 X 上的内容用英文写,并在同一行后面加 || 和中文翻译:
@@ -2192,7 +2205,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   const USERLINE = new RegExp(`(${ULEAD}\\s*[:：,，]?\\s*)(?:<q>)?(?:["“「『]|&quot;)([^<\\n"”」』]+?)(?:["”」』]|&quot;)(?:<\\/q>)?|(${ULEAD}\\s*[:：]\\s*)([^<\\n"“「『]+)`, 'g');
   const legacy = (t) => String(t).replace(/\[zz-([\d.]+)[^\]]*\]/g, '[转账]$1').replace(/\[bqb-([^\]]+)\]/g, '[表情]$1').replace(/\[(?:img|vedio|video)-([^\]]+)\]/g, '[图片]$1');
   function transform(s, isUser, items) {
-    const add = (app, name, text, to) => {
+    // 整理一条"【平台】名字:内容": 冒号前面是旁白时返回 null
+    const prep = (app, name, text, to) => {
       name = h2t(name); text = h2t(String(text).replace(/<\/?(?:em|i)\b[^>]*>/gi, '*')); const sw2 = splitWho(name); name = sw2[0]; if (sw2[1]) to = sw2[1];
       // 冒号前面是一句叙述而不是名字(例:【微信】提示音响了,她看了一眼:是他) → 这是旁白, 不做成气泡、不进小手机
       const known = isMe(name) || name === charName() || (D && D.contacts.some((x) => cname(x) === name));
@@ -2206,13 +2220,42 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       if (APPS[app.toLowerCase()] === 'wx') { const cm = cleanMsg(text); text = cm[0]; tail = cm[1]; }
       text = text.replace(/\*([^*\n]+)\*/g, '$1');   // 消息里剩下的 *强调* 去掉星号
       if (!text) return null;
-      const h = rowHtml(app, name, text, to);
-      if (h && items) items.push({ app: APPS[app.toLowerCase()], name, text, to });
-      return h && tail ? h + esc(tail) : h;
+      return { app, key: APPS[app.toLowerCase()], name, text, to, tail };
     };
+    const add = (app, name, text, to) => {
+      const p = prep(app, name, text, to); if (!p) return null;
+      const h = rowHtml(p.app, p.name, p.text, p.to);
+      if (h && items) items.push({ app: p.key, name: p.name, text: p.text, to: p.to });
+      return h && p.tail ? h + esc(p.tail) : h;
+    };
+    /* 帖子串: 一条帖子和紧跟在它后面的评论(中间只隔着换行)合成一张卡片。
+       朋友圈的评论必须写"评论人→发圈的人"(不带箭头的是另一条朋友圈); 小红书 / X / 微博里, 紧跟在帖子后面的同平台内容都算这条帖子的评论。
+       第一行就是"评论人→发帖人"时, 评论的是之前的帖子: 卡片上显示那条旧帖子的开头 */
+    const GAP = /^(?:\s|&nbsp;|<br\s*\/?>|<\/?p\b[^>]*>|<\/?span\b[^>]*>)*$/i;
+    const lines = []; let lm; LINE.lastIndex = 0;
+    while ((lm = LINE.exec(s))) lines.push({ i: lm.index, e: lm.index + lm[0].length, all: lm[0], p: prep(lm[1], lm[2], lm[3]) });
+    LINE.lastIndex = 0;
+    if (lines.length) {
+      let out = '', pos = 0;
+      for (let k = 0; k < lines.length; k++) {
+        const m = lines[k], p = m.p;
+        out += s.slice(pos, m.i); pos = m.e;
+        if (!p) { out += m.all; continue; }
+        if (p.key === 'wx') { const h = rowHtml(p.app, p.name, p.text, p.to); if (h) { if (items) items.push({ app: 'wx', name: p.name, text: p.text, to: p.to }); out += h + (p.tail ? esc(p.tail) : ''); } else out += m.all; continue; }
+        const on = p.to || p.name, names = new Set([p.name, on]), list = [p];
+        let j = k + 1;
+        for (; j < lines.length; j++) { const q = lines[j].p; if (!q || q.key !== p.key || !GAP.test(s.slice(lines[j - 1].e, lines[j].i))) break; if (q.to ? !names.has(q.to) : p.key === 'pyq') break; names.add(q.name); list.push(q); }
+        const post = p.to ? null : p, cms = p.to ? list : list.slice(1);
+        const h = threadHtml(p.app, on, post, cms);
+        if (!h) { out += m.all; continue; }
+        if (items) { if (post) items.push({ app: p.key, name: post.name, text: post.text, to: '' }); cms.forEach((c) => items.push({ app: p.key, name: c.name, text: c.text, on, to: c.to && c.to !== on ? c.to : '' })); }
+        out += h; pos = lines[j - 1].e; k = j - 1;
+      }
+      s = out + s.slice(pos);
+    }
     s = s.replace(MSG, (all, a, b, t) => add('微信', a, legacy(h2t(t)), /^群/.test(b) ? '' : b) || all);
     s = s.replace(RED, (all, body) => { const f = h2t(body).split('|'); return add('小红书', f[1] || f[0], [f[2], f[4] || f[3]].filter(Boolean).join(' ')) || all; });
-    s = s.replace(LINE, (all, a, n, t) => add(a, n, t) || all);
+
     // 叙述部分("给他发了条微信:")原样留在正文里, 只把引号里的内容换成气泡; "他/她/对方"这类代词不当作收件人名字
     if (isUser) s = s.replace(USERLINE, (all, l1, a, b, c, q, l2, d, e2, f2, pl) => { let to = a || b || c || d || e2 || f2 || ''; if (/^(?:他|她|它|TA|ta|你|对方|那边|过去)/.test(to)) to = ''; const h = add('微信', userName(), q || pl, to); return h ? (l1 || l2) + h : all; });
     return s;
@@ -2252,17 +2295,33 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     el.__mpSkip = html;
     return null;
   }
+  /* 正文里的帖子卡片: 帖子 + 下面的评论区。post = null 时是评论之前楼层的帖子 */
+  function threadHtml(appName, on, post, cms) {
+    const app = APPS[appName.toLowerCase()];
+    if (!app || app === 'wx' || !on) return null;
+    const src = isMe(on) ? S.myAvatar || userAvatar() : nameAv(on);
+    const avh = `<span class="mp-av" style="overflow:hidden;position:relative;flex:none">${src ? `<img src="${esc(src)}" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover">` : ''}${esc(on.slice(0, 1))}</span>`;
+    const vis = 'style="display:flex!important;visibility:visible!important;opacity:1!important"';
+    const sp = (t) => { if (app !== 'x') return [String(t), '']; const k = String(t).split(/\s*(?:\|\||｜｜)\s*/); return [k[0], k.slice(1).join(' ')]; };
+    // 先切出话题再转义, 否则 &#39; 这类转义符里的 # 会被当成话题(英文帖子里的 ' 会显示成乱码)
+    const tagify = (t) => String(t).split(/(#[^\s#]+#?)/).map((x, i) => (i % 2 ? `<u>${esc(x)}</u>` : esc(x))).join('');
+    let old = null; if (!post && D) old = feed(app).posts.find((p) => p.author === on || (isMe(on) && p.mine));
+    const pt = post ? sp(post.text) : ['', ''], seed = post ? post.text : on + (cms[0] ? cms[0].text : '');
+    const cmh = cms.map((c) => { const k = sp(c.text); return `<div class="mp-cm"><b>${esc(c.name)}</b>${c.to && c.to !== on ? ` 回复 <b>${esc(c.to)}</b>` : ''}: ${esc(k[0])}${k[1] ? `<div class="mp-zh">${esc(k[1])}</div>` : ''}</div>`; }).join('');
+    const anyZh = pt[1] || cms.some((c) => sp(c.text)[1]);
+    return `<div class="mp-c mp-${app}" data-app="${app}" ${vis}>${avh}<div><em>${esc(on)}${app === 'x' ? `<s>@${esc(on.replace(/\s/g, '_').slice(0, 14))}</s>` : ''}<i>${esc(SOC[app].name)}</i></em>${post ? `<p>${tagify(pt[0])}</p>` : old ? `<p class="mp-old">${esc(((old.title ? '【' + old.title + '】' : '') + old.content).slice(0, 70))}</p>` : ''}${pt[1] ? `<p class="mp-zh">${esc(pt[1])}</p>` : ''}<small><span>♡ ${fakeN(seed)}</span><span>💬 ${cms.length || fakeN(on + seed) % 80}</span><span>↗ 分享</span>${anyZh ? '<a class="mp-tr">翻译</a>' : ''}</small>${cmh ? `<div class="mp-cms">${cmh}</div>` : ''}</div></div><!--mp-->`;
+  }
   function rowHtml(appName, name, text, to) {
     const app = APPS[appName.toLowerCase()];
     if (!app || !name || !text) return null;
-    const me = isMe(name), c = D.contacts.find((x) => cname(x) === name);
-    const src = me ? S.myAvatar || userAvatar() : name === charName() ? cavatar(contact('main')) : (c && cavatar(c)) || '';
+    const me = isMe(name);
+    const src = me ? S.myAvatar || userAvatar() : nameAv(name);
     const avh = `<span class="mp-av" style="overflow:hidden;position:relative;flex:none">${src ? `<img src="${esc(src)}" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover">` : ''}${esc(name.slice(0, 1))}</span>`;
     const vis = 'style="display:flex!important;visibility:visible!important;opacity:1!important"';
     let zh = ''; if (app === 'x') { const k = text.split(/\s*(?:\|\||｜｜)\s*/); if (k[1]) { text = k[0]; zh = k.slice(1).join(' '); } }
     // 先切出话题再转义, 否则 &#39; 这类转义符里的 # 会被当成话题(英文帖子里的 ' 会显示成乱码)
     const tagify = (t) => String(t).split(/(#[^\s#]+#?)/).map((x, i) => (i % 2 ? `<u>${esc(x)}</u>` : esc(x))).join('');
-    if (app !== 'wx') return `<div class="mp-c mp-${app}" data-app="${app}" ${vis}>${avh}<div><em>${esc(name)}${app === 'x' ? `<s>@${esc(name.replace(/\s/g, '_').slice(0, 14))}</s>` : app === 'pyq' && to ? `<s>评论 ${esc(to)}</s>` : ''}<i>${esc(SOC[app].name)}</i></em><p>${tagify(text)}</p>${zh ? `<p class="mp-zh">${esc(zh)}</p>` : ''}<small><span>♡ ${fakeN(text)}</span><span>💬 ${fakeN(name + text) % 80}</span><span>↗ 分享</span>${zh ? '<a class="mp-tr">翻译</a>' : ''}</small></div></div><!--mp-->`;
+    if (app !== 'wx') return threadHtml(appName, name, { name, text }, []);
     const m = parseReply(text, name)[0];
     if (!m) return null;
     if (m.act) return `<div class="mp-r mp-s" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}><span>${esc(name)}${m.act === '收款' ? ' 已收款' : m.act === '退回' ? ' 退回了转账' : ' 已代付'}</span></div><!--mp-->`;
@@ -2459,10 +2518,10 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     items.filter((it) => it.app !== 'wx').forEach((it) => {
       const me = isMe(it.name), f = feed(it.app);
       // "评论人→发圈的人": 挂到那个人最近一条朋友圈下面。AI 写的、署名是用户的评论一律不收
-      if (it.app === 'pyq' && it.to) {
+      if (it.on) {
         if (me && byAi) return;
-        const tgt = f.posts.find((p) => p.author === it.to || (isMe(it.to) && p.mine));
-        if (tgt) { const c = Object.assign(normCmt({ user: me ? userName() : it.name, text: it.text }), { src: id }); if (me) c.me = true; tgt.comments.push(c); if (!quiet && !me) socNotice('pyq', tgt, [c], []); return; }
+        const tgt = f.posts.find((p) => p.author === it.on || (isMe(it.on) && p.mine));
+        if (tgt) { const kc = it.app === 'x' ? it.text.split(/\s*(?:\|\||｜｜)\s*/) : [it.text]; const c = Object.assign(normCmt({ user: me ? userName() : it.name, text: kc[0], zh: kc.slice(1).join(' '), to: it.to || '' }), { src: id }); if (me) c.me = true; tgt.comments.push(c); if (!quiet && !me) socNotice(it.app, tgt, [c], []); return; }
       }
       // AI 在正文里替用户发的帖: 没开"允许 AI 替我发帖"就不收; 开了的标成"AI 代发"
       if (me && byAi && !S.aiPost) return;
@@ -2521,7 +2580,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   }
   const istyle = doc.createElement('style');
   istyle.id = 'myphone-inline-style';
-  istyle.textContent = "#chat .mp-r,#chat .mp-c{display:flex;gap:9px;align-items:flex-start;text-align:left;white-space:normal;color:#111;font:15px/1.45 -apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif}#chat .mp-r{margin:10px 0}#chat .mp-me{flex-direction:row-reverse}#chat .mp-r>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 94px)}#chat .mp-me>div{align-items:flex-end}#chat .mp-av{position:relative;flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#a1c4fd,#7f9cf5);color:#fff;font-weight:600;font-size:16px;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}#chat .mp-r em{display:block;font-style:normal;font-size:11px;line-height:1.2;color:#9a9a9e;margin:0 2px 3px}#chat .mp-me em{display:none}#chat .mp-s{justify-content:center}#chat .mp-s>span{font-size:12px;line-height:1.5;color:#9a9a9e;padding:2px 10px;border-radius:10px;background:rgba(128,128,128,.2)}#chat .mp-b{position:relative;display:block;max-width:min(100%,420px);padding:9px 12px;border-radius:9px;background:#fff;color:#111;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-b:before{content:\"\";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:#fff}#chat .mp-me .mp-b{background:#95ec69}#chat .mp-me .mp-b:before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:#95ec69}#chat .mp-b b{color:inherit;font-weight:600}#chat .mp-b small{color:#888;font-size:12px}#chat .mp-lc{width:220px;max-width:100%;border-radius:8px;background:#fff;color:#111;overflow:hidden;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-lc b{display:block;padding:9px 11px 0;font-weight:500;font-size:15px;line-height:1.4;color:#111;word-break:break-word}#chat .mp-lc small{display:block;padding:2px 11px 8px;color:#8e8e93;font-size:12px;line-height:1.4;min-height:4px}#chat .mp-map{height:86px;display:flex;align-items:center;justify-content:center;background:#e8ead8;background-image:linear-gradient(90deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(0deg,transparent 30%,#fff 30%,#fff 36%,transparent 36%),linear-gradient(35deg,transparent 60%,#f9e79f 60%,#f9e79f 64%,transparent 64%),radial-gradient(circle at 20% 75%,#bfe3b4 0 18%,transparent 19%),radial-gradient(circle at 82% 22%,#a9d3f5 0 22%,transparent 23%)}#chat .mp-map svg{width:26px;height:26px;flex:none}#chat .mp-b q{display:block;quotes:none;margin-bottom:4px;padding-left:6px;border-left:2px solid rgba(0,0,0,.2);font-size:12.5px;color:#777}#chat .mp-stk{max-width:120px;max-height:120px;border-radius:6px}#chat .mp-vo{cursor:pointer}#chat .mp-vo i{font-style:normal;color:#555}#chat .mp-vo svg{vertical-align:-4px}#chat .mp-me .mp-vo svg{transform:scaleX(-1)}#chat .mp-vt{display:none;margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,0,0,.12);font-size:14px;text-align:left}#chat .mp-open .mp-vt{display:block}#chat .mp-tf{cursor:pointer;width:215px;max-width:100%;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#fbab4a,#f78d2c);color:#fff;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-tf>div{display:flex;align-items:center;gap:10px;padding:11px 12px}#chat .mp-tf i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;color:#fff}#chat .mp-tf b{display:block;font-size:16px;font-weight:500;color:#fff}#chat .mp-tf small{font-size:12px;opacity:.9;color:#fff}#chat .mp-tf p{margin:0!important;padding:4px 12px;font-size:11px;line-height:1.5;border-top:1px solid rgba(255,255,255,.3);opacity:.9;color:#fff!important;text-align:left}#chat .mp-hb{background:linear-gradient(135deg,#f6705c,#e94a3c)}#chat .mp-img{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:160px;max-width:100%;min-height:150px;padding:14px 12px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#eef1f6,#cdd5e0);color:#5b6675;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-img svg{flex:none}#chat .mp-img span{display:block;width:100%;max-height:4.5em;overflow:hidden;font-size:12.5px;line-height:1.5;text-align:center;white-space:normal;word-break:break-all;overflow-wrap:anywhere}#chat .mp-img.mp-open span{max-height:none}#chat .mp-od{width:230px;max-width:100%;border-radius:9px;overflow:hidden;background:#fff;color:#111;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-od[data-ask]{cursor:pointer}#chat .mp-odt{padding:10px 12px 4px;font-size:14.5px;line-height:1.4;color:#111}#chat .mp-odm{display:flex;align-items:center;gap:10px;padding:2px 12px 10px;font-size:12.5px;line-height:1.5;color:#8e8e93}#chat .mp-odm span{flex:1;min-width:0;word-break:break-all}#chat .mp-odm i{flex:none;width:50px;height:50px;border-radius:50%;background:#f4f4f6;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px}#chat .mp-odf{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #eee;font-size:12px;color:#666}#chat .mp-odf b{width:16px;height:16px;border-radius:4px;background:#ff5000;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}#chat .mp-odf b.mt{background:#ffc300;color:#000}#chat .mp-odf em{margin-left:auto;font-style:normal;color:#fa9d3b}#chat .mp-act{display:flex;gap:8px;margin-top:6px}#chat .mp-act a{padding:5px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:#07c160;color:#fff;cursor:pointer;text-decoration:none}#chat .mp-act a+a{background:#fff;color:#333;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}#chat .mp-done{margin-top:5px;font-size:12px;color:#9a9a9e}#chat .mp-c{margin:10px 0;max-width:420px;padding:13px 14px;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}#chat .mp-c .mp-av{width:40px;height:40px;border-radius:50%;box-shadow:none}#chat .mp-c>div{flex:1;min-width:0}#chat .mp-c em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:600;font-size:14.5px;line-height:1.3;color:#111}#chat .mp-c em s{text-decoration:none;font-weight:400;font-size:12.5px;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#chat .mp-c em i{flex:none;margin-left:auto;font-style:normal;font-weight:500;font-size:11px;line-height:1.5;padding:0 8px;border-radius:9px;color:#fff;background:#ff2442}#chat .mp-c p{margin:4px 0 9px!important;font-size:15px;line-height:1.55;color:inherit;word-break:break-word;overflow-wrap:anywhere}#chat .mp-c u{color:#3478f6;text-decoration:none}#chat .mp-c small{display:flex;align-items:center;gap:20px;color:#8e8e93;font-size:12.5px;line-height:1.2}#chat .mp-tr{margin-left:auto;cursor:pointer;color:#1d9bf0;text-decoration:none}#chat .mp-c .mp-zh{display:none;margin:-3px 0 9px!important;padding-left:8px;border-left:2px solid #1d9bf0;color:#8b98a5;font-size:14px}#chat .mp-tron .mp-zh{display:block}#chat .mp-xhs u{color:#13386c}#chat .mp-weibo em i{background:#ff8200}#chat .mp-weibo u{color:#eb7350}#chat .mp-pyq .mp-av{border-radius:6px}#chat .mp-pyq em,#chat .mp-pyq u{color:#576b95}#chat .mp-pyq em i{background:#07c160}#chat .mp-x{background:#000;color:#e7e9ea}#chat .mp-x em{color:#e7e9ea}#chat .mp-x em s,#chat .mp-x small{color:#71767b}#chat .mp-x em i{background:#e7e9ea;color:#000}#chat .mp-x u{color:#1d9bf0}";
+  istyle.textContent = "#chat .mp-r,#chat .mp-c{display:flex;gap:9px;align-items:flex-start;text-align:left;white-space:normal;color:#111;font:15px/1.45 -apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif}#chat .mp-r{margin:10px 0}#chat .mp-me{flex-direction:row-reverse}#chat .mp-r>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 94px)}#chat .mp-me>div{align-items:flex-end}#chat .mp-av{position:relative;flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#a1c4fd,#7f9cf5);color:#fff;font-weight:600;font-size:16px;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}#chat .mp-r em{display:block;font-style:normal;font-size:11px;line-height:1.2;color:#9a9a9e;margin:0 2px 3px}#chat .mp-me em{display:none}#chat .mp-s{justify-content:center}#chat .mp-s>span{font-size:12px;line-height:1.5;color:#9a9a9e;padding:2px 10px;border-radius:10px;background:rgba(128,128,128,.2)}#chat .mp-b{position:relative;display:block;max-width:min(100%,420px);padding:9px 12px;border-radius:9px;background:#fff;color:#111;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-b:before{content:\"\";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:#fff}#chat .mp-me .mp-b{background:#95ec69}#chat .mp-me .mp-b:before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:#95ec69}#chat .mp-b b{color:inherit;font-weight:600}#chat .mp-b small{color:#888;font-size:12px}#chat .mp-lc{width:220px;max-width:100%;border-radius:8px;background:#fff;color:#111;overflow:hidden;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-lc b{display:block;padding:9px 11px 0;font-weight:500;font-size:15px;line-height:1.4;color:#111;word-break:break-word}#chat .mp-lc small{display:block;padding:2px 11px 8px;color:#8e8e93;font-size:12px;line-height:1.4;min-height:4px}#chat .mp-map{height:86px;display:flex;align-items:center;justify-content:center;background:#e8ead8;background-image:linear-gradient(90deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(0deg,transparent 30%,#fff 30%,#fff 36%,transparent 36%),linear-gradient(35deg,transparent 60%,#f9e79f 60%,#f9e79f 64%,transparent 64%),radial-gradient(circle at 20% 75%,#bfe3b4 0 18%,transparent 19%),radial-gradient(circle at 82% 22%,#a9d3f5 0 22%,transparent 23%)}#chat .mp-map svg{width:26px;height:26px;flex:none}#chat .mp-b q{display:block;quotes:none;margin-bottom:4px;padding-left:6px;border-left:2px solid rgba(0,0,0,.2);font-size:12.5px;color:#777}#chat .mp-stk{max-width:120px;max-height:120px;border-radius:6px}#chat .mp-vo{cursor:pointer}#chat .mp-vo i{font-style:normal;color:#555}#chat .mp-vo svg{vertical-align:-4px}#chat .mp-me .mp-vo svg{transform:scaleX(-1)}#chat .mp-vt{display:none;margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,0,0,.12);font-size:14px;text-align:left}#chat .mp-open .mp-vt{display:block}#chat .mp-tf{cursor:pointer;width:215px;max-width:100%;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#fbab4a,#f78d2c);color:#fff;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.18)}#chat .mp-tf>div{display:flex;align-items:center;gap:10px;padding:11px 12px}#chat .mp-tf i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;color:#fff}#chat .mp-tf b{display:block;font-size:16px;font-weight:500;color:#fff}#chat .mp-tf small{font-size:12px;opacity:.9;color:#fff}#chat .mp-tf p{margin:0!important;padding:4px 12px;font-size:11px;line-height:1.5;border-top:1px solid rgba(255,255,255,.3);opacity:.9;color:#fff!important;text-align:left}#chat .mp-hb{background:linear-gradient(135deg,#f6705c,#e94a3c)}#chat .mp-img{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:160px;max-width:100%;min-height:150px;padding:14px 12px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#eef1f6,#cdd5e0);color:#5b6675;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-img svg{flex:none}#chat .mp-img span{display:block;width:100%;max-height:4.5em;overflow:hidden;font-size:12.5px;line-height:1.5;text-align:center;white-space:normal;word-break:break-all;overflow-wrap:anywhere}#chat .mp-img.mp-open span{max-height:none}#chat .mp-od{width:230px;max-width:100%;border-radius:9px;overflow:hidden;background:#fff;color:#111;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.16)}#chat .mp-od[data-ask]{cursor:pointer}#chat .mp-odt{padding:10px 12px 4px;font-size:14.5px;line-height:1.4;color:#111}#chat .mp-odm{display:flex;align-items:center;gap:10px;padding:2px 12px 10px;font-size:12.5px;line-height:1.5;color:#8e8e93}#chat .mp-odm span{flex:1;min-width:0;word-break:break-all}#chat .mp-odm i{flex:none;width:50px;height:50px;border-radius:50%;background:#f4f4f6;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px}#chat .mp-odf{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #eee;font-size:12px;color:#666}#chat .mp-odf b{width:16px;height:16px;border-radius:4px;background:#ff5000;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}#chat .mp-odf b.mt{background:#ffc300;color:#000}#chat .mp-odf em{margin-left:auto;font-style:normal;color:#fa9d3b}#chat .mp-act{display:flex;gap:8px;margin-top:6px}#chat .mp-act a{padding:5px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:#07c160;color:#fff;cursor:pointer;text-decoration:none}#chat .mp-act a+a{background:#fff;color:#333;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}#chat .mp-done{margin-top:5px;font-size:12px;color:#9a9a9e}#chat .mp-c{margin:10px 0;max-width:420px;padding:13px 14px;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}#chat .mp-c .mp-av{width:40px;height:40px;border-radius:50%;box-shadow:none}#chat .mp-c>div{flex:1;min-width:0}#chat .mp-c em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:600;font-size:14.5px;line-height:1.3;color:#111}#chat .mp-c em s{text-decoration:none;font-weight:400;font-size:12.5px;color:#8e8e93;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#chat .mp-c em i{flex:none;margin-left:auto;font-style:normal;font-weight:500;font-size:11px;line-height:1.5;padding:0 8px;border-radius:9px;color:#fff;background:#ff2442}#chat .mp-c p{margin:4px 0 9px!important;font-size:15px;line-height:1.55;color:inherit;word-break:break-word;overflow-wrap:anywhere}#chat .mp-c u{color:#3478f6;text-decoration:none}#chat .mp-c small{display:flex;align-items:center;gap:20px;color:#8e8e93;font-size:12.5px;line-height:1.2}#chat .mp-tr{margin-left:auto;cursor:pointer;color:#1d9bf0;text-decoration:none}#chat .mp-c .mp-zh{display:none;margin:-3px 0 9px!important;padding-left:8px;border-left:2px solid #1d9bf0;color:#8b98a5;font-size:14px}#chat .mp-tron .mp-zh{display:block}#chat .mp-cms{margin-top:10px;padding:7px 10px;border-radius:8px;background:#f4f4f6;font-size:13.5px;line-height:1.55;color:#333;text-align:left}#chat .mp-cm{padding:2px 0;word-break:break-word;overflow-wrap:anywhere}#chat .mp-cm b{font-weight:600;color:#576b95}#chat .mp-cm .mp-zh{margin:1px 0 3px!important;font-size:12.5px}#chat .mp-c .mp-old{color:#8e8e93;font-size:13.5px;padding-left:8px;border-left:2px solid #d8d8dc}#chat .mp-x .mp-cms{background:#16181c;color:#e7e9ea}#chat .mp-x .mp-cm b{color:#1d9bf0}#chat .mp-xhs u{color:#13386c}#chat .mp-weibo em i{background:#ff8200}#chat .mp-weibo u{color:#eb7350}#chat .mp-pyq .mp-av{border-radius:6px}#chat .mp-pyq em,#chat .mp-pyq u{color:#576b95}#chat .mp-pyq em i{background:#07c160}#chat .mp-x{background:#000;color:#e7e9ea}#chat .mp-x em{color:#e7e9ea}#chat .mp-x em s,#chat .mp-x small{color:#71767b}#chat .mp-x em i{background:#e7e9ea;color:#000}#chat .mp-x u{color:#1d9bf0}";
   const oldStyle = doc.getElementById(istyle.id); if (oldStyle) oldStyle.remove();
   doc.head.appendChild(istyle);
   /* 自定义美化: 用户自己写/上传的 CSS。手机界面的那份放在手机的 shadow DOM 里(只影响小手机, 排在自带样式后面所以能覆盖);
@@ -2548,7 +2607,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #28', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #29', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -2747,10 +2806,15 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'28' || 0;
+  const BUILD = +'29' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的版本号); 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版。
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 29, date: '2026-12-10', items: [
+      '正文里的小红书 / X / 微博 / 朋友圈:帖子和它的评论合成一张卡片显示;评论进手机后挂在帖子下面,不再变成单独的帖子(旧楼层可以在 设置 → 数据与诊断 → 从正文重建)',
+      '新增 设置 → 日期与时间:手机可以用现实时间,也可以给当前聊天设一个剧情里的日期时间(可以让时间停住),AI 也会知道"现在"是什么时候',
+      '小红书、X 的帖子和评论区也会显示你给这个人设的头像',
+    ] },
     { v: 28, date: '2026-12-09', items: [
       '修复:正文里 TA 和别人先后给你发消息时,前半段被收进"TA 的聊天"、你这边只剩后半段(已经错位的,可以在 设置 → 数据与诊断 → 从正文重建)',
       '头像统一:朋友圈、群聊里的发言人、"TA 的聊天"里的 NPC,都会用你在通讯录里给这个人设的头像;"TA 的聊天"里也能直接换头像',
@@ -2853,7 +2917,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v28 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 v29 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }

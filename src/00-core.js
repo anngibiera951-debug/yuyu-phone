@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:28 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:29 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -20,7 +20,12 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   const money = (n) => (Math.round((+n || 0) * 100) / 100).toFixed(2);
-  const hm = (t) => { const d = new Date(t || Date.now()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  /* 手机时间: 默认和现实一样; 每个聊天可以自定义 —— D.clk = { off: 和现实相差的毫秒 }(时间照常往前走)或 { fix: 停住的那一刻 }。
+     界面上显示的时刻(状态栏、主屏、日历、消息时间)都加上这个差值; 存下来的时间戳仍是现实时间 */
+  const clkOff = () => { try { const c = D && D.clk; return c ? (c.fix != null ? c.fix - Date.now() : +c.off || 0) : 0; } catch (e) { return 0; } };
+  const pnow = () => new Date(Date.now() + clkOff());
+  const clkText = () => { try { if (!D || !D.clk) return ''; const d = pnow(); return `〔${userName()}手机上现在的日期和时间〕${d.getFullYear()}年${dayStr(d)} ${hm()}(剧情里的"现在"以这个为准,不是现实中的日期)`; } catch (e) { return ''; } };
+  const hm = (t) => { const d = new Date((t || Date.now()) + clkOff()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const toast = (m) => { try { win.toastr && win.toastr.info(m, '', { timeOut: 2500 }); } catch (e) { /* */ } };
   const ctx = () => { try { return win.SillyTavern.getContext(); } catch (e) { return {}; } };
   // 酒馆的群聊(多张角色卡在一个聊天里): 取当前群和成员
