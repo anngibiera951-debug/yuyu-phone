@@ -130,7 +130,7 @@
       });
     } catch (e) { /* */ }
   }
-  function notify(t, cid, src, app) { if (cid || app) { ping(); const i = t.indexOf(': '); notes.unshift({ cid, src, app, name: t.slice(0, i), text: t.slice(i + 2) }); notes.length = Math.min(notes.length, 8); } clearTimeout(ntT); island(String(t).slice(0, 40)); ntT = setTimeout(() => island(), 2800); }
+  function notify(t, cid, src, app) { if (cid && !app) { const i0 = t.indexOf(': '); if (i0 > 0) t = aname(t.slice(0, i0)) + t.slice(i0); } if (cid || app) { ping(); const i = t.indexOf(': '); notes.unshift({ cid, src, app, name: t.slice(0, i), text: t.slice(i + 2) }); notes.length = Math.min(notes.length, 8); } clearTimeout(ntT); island(String(t).slice(0, 40)); ntT = setTimeout(() => island(), 2800); }
   function charm() { const el = $('.charm'), v = S.charm || '🧸'; el.style.display = S.charmOn ? '' : 'none'; el.style.setProperty('--bead', S.bead || '#f7b5c8'); el.querySelector('span').innerHTML = /^(https?:|data:|\/)/.test(v) ? `<img src="${esc(v)}">` : esc(v); }
   function pickFile(accept, cb) {
     const inp = doc.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0';

@@ -159,7 +159,9 @@
       body = list.map((i, n) => {
         const pm = /[¥￥]\s*([\d,]+(?:\.\d+)?)/.exec(i.content || ''), price = i.price || (pm ? parseFloat(pm[1].replace(/,/g, '')) : 0);
         const note = String(i.content || '').replace(/^\s*[¥￥]\s*[\d,.]+\s*[|｜·,，;；]?\s*/, '');
-        const wm = /美团|外卖|饿了么|[((][^))]*店[))]/.test((i.plat || '') + (i.shop || '') + i.title), plat = wm ? '美团外卖' : /京东/.test(i.plat || '') ? '京东' : '淘宝', bz = pkBusy.has(cid + ':buy:' + n);
+        const txt = (i.shop || '') + i.title + (i.content || ''), jd = /京东/.test((i.plat || '') + txt);
+        // 有平台字段的按字段来; 旧记录没有: 看店名/标题/备注像不像吃的喝的、有没有"(XX店)""送到"这类外卖才有的说法
+        const wm = i.plat ? /美团|外卖|饿了么/.test(i.plat) : !jd && /美团|外卖|饿了么|[((][^))]*店[))]|奶茶|咖啡|拿铁|烘焙|蛋糕|甜品|便当|盖饭|炒饭|炸鸡|汉堡|披萨|寿司|烧烤|麻辣烫|米线|螺蛳粉|粥铺|骑手|配送费|准时送|分钟送达|趁热/.test(txt), plat = wm ? '美团外卖' : jd ? '京东' : '淘宝', bz = pkBusy.has(cid + ':buy:' + n);
         return `<div class="tbo1" data-act="exp"><div class="tboh"><b>${shTag({ plat })}${esc(i.shop || (wm ? '外卖订单' : '网购订单'))} ›</b><span>${esc(i.st || (wm ? '已送达' : '交易成功'))}</span></div><div class="tbom"><i${imgOn() ? ` data-act="pkbuyimg" data-i="${n}" title="点击生成商品图"` : ''}>${i.url ? `<img src="${esc(i.url)}">` : ico(bz ? 'hourglass' : 'bag-fill')}${imgOn() && !i.url ? `<em>${bz ? '生成中' : '点击生成'}</em>` : ''}</i><div><p class="t">${esc(i.title)}</p><p class="n">${esc(note)}</p></div><div class="pr"><b>${price ? '¥' + money(price) : ''}</b><small>×1</small></div></div><div class="tbof"><small>${esc(i.time)}</small>${price ? `<span>实付款 <b><small>¥</small>${money(price)}</b></span>` : ''}</div><div class="tbob"><a>${wm ? '联系骑手' : '查看物流'}</a><a>加入购物车</a><a class="o">再买一单</a></div></div>`;
       }).join('');
     }

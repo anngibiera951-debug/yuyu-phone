@@ -39,10 +39,13 @@ const addFloor = (lines, user) => { const id = chat.length; chat.push({ mes: lin
     addFloor(['手机亮了。', '【微信】R老板:过来', '【微信】R老板:[转账]500|零花钱']); await sleep(4500);
     const rb = () => D().contacts.find((c) => c.name === 'R老板');
     log('AUTO contact=' + !!rb() + ' msgs=' + (rb() ? txt(rb().id).length : 0) + ' injectSim=' + /赌博下海模拟器/.test(inj.myphone_sync || ''));
+    addFloor(['他们在聊别的。', '【微信】R老板→小王:货到了吗', '【微信】小王→R老板:到了']); await sleep(4500);
+    log('TCHAT before keys=' + JSON.stringify(Object.keys(D().tchats || {})));
     click('.ic[data-app=wx]'); await sleep(900);
     log('ASK sheet=' + !!q('.sheet [data-act=askmain]') + ' opts=' + qa('.sheet [data-act=askmain]').map((e) => e.textContent).join('|'));
     click('.sheet [data-act=askmain][data-cid]'); await sleep(1200);
     log('SETMAIN name=' + D().mainName + ' contacts=' + D().contacts.map((c) => (c.id === 'main' ? 'main' : c.name)).join(',') + ' main=' + JSON.stringify(txt().slice(-2)) + ' peek=' + D().peek.main.memo.length + ' row=' + (q('[data-act=chat][data-cid=main] b') || {}).textContent + ' injectSim=' + /赌博下海模拟器/.test(inj.myphone_sync || '') + ' injectR=' + /R老板/.test(inj.myphone_sync || ''));
+    log('TCHAT after keys=' + JSON.stringify(Object.keys(D().tchats || {})) + ' n=' + ((D().tchats['小王'] || {}).msgs || []).length);
     addFloor(['【微信】R老板:睡了吗']); await sleep(4500);
     log('AFTER contacts=' + D().contacts.length + ' last=' + txt().slice(-1) + ' unread=' + D().contacts[0].unread);
     // 3) 备注名
@@ -50,6 +53,8 @@ const addFloor = (lines, user) => { const id = chat.length; chat.push({ mes: lin
     log('MENU ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|'));
     click('.sheet [data-act=alias]'); await sleep(60); q('#sf0').value = '老板大人'; click('[data-act=sheetok]'); await sleep(900);
     log('ALIAS saved=' + D().contacts[0].alias + ' title=' + q('.nb b').textContent + ' injectAlias=' + /老板大人/.test(inj.myphone_sync || ''));
+    const fa = addFloor(['【微信】R老板:想你了']); await sleep(4500);
+    log('ALIAS inline label=' + (fa.querySelector('.mp-r em') || {}).textContent + ' dataN=' + fa.querySelector('.mp-r').dataset.n + ' island=' + (root.querySelector('.isl span') || {}).textContent);
     // 4) 我转账 → [收款] → 重 roll
     addFloor(['【微信】小鱼:[转账]200|给你'], true); await sleep(4500);
     const tf = () => D().chats.main.filter((m) => m.type === 'transfer' && m.amount === 200)[0];

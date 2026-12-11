@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:36 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:37 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -155,6 +155,7 @@
     dFresh = !d;
     if (!D.contacts.find((c) => c.id === 'main')) D.contacts.unshift({ id: 'main' });
     ensureCast();
+    try { if (D.mainName) fixTchats(); } catch (e) { /* 界面还没准备好时先不管, 下次再整理 */ }
     dChat = chatId();
   }
   /* 本机备份: 每次保存都在浏览器的 IndexedDB 里留一份(按聊天分开)。
@@ -230,6 +231,24 @@
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
   // 界面上显示的名字: 有备注名用备注名(只是显示; 提示词和正文里认人仍用真名 cname)
   const dname = (c) => (c && c.alias) || cname(c);
+  // 按名字找备注名(通知、群里的发言人、正文气泡上的名字): 通讯录里这个人设了备注就显示备注, 否则原样
+  const aname = (n) => { if (!n || !D) return n; const c = D.contacts.find((x) => !x.group && cname(x) === n); return (c && c.alias) || n; };
+  /* "TA 的聊天"(D.tchats)是按参与的人存的: 主角色 ↔ 某人 只记对方的名字, 两个 NPC 之间记两个人。
+     主角色改名后, 以前按"两个 NPC"存的、其实有主角色参与的对话要改成只记对方(否则标题会变成"R老板 ↔ R老板、小王") */
+  function fixTchats() {
+    if (!D || !D.tchats) return false;
+    const ch = charName(); let chg = false;
+    Object.keys(D.tchats).forEach((k) => {
+      const t = D.tchats[k], names = String((t && t.name) || k).split('、');
+      if (!t || names.length < 2 || !names.includes(ch)) return;
+      const nk = names.filter((n) => n !== ch).sort().join('、'); if (!nk || nk === k) return;
+      const to = D.tchats[nk];
+      if (to) to.msgs = to.msgs.concat(t.msgs).sort((a, b) => (a.ts || 0) - (b.ts || 0)); else D.tchats[nk] = { name: nk, msgs: t.msgs };
+      delete D.tchats[k]; nav.forEach((o) => { if (o.p === 'tchat' && o.k === k) o.k = nk; });
+      chg = true;
+    });
+    return chg;
+  }
   const simCard = () => /模拟器|模拟人生|系统|世界|旁白|主持|simulator|rpg|narrator/i.test(cardName());
   /* 指定这个聊天的主角色(模拟器/世界卡: 卡名不是角色名)。name 留空 = 改回卡名。
      通讯录里已经有这个人(正文里自动建的)时, 把那边的聊天记录、TA 的手机内容等并进主聊天, 再去掉那个联系人 */
@@ -254,6 +273,7 @@
       D.contacts = D.contacts.filter((c) => c !== x);
       nav.forEach((o) => { if (o.cid === x.id) o.cid = 'main'; });
     }
+    fixTchats();
     saveD();
   }
   /* 按名字找头像(朋友圈、TA 的聊天、群里的发言人都用它): 我 → 我的头像; 主角色 → 主聊天头像;

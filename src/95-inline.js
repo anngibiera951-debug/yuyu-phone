@@ -175,7 +175,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     if (app !== 'wx') return threadHtml(appName, name, { name, text }, []);
     const m = parseReply(text, name)[0];
     if (!m) return null;
-    if (m.type === 'freq') return me ? null : `<div class="mp-r mp-fqr" data-app="wx" data-n="${esc(name)}" data-to="" ${vis}>${avh}<div><em>${esc(name)}</em><div class="mp-fq" data-n="${esc(name)}" title="点击处理"><b>请求添加你为朋友</b><span>${esc(m.text)}</span><small>点击 通过 / 拒绝</small></div></div></div><!--mp-->`;
+    if (m.type === 'freq') return me ? null : `<div class="mp-r mp-fqr" data-app="wx" data-n="${esc(name)}" data-to="" ${vis}>${avh}<div><em>${esc(aname(name))}</em><div class="mp-fq" data-n="${esc(name)}" title="点击处理"><b>请求添加你为朋友</b><span>${esc(m.text)}</span><small>点击 通过 / 拒绝</small></div></div></div><!--mp-->`;
     if (m.act) return `<div class="mp-r mp-s" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}><span>${esc(name)}${m.act === '收款' ? ' 已收款' : m.act === '退回' ? ' 退回了转账' : ' 已代付'}</span></div><!--mp-->`;
     const b = m.type === 'sticker' ? `<img class="mp-stk" data-bqb="${esc(m.p)}" data-i="${S.cdn}" src="${esc(stkUrl(m.p))}" title="${esc(m.cap)}">`
       : m.type === 'transfer' ? `<div class="mp-tf${m.hb ? ' mp-hb' : ''}" data-n="${esc(name)}"><div><i>${m.hb ? '福' : '¥'}</i><span><b>${m.hb ? esc(m.note || '恭喜发财,大吉大利') : '¥' + money(m.amount)}</b><small>${me ? '已发出' : '点击收款 / 退回'}${!m.hb && m.note ? ' · ' + esc(m.note) : ''}</small></span></div><p>${m.hb ? '微信红包' : '微信转账'}</p></div>`
@@ -185,7 +185,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       : m.type === 'image' ? `<div class="mp-img" data-k="${imgKey(m.text)}" data-me="${me ? 1 : ''}" data-n="${esc(name)}" title="点击展开/收起"><svg viewBox="0 0 48 48" width="40" height="40"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="28" rx="4"/><path d="M7 32l10-9 7 6 5-4 12 9"/><circle cx="31" cy="19" r="2.5"/></g></svg><span>${esc(m.text)}</span>${imgOn() ? '<em>点击生成图片</em>' : ''}</div>`
       : m.type === 'voice' ? `<div class="mp-b mp-vo" data-n="${esc(name)}" style="min-width:${60 + sec(m.text) * 4}px" title="点击转文字">${me ? `<i>${sec(m.text)}″</i> ${WAVE}` : `${WAVE} <i>${sec(m.text)}″</i>`}<div class="mp-vt">${esc(m.text)}</div></div>`
       : `<div class="mp-b">${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
-    return `<div class="mp-r${me ? ' mp-me' : ''}" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}>${avh}<div><em>${esc(name)}</em>${b}</div></div><!--mp-->`;
+    return `<div class="mp-r${me ? ' mp-me' : ''}" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}>${avh}<div><em>${esc(aname(name))}</em>${b}</div></div><!--mp-->`;
   }
   /* 正文里保持一条消息一个独立气泡(谁发给谁只在小手机里分类, 正文不显示); 只清掉 <p> 里塞 <div> 时浏览器拆出来的空段落, 免得气泡之间空一大截 */
   function groupRows(el) {
