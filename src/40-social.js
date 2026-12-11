@@ -202,6 +202,20 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     } catch (e) { toast(e.message || String(e)); }
     msgBusy.delete(bk); render();
   }
+  /* 外卖/购物卡片上的商品图: 按商品名记在 D.iimg 里(键 = odKey(商品名)), 小手机的卡片、正文气泡的卡片、订单列表共用同一张 */
+  const odKey = (name) => imgKey('od|' + String(name || ''));
+  const odUrl = (name) => (D && D.iimg && D.iimg[odKey(name)]) || '';
+  async function ordImg(name) {
+    const k = odKey(name);
+    if (!name || msgBusy.has('o' + k) || odUrl(name)) return;
+    if (!imgOn()) return toast('先在设置 → 生图 里填接口');
+    const d0 = D; msgBusy.add('o' + k); render();
+    try {
+      const u = await genImage((await picPrompt(name)) + ', product photo, clean background');
+      if (D === d0) { D.iimg = D.iimg || {}; D.iimg[k] = u; saveD(); inlineShow(k, u); }
+    } catch (e) { toast(e.message || String(e)); }
+    msgBusy.delete('o' + k); render();
+  }
   const imgBusy = new Set();
   // i = 只生成第几张; force = 已经有图也重画(重新生成); 都不给 = 把还没有图的都生成出来
   async function postImg(p, i, force) {

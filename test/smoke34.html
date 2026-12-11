@@ -79,6 +79,16 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     gen = (s) => (/生图提示词/.test(s) ? 'star projector lamp' : JSON.stringify([{ title: '星空投影小夜灯', content: '¥129', time: '昨天' }]));
     click('[data-act=peekgo]'); await sleep(5000); const r3 = imgReq.length; click('.tao i[data-act=pkbuyimg]'); await sleep(5000);
     log('BUYIMG list=' + qa('.tao').length + ' reqs=' + (imgReq.length - r3) + ' img=' + !!q('.tao i img') + ' req=' + imgReq[r3]);
+    // 7) 外卖/购物卡片的商品图: 小手机里自动生成; 正文气泡里的卡片; 订单列表
+    await home(); click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    gen = (s) => (/生图提示词/.test(s) ? 'a cup of milk tea' : '[外卖] 热奶茶|19|趁热喝');
+    const r4 = imgReq.length; q('#ci').value = '饿了'; click('[data-act=send]'); await sleep(12000);
+    const od = (D().chats.main || []).filter((m) => m.type === 'order').slice(-1)[0] || {};
+    log('ORDIMG name=' + od.name + ' reqs=' + (imgReq.length - r4) + ' req=' + imgReq[r4] + ' card=' + !!q('.od .odm i img'));
+    const r5 = imgReq.length, f10 = addFloor(['【微信】阿哲:[购物]羊绒围巾|299|送你的']); await sleep(9000);
+    log('ORDIMG inline reqs=' + (imgReq.length - r5) + ' pic=' + !!f10.querySelector('.mp-odm i img') + ' card=' + !!f10.querySelector('.mp-od'));
+    const f11 = addFloor(['【微信】阿哲:[外卖]热奶茶|19|再来一杯']); await sleep(6000);
+    log('ORDIMG reuse reqs=' + (imgReq.length - r5) + ' pic=' + !!f11.querySelector('.mp-odm i img'));
   } catch (e) { log('TEST ERR ' + (e.stack || e)); }
   log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
 })();

@@ -180,6 +180,7 @@
   }
   function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
     // 没有图的 [图片]: 正文里带进来的先看以前是不是画过; TA 新发来的, 开了"自动生成配图"就画出来(重建旧楼层时不画)
+    if (m.type === 'order' && m.from === 'them' && m.name && !odUrl(m.name) && imgOn() && S.imgAuto && (m.src == null || m.src >= (ctx().chat || []).length - 1)) setTimeout(() => ordImg(m.name), 400);
     if (m.type === 'image' && !m.url) {
       const u = m.src != null && D.iimg && D.iimg[imgKey(m.text)];
       if (u) m.url = u;

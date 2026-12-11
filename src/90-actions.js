@@ -343,6 +343,7 @@
     shopen: (d) => go({ p: 'shop', i: +d.i }),
     shimg: (d) => { if (imgOn()) shopImg(D.shop[+d.i], true); },
     // TA 的手机: 相册生图 / 壁纸
+    odimg: (d) => ordImg(d.n),
     pkbuyimg: (d) => peekBuyImg(top().cid || soloId(), +d.i),
     // 聊天里的 [图片]: 点一下按描述生成
     mimg: (d) => { const o = top(); let m = null, who = ''; if (o.p === 'tchat') { const t = D.tchats[o.k]; m = t && t.msgs.find((x) => x.id === d.id); who = m ? m.who : ''; } else { m = chatOf(o.cid).find((x) => x.id === d.id); who = m ? (m.from === 'me' ? userName() : m.who || cname(contact(o.cid))) : ''; } if (m) msgImg(m, who); },
@@ -359,6 +360,7 @@
       const g = D.shop[+d.i]; if (!g) return;
       const ord = { type: 'order', name: g.name, price: g.price, emoji: g.emoji, shop: g.plat, note: '', kind: d.k === 'ask' ? 'ask' : 'gift', status: d.k === 'ask' ? 'pending' : 'done' };
       if (d.k !== 'ask') { if (g.price > D.balance) return toast('余额不足'); bill('购买 ' + g.name, -g.price); }
+      if (g.url) { D.iimg = D.iimg || {}; D.iimg[odKey(g.name)] = g.url; }   // 商品页已经有图: 订单和聊天卡片直接用这张
       D.orders = [{ name: g.name, price: g.price, emoji: g.emoji, plat: g.plat, kind: d.k || 'self', ts: Date.now() }].concat(D.orders || []).slice(0, 40);
       if (d.k) { pushMe('main', ord); saveD(); toast(d.k === 'ask' ? '已发给 ' + charName() + ',等 TA 付款' : '已送给 ' + charName() + ',可以去微信再说点什么'); A.chat({ cid: 'main' }); return; }
       toast('下单成功'); saveD(); render();
