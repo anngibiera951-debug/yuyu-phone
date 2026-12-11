@@ -24,6 +24,13 @@
     sheet = `<h3>这张卡像是模拟器 / 世界卡<br><small style="font-weight:400;color:#888">主聊天、TA 的手机、备忘录、提醒都会用主角色的名字。这个聊天的主角色是谁?(以后可以在聊天右上角 ··· 里改)</small></h3><div class="wrap">${cs.map((c) => `<a data-act="askmain" data-cid="${c.id}">${esc(c.name)}</a>`).join('')}<a data-act="askmain" data-other="1">其他名字…</a><a data-act="askmain">保持「${esc(cardName())}」</a></div>`;
     render();
   }
+  async function selfShot(cid, desc) {
+    toast('正在生成照片…');
+    try {
+      const u = await genImage(await picPrompt(desc, true, userName()));
+      sendMsg(cid, { type: 'image', url: u, text: desc });
+    } catch (e) { toast(e.message || String(e)); }
+  }
   function askTf(hb) {
     const cid = top().cid, c = contact(cid), verb = hb ? '发红包给' : '转账给';
     ask(verb + ' ' + esc(cname(c)), ['金额', hb ? '祝福语(可选)' : '备注(可选)'], (a, n) => {
@@ -318,7 +325,7 @@
     peekwx: () => go({ p: 'wx', tab: 'ta' }),
     peekfind: () => go({ p: 'find', cid: top().cid || soloId() }),
     // 备注名 / 主角色: 聊天右上角菜单和 TA 的手机主屏共用
-    whomenu: () => { const c = contact(top().cid || soloId()); sheet = `<h3>${esc(dname(c))}${c.alias ? `<br><small style="font-weight:400;color:#888">本名:${esc(cname(c))}</small>` : ''}</h3><div class="wrap">${whoLinks(c)}</div>`; render(); },
+    whomenu: () => { const c = contact(top().cid || soloId()); sheet = `<h3>${esc(dname(c))}${c.alias ? `<br><small style="font-weight:400;color:#888">本名:${esc(cname(c))}</small>` : ''}</h3><div class="wrap">${whoLinks(c)}${(D.pwall || {})[c.id] ? '<a data-act="pwallx">恢复默认壁纸</a>' : ''}</div>`; render(); },
     alias: () => { const c = contact(top().cid || soloId()); sheet = null; ask(`给「${esc(cname(c))}」设置备注名`, [c.alias ? `当前:${c.alias}(留空 = 去掉备注)` : '备注名(只改手机里显示的名字)'], (v) => { if (v) c.alias = v.slice(0, 20); else delete c.alias; saveD(); }); },
     mainname: () => { sheet = null; ask('这个聊天的主角色叫什么', [`当前:${charName()}(留空 = 用角色卡名)`], (v) => { setMain(v); toast(`主角色:${charName()}`); syncInject(); scanInline(); }); },
     setmain: () => { const c = contact(top().cid || soloId()); sheet = null; if (c.id === 'main' || c.group) return render(); const n = c.name; setMain(n); toast(`已把「${n}」设为这个聊天的主角色`); syncInject(); scanInline(); render(); },
@@ -326,7 +333,28 @@
     addday: () => ask('添加纪念日', ['名称,如:在一起', '日期,如 2026-02-14'], (n, d) => { if (n && !isNaN(new Date(d))) { D.days.push({ name: n, date: d }); saveD(); } else toast('日期请写成 2026-02-14 这样'); }),
     delday: (d) => { D.days.splice(+d.i, 1); saveD(); render(); },
     plan: () => { const cs = cast(), w = cs.length > 1 ? (cs.includes(top().pw) ? top().pw : cs[0]) : ''; withLoad('plan', async () => { const j = await aiJSON(`【日程】现在不是写小说。请只根据「${w || charName()}」的人设、职业、性格和生活习惯,生成TA普通一天的日程安排 6~8 项,体现TA的性格和作息;不要复述、总结或延续已经发生的剧情。每项不超过 20 个字。只输出 JSON 数组,不要其他文字:[{"time":"09:00","thing":"做什么"}]`, '生成日常日程', true); const pl = (Array.isArray(j) ? j : j.plan || []).map((x) => ({ time: String(x.time || ''), thing: String(x.thing || '') })).filter((x) => x.thing); if (!pl.length) throw new Error('没有生成出日程,请重试'); S.plans = S.plans || {}; if (w) { D.plans = D.plans || {}; D.plans[w] = pl; S.plans[cardName() + '/' + w] = pl; } else { D.plan = pl; S.plans[cardName()] = pl; } saveS(); await flushD(); }); },
-    shopgo: () => { const q = view.querySelector('#shq').value.trim(); if (!q) return; top().q = q; top().tab = 'res'; withLoad('shop', async () => { const j = await aiJSON(`【购物/外卖平台】现在不是写小说。根据世界观(物价、时代、地点要符合设定),为搜索词生成 6 件商品或外卖,商品要具体、有真实感(品牌感的名字、规格、口味/尺码等)。${S.shopAdult ? '如果搜索词是成人向的(情趣内衣、玩具、计生用品等),可以照常给出这类商品,描述可以暧昧;只面向成年人。' : ''}只输出 JSON 数组,不要其他文字:[{"name":"商品名(含规格)","desc":"一句话卖点","price":数字,"emoji":"一个emoji","shop":"店铺名","sales":"如 月售2000+","type":"外卖 或 网购"}]`, '搜索:' + q); D.shop = (Array.isArray(j) ? j : j.items || []).map((x) => ({ name: String(x.name || ''), desc: String(x.desc || ''), price: Math.abs(parseFloat(x.price)) || 9.9, emoji: String(x.emoji || '🛍️').slice(0, 4), shop: String(x.shop || ''), sales: String(x.sales || ''), plat: PLAT[String(x.type || '').trim()] || (/外卖/.test(x.type) ? '美团外卖' : '淘宝') })).filter((x) => x.name); saveD(); }); },
+    shopgo: () => { const q = view.querySelector('#shq').value.trim(); if (!q) return; top().q = q; top().tab = 'res'; withLoad('shop', async () => {
+      const j = await aiJSON(`【购物/外卖平台】现在不是写小说。根据世界观(物价、时代、地点要符合设定),为搜索词生成 6 件商品或外卖,像真实电商平台的搜索结果:商品要具体、有真实感(品牌感的名字、规格、口味/尺码等)。${S.shopAdult ? '如果搜索词是成人向的(情趣内衣、玩具、计生用品等),可以照常给出这类商品,描述可以暧昧;只面向成年人。' : ''}只输出 JSON 数组,不要其他文字:[{"name":"商品标题(含规格,像电商标题)","desc":"两三句卖点介绍","price":到手价数字,"orig":优惠前原价数字,"tag":"一句促销或热度短语,如 本周热度+9% / 官方立减15%","emoji":"一个emoji","shop":"店铺名","from":"发货地,如 浙江杭州","sales":"如 已售2000+","type":"外卖 或 网购","revs":[{"user":"买家昵称","text":"一句真实口吻的评价"}],"prm":"这件商品的英文生图提示词"}]`, '搜索:' + q);
+      D.shop = (Array.isArray(j) ? j : j.items || []).map((x) => ({ name: String(x.name || ''), desc: String(x.desc || ''), price: Math.abs(parseFloat(x.price)) || 9.9, orig: Math.abs(parseFloat(x.orig)) || 0, tag: String(x.tag || '').slice(0, 24), emoji: String(x.emoji || '🛍️').slice(0, 4), shop: String(x.shop || ''), from: String(x.from || '').slice(0, 12), sales: String(x.sales || ''), revs: (Array.isArray(x.revs) ? x.revs : []).slice(0, 3).map((r) => ({ user: String((r && r.user) || '买家'), text: String((r && r.text) || '') })).filter((r) => r.text), prm: String(x.prm || ''), plat: PLAT[String(x.type || '').trim()] || (/外卖/.test(x.type) ? '美团外卖' : '淘宝') })).filter((x) => x.name);
+      saveD();
+      if (imgOn() && S.imgAuto) { const l = D.shop; setTimeout(async () => { for (const g of l.slice(0, 4)) if (D.shop === l) await shopImg(g); }, 50); }
+    }); },
+    shopcat: (d) => { const e = view.querySelector('#shq'); if (e) { e.value = d.q; A.shopgo(); } },
+    shopen: (d) => go({ p: 'shop', i: +d.i }),
+    shimg: (d) => { if (imgOn()) shopImg(D.shop[+d.i], true); },
+    // TA 的手机: 相册生图 / 壁纸
+    pkbuyimg: (d) => peekBuyImg(top().cid || soloId(), +d.i),
+    // 聊天里的 [图片]: 点一下按描述生成
+    mimg: (d) => { const o = top(); let m = null, who = ''; if (o.p === 'tchat') { const t = D.tchats[o.k]; m = t && t.msgs.find((x) => x.id === d.id); who = m ? m.who : ''; } else { m = chatOf(o.cid).find((x) => x.id === d.id); who = m ? (m.from === 'me' ? userName() : m.who || cname(contact(o.cid))) : ''; } if (m) msgImg(m, who); },
+    // 发帖时让 AI 画配图(画面描述留空就按正文来; 带上"我的外貌")
+    cgen: () => { const o = top(); if (!imgOn()) return toast('先在设置 → 生图 里填接口'); const pb = view.querySelector('#pb'), txt = pb ? pb.value.trim() : ''; ask('AI 生成配图', ['画面描述(留空 = 按正文来画)'], async (a) => { const desc = a || txt; if (!desc) return toast('先写点正文,或者填画面描述'); toast('正在生成配图…'); try { const u = await genImage(await picPrompt(desc, true, userName())); if (nav.includes(o)) { o.img = u; render(); } } catch (e) { toast(e.message || String(e)); } }); },
+    pkimg: () => { const o = top(); peekImg(o.cid || soloId(), o.i, true); },
+    pkimgall: () => peekImgAll(top().cid || soloId()),
+    pkwall: () => { const o = top(), cid = o.cid || soloId(), it = ((D.peek[cid] || {}).album || [])[o.i]; if (!it || !it.url) return; D.pwall = D.pwall || {}; D.pwall[cid] = { u: it.url }; saveD(); toast('已设为 TA 的手机壁纸'); },
+    pwallx: () => { sheet = null; const cid = top().cid || soloId(); if (D.pwall) delete D.pwall[cid]; saveD(); render(); },
+    phwallta: (d) => { const cid = soloId(); D.pwall = D.pwall || {}; D.pwall[cid] = { u: d.u }; saveD(); toast(`已设为 ${dname(contact(cid))} 的手机壁纸`); },
+    // 聊天里"拍照": 按描述(加上设置里"我的外貌")用生图接口画一张, 当作我拍的照片发出去
+    'p-gen': () => { const cid = top().cid; if (!imgOn()) return toast('先在设置 → 生图 里填接口'); ask('拍一张照片发给 TA(AI 生成)', ['画面描述,如:我在咖啡店的自拍'], (a) => { if (!a) return; panel = ''; selfShot(cid, a); }); },
     buy: (d) => {
       const g = D.shop[+d.i]; if (!g) return;
       const ord = { type: 'order', name: g.name, price: g.price, emoji: g.emoji, shop: g.plat, note: '', kind: d.k === 'ask' ? 'ask' : 'gift', status: d.k === 'ask' ? 'pending' : 'done' };
@@ -479,6 +507,7 @@
     if (t.id === 'pf') return;
     if (t.dataset.bal != null) { D.balance = +money(t.value); saveD(); return; }
     if (t.dataset.cast != null) { const l = [...new Set(t.value.split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean))]; S.cast = S.cast || {}; if (l.length) S.cast[cardName()] = l; else delete S.cast[cardName()]; saveS(); ensureCast(); saveD(); render(); return; }
+    if (t.dataset.look != null) { S.look = S.look || {}; const v = t.value.trim(); if (v) S.look[cardName()] = v; else delete S.look[cardName()]; saveS(); return; }
     if (t.dataset.persona != null) { S.persona = S.persona || {}; S.persona[cardName()] = t.value.trim(); saveS(); return; }
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();

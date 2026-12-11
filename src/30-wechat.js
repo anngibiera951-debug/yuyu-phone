@@ -178,7 +178,13 @@
       if (again) reply(cid);
     }
   }
-  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m); const c = chatOf(cid); if (c.length > 300) { D.archive = D.archive || {}; D.archive[cid] = (D.archive[cid] || []).concat(c.splice(0, 50)); D.archive[cid] = D.archive[cid].slice(-500); } if (S.autoSum && c.length % 20 === 0) trySummary(cid); saveD(); return m; }
+  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
+    // 没有图的 [图片]: 正文里带进来的先看以前是不是画过; TA 新发来的, 开了"自动生成配图"就画出来(重建旧楼层时不画)
+    if (m.type === 'image' && !m.url) {
+      const u = m.src != null && D.iimg && D.iimg[imgKey(m.text)];
+      if (u) m.url = u;
+      else if (m.from === 'them' && imgOn() && S.imgAuto && (m.src == null || m.src >= (ctx().chat || []).length - 1)) setTimeout(() => msgImg(m, m.who || cname(contact(cid))), 400);
+    } const c = chatOf(cid); if (c.length > 300) { D.archive = D.archive || {}; D.archive[cid] = (D.archive[cid] || []).concat(c.splice(0, 50)); D.archive[cid] = D.archive[cid].slice(-500); } if (S.autoSum && c.length % 20 === 0) trySummary(cid); saveD(); return m; }
   /* 智能总结: 每 20 条消息总结一次, 5 次总结后二次总结 */
   async function trySummary(cid) {
     if (!S.api || isMain()) return;

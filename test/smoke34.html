@@ -1,0 +1,85 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c34', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 8 && click('[data-act=back]'); i++) await sleep(30); };
+    const D = () => vars.myphone;
+    // 1) TA 相册: 刷新后自动出图, 拍到我的那张带上"我的外貌"
+    click('.ic[data-app=peek]'); await sleep(120); click('.tah [data-k=album]'); await sleep(120);
+    gen = JSON.stringify([{ title: '🌊', content: '海边的背影', time: '昨天', prm: 'a man standing by the sea, back view', me: false }, { title: '📷', content: '偷拍她在睡觉', time: '今天', prm: 'a girl sleeping on sofa', me: true }]);
+    click('[data-act=peekgo]'); await sleep(9000);
+    const alb = () => D().peek.main.album;
+    log('ALBUM n=' + alb().length + ' urls=' + alb().filter((x) => x.url).length + ' me=' + alb().map((x) => !!x.me) + ' imgs=' + qa('.tag a img').length + ' prompt=' + /相册[\s\S]*prm[\s\S]*小鱼/.test(gens[gens.length - 1] || ''));
+    log('ALBUM req0=' + imgReq[0] + ' || req1=' + imgReq[1]);
+    const w0 = (D().pwall || {}).main; log('AUTOWALL ' + (w0 ? 'set auto=' + w0.auto + ' isMe=' + (w0.u === alb()[1].url) : 'not set (50%)'));
+    // 手动设壁纸
+    click('.tag [data-i="0"]'); await sleep(120); log('DETAIL img=' + !!q('.tapic') + ' btns=' + qa('.taph .tbtn a').map((e) => e.textContent).join('|'));
+    click('[data-act=pkwall]'); await sleep(900); log('WALL manual=' + (D().pwall.main.u === alb()[0].url) + ' auto=' + D().pwall.main.auto);
+    const n0 = imgReq.length; click('.taph [data-act=pkimg]'); await sleep(3000); log('REGEN reqs=' + (imgReq.length - n0) + ' changed=' + (D().pwall.main.u !== alb()[0].url));
+    click('[data-act=back]'); await sleep(60); click('[data-act=back]'); await sleep(60);
+    log('HOME bg pic=' + !!q('.tabg.pic') + ' style=' + /url\(/.test(q('.tabg').getAttribute('style') || ''));
+    click('[data-act=whomenu]'); await sleep(60); log('WHO ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|')); click('.sheet [data-act=pwallx]'); await sleep(900); log('WALL reset=' + !(D().pwall || {}).main + ' pic=' + !!q('.tabg.pic'));
+    // 2) 聊天里拍照
+    await home(); click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    click('[data-act=pn][data-pn=plus]'); await sleep(80); log('PLUS gen=' + !!q('[data-act="p-gen"]'));
+    gen = 'selfie, sitting in a cafe, smiling';
+    const r0 = imgReq.length; click('[data-act="p-gen"]'); await sleep(80); q('#sf0').value = '我在咖啡店的自拍'; click('[data-act=sheetok]'); await sleep(6000);
+    const last = (D().chats.main || []).filter((m) => m.from === 'me').slice(-1)[0] || {};
+    log('SHOT type=' + last.type + ' url=' + /^data:image/.test(last.url || '') + ' text=' + last.text + ' req=' + imgReq[r0]);
+    // 3) 购物
+    await home(); click('.ic[data-app=shop]'); await sleep(120);
+    log('SHOP bar=' + !!q('.tbs') + ' cats=' + qa('.tbc a').length);
+    gen = JSON.stringify([{ name: '凝紫萱 汉洋折衷汉服 秋冬马面裙', desc: '古典交领配蛋糕裙摆,出门拍照很出片。', price: 138.42, orig: 179, tag: '官方立减15%', emoji: '👗', shop: '凝紫萱旗舰店', from: '山东菏泽', sales: '已售100+', type: '网购', revs: [{ user: '小**兔', text: '版型很好' }], prm: 'brown hanfu dress' }, { name: '热奶茶 大杯', desc: '少糖', price: 19, orig: 0, tag: '', emoji: '🧋', shop: '茶百道', from: '', sales: '月售2000+', type: '外卖', revs: [], prm: 'milk tea' }]);
+    q('#shq').value = '汉服'; click('[data-act=shopgo]'); await sleep(9000);
+    log('SHOP cards=' + qa('.tb1').length + ' imgs=' + qa('.tbi img').length + ' tags=' + qa('.tb1 .tbt').map((e) => e.textContent).join('|') + ' price=' + q('.tb1 strong').textContent + ' orig=' + D().shop[0].orig + ' prompt=' + /orig[\s\S]*revs/.test(gens[gens.length - 1] || ''));
+    click('.tb1[data-i="0"]'); await sleep(120);
+    log('DET page=' + !!q('.tbd') + ' banner=' + q('.tbp').textContent.replace(/\s+/g, ' ') + ' | rev=' + qa('.tbv').length + ' from=' + /山东菏泽/.test(q('.tbr').textContent) + ' btns=' + qa('.tbb a').map((e) => e.textContent).join('|'));
+    const b0 = D().balance; click('.tbb .b2'); await sleep(900); log('BUY bal=' + b0 + '->' + D().balance + ' orders=' + D().orders.length);
+    click('[data-act=back]'); await sleep(80); click('[data-act=shoptab]'); await sleep(80); log('ORD rows=' + qa('.shop .row').length);
+    // 4) 聊天里 TA 发的 [图片]: 自动生成; 提示词带上 TA 的外貌
+    await home(); click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    gen = (s) => (/生图提示词/.test(s) ? 'office selfie, man in suit' : '[图片] 他在办公室的自拍');
+    const r1 = imgReq.length; q('#ci').value = '在干嘛'; click('[data-act=send]'); await sleep(12000);
+    const im = (D().chats.main || []).filter((m) => m.from === 'them' && m.type === 'image').slice(-1)[0] || {};
+    log('CHATIMG text=' + im.text + ' url=' + /^data:image/.test(im.url || '') + ' req=' + imgReq.slice(r1).join(' / ') + ' look=' + gens.some((g) => /生图提示词/.test(g) && /short hair/.test(g)) + ' dom=' + !!q('.msgs img.pic'));
+    // 5) 正文气泡里的 [图片]
+    const r2 = imgReq.length, f9 = addFloor(['他发来一张照片。', '【微信】阿哲:[图片]窗外的雪']); await sleep(9000);
+    const im2 = (D().chats.main || []).filter((m) => m.src != null && m.type === 'image').slice(-1)[0] || {};
+    log('INLINEIMG reqs=' + (imgReq.length - r2) + ' url=' + !!im2.url + ' iimg=' + Object.keys(D().iimg || {}).length + ' pic=' + !!f9.querySelector('.mp-pic img') + ' placeholder=' + !!f9.querySelector('.mp-img'));
+    fire('message_updated', chat.length - 1); await sleep(3000); log('INLINEIMG again reqs=' + (imgReq.length - r2) + ' msgs=' + (D().chats.main || []).filter((m) => m.src != null && m.type === 'image').length);
+    // 6) TA 购物记录的商品图
+    await home(); click('.ic[data-app=peek]'); await sleep(120); click('.tah [data-k=buy]'); await sleep(120);
+    gen = (s) => (/生图提示词/.test(s) ? 'star projector lamp' : JSON.stringify([{ title: '星空投影小夜灯', content: '¥129', time: '昨天' }]));
+    click('[data-act=peekgo]'); await sleep(5000); const r3 = imgReq.length; click('.tao i[data-act=pkbuyimg]'); await sleep(5000);
+    log('BUYIMG list=' + qa('.tao').length + ' reqs=' + (imgReq.length - r3) + ' img=' + !!q('.tao i img') + ' req=' + imgReq[r3]);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

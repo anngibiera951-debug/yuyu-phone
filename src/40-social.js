@@ -43,7 +43,7 @@
 ${noMeHint()}
 ${S.aiPost ? `其中可以有 0~1 条是${userName()}本人发的(author 写"${userName()}",内容符合${userName()}的人设和最近经历)。` : `不要替${userName()}发帖,author 不能是${userName()}。`}
 ${pend.length ? `另外,下面这些帖子里有${userName()}发的帖子或评论还没人回应,请在 replies 里给每个编号生成 2~4 条新评论或回复(回复${userName()}的评论时 to 写"${userName()}";「${charName()}」如果按人设会看到并在意,可以来${app === 'pyq' ? '点赞或' : ''}评论):\n${pendTxt}\n` : ''}只输出 JSON,不要任何其他文字。格式:{"posts":[帖子],"replies":[{"no":编号,${app === 'pyq' ? '"likers":["新来点赞的熟人名字"],' : ''}"comments":[评论]}]${app === 'weibo' && !topic ? ',"hot":[热搜]' : ''}}
-${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)","heat":热度数字(几十万到几千万),"tag":"爆、沸、热、新 之一,或空字符串"},一共 10 条,按热度从高到低。这是这个世界里此刻的微博热搜榜:娱乐八卦、社会新闻、生活话题混着来;其中 1~3 条和最近的剧情或剧情里的人物有关(他们不是公众人物时,写成路人视角的同城、校园或行业话题),posts 里也要有帖子在聊榜上的词条\n' : ''}帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线)"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
+${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)","heat":热度数字(几十万到几千万),"tag":"爆、沸、热、新 之一,或空字符串"},一共 10 条,按热度从高到低。这是这个世界里此刻的微博热搜榜:娱乐八卦、社会新闻、生活话题混着来;其中 1~3 条和最近的剧情或剧情里的人物有关(他们不是公众人物时,写成路人视角的同城、校园或行业话题),posts 里也要有帖子在聊榜上的词条\n' : ''}帖子 = {"author":"${app === 'pyq' ? '名字' : '网名'}","title":"标题${app === 'xhs' ? '' : '(可为空字符串)'}","content":"正文","tags":["话题"],"emoji":"一个代表配图的emoji","pics":["每张配图画面的中文描述"]${canImg ? ',"imgs":["和 pics 一一对应的英文生图提示词(单张照片的画面、人物外貌、构图、光线${lookHint()})"]' : ''},"likes":数字${app === 'pyq' ? ',"likers":["点赞的熟人名字"]' : ''},"comments":[评论](2~4条)}
 配图 pics:像真人发${s.name}那样,一条帖子 0~${imgMaxN()} 张,多数 1~3 张,纯文字的帖子写空数组 [];多张时是同一件事的几张不同照片(不同角度、不同对象、细节特写);数组里每个元素只描述一张独立的照片,不要把几张写进同一个元素,也不要写成拼图、九宫格
 评论 = {"user":"${app === 'pyq' ? '名字' : '网名'}","text":"内容","to":"被回复的人,可省略"${app === 'x' ? ',"zh":"中文翻译"' : ''}}${app === 'x' ? '\nX 的帖子和评论正文用英文写,帖子也多加一个字段 "zh":"中文翻译"' : ''}`;
     const j = await aiJSON(sys, `请生成${s.name}的最新内容。`);
@@ -167,6 +167,40 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     if (d.b64_json) return uploadData('data:image/png;base64,' + d.b64_json);
     if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return uploadData(data); } catch (e) { return d.url; } }
     throw new Error('生图接口没有返回图片');
+  }
+  // 外貌: "我的外貌"(S.myLook)和按角色卡存的"TA 的外貌"(S.look[卡名]); 让 AI 写生图提示词时带上
+  const myLook = () => String(S.myLook || '').trim();
+  const taLook = () => String((S.look || {})[cardName()] || '').trim();
+  const lookHint = (noMe) => { const a = taLook(), b = noMe ? '' : myLook(); return (a ? `;画面里有「${charName()}」时外貌按:${a}` : '') + (b ? `;画面里有${userName()}时外貌按:${b}` : ''); };
+  /* 画面描述(多半是中文) → 一行英文生图提示词(NovelAI 这类只认英文 tag)。me = 画的是我自己, 前面固定带上"我的外貌";
+     who = 这张图是谁发的。API 关着或转不了就原样用 */
+  async function picPrompt(desc, me, who) {
+    desc = String(desc || '').trim(); let p = desc;
+    if (S.api && /[\u4e00-\u9fff]/.test(desc)) {
+      try { p = String(await ai(`【生图提示词】现在不是写小说。把下面这张照片/图片的画面描述改写成一行英文生图提示词(逗号分隔的短语:画面里的人或物、动作表情、服装、场景、光线、构图)${who ? `。这张图是${who}发的` : ''}${lookHint(me)}。不要解释,只输出提示词。` + ADULT, desc, true)).split('\n')[0].trim() || desc; } catch (e) { p = desc; }
+    }
+    return (me && myLook() ? myLook() + ', ' : '') + p;
+  }
+  /* 聊天里没有图的 [图片] 消息(TA 发的、正文里带进来的): 按描述画出来。
+     来自正文的(m.src)按文字记在 D.iimg 里: 这一楼被重新导入、正文气泡重排时还能找回这张图 */
+  const msgBusy = new Set();
+  const imgKey = (t) => hashS('img|' + String(t || ''));
+  const mbKey = (m) => (m.src != null ? 'k' + imgKey(m.text) : m.id);
+  function iimgPut(text, u) {
+    const k = imgKey(text); D.iimg = D.iimg || {}; D.iimg[k] = u;
+    const ks = Object.keys(D.iimg); if (ks.length > 150) ks.slice(0, 40).forEach((x) => delete D.iimg[x]);
+    Object.values(D.chats).concat(Object.values(D.tchats || {}).map((t) => t.msgs)).forEach((a) => a.forEach((x) => { if (x.type === 'image' && !x.url && x.src != null && imgKey(x.text) === k) x.url = u; }));
+    inlineShow(k, u);
+  }
+  async function msgImg(m, who) {
+    if (!m || m.url || msgBusy.has(mbKey(m))) return;
+    if (!imgOn()) return toast('先在设置 → 生图 里填接口');
+    const d0 = D, bk = mbKey(m); msgBusy.add(bk); render();
+    try {
+      const u = await genImage(await picPrompt(m.text, m.from === 'me', who));
+      if (D === d0) { m.url = u; if (m.src != null) iimgPut(m.text, u); saveD(); }
+    } catch (e) { toast(e.message || String(e)); }
+    msgBusy.delete(bk); render();
   }
   const imgBusy = new Set();
   // i = 只生成第几张; force = 已经有图也重画(重新生成); 都不给 = 把还没有图的都生成出来
