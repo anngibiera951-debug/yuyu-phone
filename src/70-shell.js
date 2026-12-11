@@ -92,7 +92,9 @@
     bar.appendChild(save);
     if (onRe) { const re = mk('a', btn, '重新生成这张'); re.addEventListener('click', () => { d.remove(); onRe(i); }); bar.appendChild(re); }
     const show = () => {
-      im.src = list[i]; save.href = list[i]; dots.textContent = '';
+      const u = list[i];
+      if (isRef(u)) { im.src = IMG_BLANK; save.removeAttribute('href'); imgGet(u.slice(IMGREF.length)).then((dd) => { if (list[i] !== u) return; im.src = dd || IMG_PH; if (dd) save.href = dd; }); } else { im.src = u; save.href = u; }
+      dots.textContent = '';
       if (list.length > 1) list.forEach((u, k) => dots.appendChild(mk('i', `width:7px;height:7px;border-radius:50%;background:#fff;opacity:${k === i ? 1 : 0.35}`)));
     };
     const step = (n) => { i = (i + n + list.length) % list.length; show(); };

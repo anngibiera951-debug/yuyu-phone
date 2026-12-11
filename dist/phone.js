@@ -68,6 +68,36 @@
     r.onerror = () => rej(r.error);
     r.onsuccess = () => { try { const db = r.result, tx = db.transaction('kv', mode), q = f(tx.objectStore('kv')); tx.oncomplete = () => { db.close(); res(q.result); }; tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); }; } catch (e) { rej(e); } };
   });
+  /* 生成的图片: 传不上酒馆服务器时不把整张图塞进聊天变量(聊天文件会被撑大、存不上), 而是放进本机 IndexedDB(键 'I:' + id),
+     聊天数据里只留 "mpimg:id" 这个记号; 显示时由 fixImgs() 把记号换成真正的图。这种图只在生成它的这台设备上看得到;
+     之后传得上服务器时 slimD()(40-social.js)会补传并换成正常地址 */
+  const IMGREF = 'mpimg:', imgMem = new Map(), imgWait = new Map();
+  const IMG_PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#e5e5ea"/><text x="120" y="112" text-anchor="middle" font-size="15" fill="#8e8e93" font-family="sans-serif">图片只保存在</text><text x="120" y="136" text-anchor="middle" font-size="15" fill="#8e8e93" font-family="sans-serif">生成它的那台设备上</text></svg>');
+  const IMG_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const idbT = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('idb timeout')), ms || 8000))]);
+  const isRef = (u) => typeof u === 'string' && u.startsWith(IMGREF);
+  async function imgLocal(data) { const id = uid(); try { await idbT(bigDb('readwrite', (st) => st.put(data, 'I:' + id))); imgMem.set(id, data); return IMGREF + id; } catch (e) { return ''; } }
+  const imgGet = (id) => {
+    if (imgMem.has(id)) return Promise.resolve(imgMem.get(id));
+    if (!imgWait.has(id)) imgWait.set(id, idbT(bigDb('readonly', (st) => st.get('I:' + id))).then((d) => { imgWait.delete(id); if (typeof d === 'string' && d) { imgMem.set(id, d); return d; } return ''; }).catch(() => { imgWait.delete(id); return ''; }));
+    return imgWait.get(id);
+  };
+  // 同步拿图(CSS 背景用): 内存里有就给; 没有先返回空并去读, 读到后重画一次
+  const imgSrc = (u) => { if (!isRef(u)) return u || ''; const id = u.slice(IMGREF.length); if (imgMem.has(id)) return imgMem.get(id); imgGet(id).then((d) => { if (d && shown) render(); }); return ''; };
+  // 把一块界面里 <img src="mpimg:…"> 换成真正的图(正文气泡里的顺手更新"这一楼处理过"的记号, 免得被当成改动重排)
+  function fixImgs(sc) {
+    if (!sc) return;
+    sc.querySelectorAll('img[src^="' + IMGREF + '"]').forEach((im) => {
+      const id = im.getAttribute('src').slice(IMGREF.length), mt = im.closest('.mes_text');
+      const put = (d) => { const same = mt && mt.__mpDone === mt.innerHTML; im.src = d; if (same) mt.__mpDone = mt.innerHTML; };
+      im.dataset.mp = id;
+      if (imgMem.has(id)) return put(imgMem.get(id));
+      put(IMG_BLANK);
+      imgGet(id).then((d) => put(d || IMG_PH));
+    });
+  }
+  // 本机图片最多留 400 张, 超了删最旧的(键里带时间, 按字母序就是时间序)
+  setTimeout(() => { bigDb('readonly', (st) => st.getAllKeys()).then((ks) => { const l = (ks || []).filter((k) => typeof k === 'string' && k.startsWith('I:')).sort(); if (l.length > 400) bigDb('readwrite', (st) => { l.slice(0, l.length - 400).forEach((k) => st.delete(k)); return st.count(); }).catch(() => {}); }).catch(() => {}); }, 30000);
   const isBig = (v) => typeof v === 'string' && v.length > 1500 && v.startsWith('data:');
   // 把 src 里的大图补回 dst 里被清空的位置(只补空着的, 不覆盖后来换过的)
   const bigFill = (dst, src) => { if (!dst || !src || typeof dst !== 'object' || typeof src !== 'object') return; Object.keys(dst).forEach((k) => { if (dst[k] === '' && isBig(src[k])) dst[k] = src[k]; else if (dst[k] && typeof dst[k] === 'object') bigFill(dst[k], src[k]); }); };
@@ -804,14 +834,58 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   }
 
   /* ---------- 生图(OpenAI 兼容的 /v1/images/generations) ---------- */
-  async function uploadData(data) {
+  // 传到酒馆服务器: 成功返回文件地址, 失败返回 ''
+  async function upTry(data) {
     try {
       const ext = ((data.match(/^data:image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg');
       const r = await win.fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `myphone_${Date.now()}.${ext}`, data: data.split(',')[1] }) });
       const j = r.ok ? await r.json() : null;
       if (j && j.path) { const p = String(j.path).replace(/\\/g, '/'); const ok = await new Promise((res) => { const t = new win.Image(); t.onload = () => res(true); t.onerror = () => res(false); t.src = p; }); if (ok) return p; }
-    } catch (e) { /* 传不上去就直接用原数据 */ }
-    return data;
+    } catch (e) { /* 传不上去 */ }
+    return '';
+  }
+  // 用户自己选的图(头像/壁纸/表情等设置里的图): 传不上去就原样返回, 由设置那边存本机
+  async function uploadData(data) { return (await upTry(data)) || data; }
+  // 缩小: 最长边超过 1024 的缩到 1024, 转成 JPEG(一张从一两 MB 降到一百多 KB); 缩不了或反而变大就用原图
+  function shrink(data) {
+    return new Promise((res) => {
+      try {
+        const im = new win.Image(), t = setTimeout(() => res(data), 6000);
+        im.onload = () => { clearTimeout(t); try { const k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight, 1)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k)); const c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); const o = c.toDataURL('image/jpeg', 0.86); res(o && o.length < data.length ? o : data); } catch (e) { res(data); } };
+        im.onerror = () => { clearTimeout(t); res(data); };
+        im.src = data;
+      } catch (e) { res(data); }
+    });
+  }
+  // 生成的图: 先缩小; 传得上服务器就用服务器地址, 传不上就放本机(聊天数据里只留记号), 本机也放不了才原样留着
+  async function keepImg(data) { if (typeof data !== 'string' || !data.startsWith('data:image')) return data; const d = await shrink(data); return (await upTry(d)) || (await imgLocal(d)) || d; }
+  /* 给聊天数据瘦身(启动后半分钟一次, 之后每一分半一次, 没事可做时只是扫一遍):
+     1) 聊天数据里整张存着的大图(旧版本留下的、聊天里自己发的照片)搬走: 缩小 → 传服务器或放本机, 同一张图只搬一次;
+     2) 只存在本机的图再试着传一次(每次最多 3 张; 传不上的话 10 分钟内不再试), 传上去别的设备才看得到。
+     头像(avatar / navs)很小, 而且要用在 CSS 里, 不动 */
+  let slimBusy = false, upFailAt = 0;
+  async function slimD() {
+    if (slimBusy || !D || dHold) return;
+    const d0 = D, big = [], refs = [];
+    const walk = (o) => { if (!o || typeof o !== 'object') return; Object.keys(o).forEach((k) => { const v = o[k]; if (typeof v === 'string') { if (k === 'avatar') return; if (v.length > 30000 && v.startsWith('data:image')) big.push([o, k]); else if (isRef(v)) refs.push([o, k]); } else if (k !== 'navs' && k !== 'sig') walk(v); }); };
+    walk(D);
+    const canUp = refs.length && Date.now() - upFailAt > 600000;
+    if (!big.length && !canUp) return;
+    slimBusy = true; let chg = false;
+    try {
+      const done = new Map();
+      for (const [o, k] of big) { if (D !== d0) break; const v = o[k]; if (typeof v !== 'string') continue; let r = done.get(v); if (r == null) { r = await keepImg(v); done.set(v, r); } if (o[k] === v && r !== v) { o[k] = r; chg = true; } }
+      if (canUp && D === d0) {
+        for (const ref of [...new Set(refs.map((x) => x[0][x[1]]))].slice(0, 3)) {
+          const d = await imgGet(ref.slice(IMGREF.length)); if (!d) continue;
+          const p = await upTry(d); if (!p) { upFailAt = Date.now(); break; }
+          if (D !== d0) break;
+          refs.forEach((x) => { if (x[0][x[1]] === ref) { x[0][x[1]] = p; chg = true; } });
+        }
+      }
+      if (chg && D === d0) { saveD(); if (shown) render(); try { scanInline(); } catch (e) { /* */ } }
+    } catch (e) { /* 下次再试 */ }
+    slimBusy = false;
   }
   /* NovelAI 生图。返回的是 zip 压缩包, 里面是 png。
      填了 Token: 浏览器直接请求 NovelAI(被跨域拦截时走酒馆的 CORS 代理); 没填: 走酒馆自带的 NovelAI 接口, 用酒馆里保存的密钥 */
@@ -851,7 +925,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
       if (!r.ok) throw new Error(r.status === 400 ? '酒馆里没有保存 NovelAI 密钥:在设置 → 生图里填 Token,或先在酒馆的 API 连接里连一次 NovelAI' : `NovelAI 生图失败(${r.status}),具体原因看酒馆后台窗口`);
       const b64 = (await r.text()).trim();
       if (b64.length < 80) throw new Error('NovelAI 没有返回图片');
-      return uploadData('data:image/png;base64,' + b64);
+      return keepImg('data:image/png;base64,' + b64);
     }
     const body = { action: 'generate', input: o.prompt, model: o.model, parameters: {
       params_version: 3, prefer_brownian: true, negative_prompt: o.negative_prompt, height: o.height, width: o.width, scale: o.scale, seed: o.seed, sampler: o.sampler, noise_schedule: o.scheduler, steps: o.steps, n_samples: 1,
@@ -864,7 +938,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     if (!r.ok) throw new Error(`NovelAI 生图失败 ${r.status}${r.status === 401 ? '(Token 不对或已失效)' : r.status === 402 ? '(需要订阅或点数不足)' : ''} ${(await r.text().catch(() => '')).slice(0, 120)}`);
     const png = await unzipFirst(await r.arrayBuffer(), '.png');
     const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: 'image/png' })); });
-    return uploadData(data);
+    return keepImg(data);
   }
   async function genImage(prompt) {
     if (S.imgProv === 'nai') return genNai(prompt);
@@ -874,8 +948,8 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     const r = await win.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.imgKey }, body: JSON.stringify({ model: S.imgModel || 'dall-e-3', prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt + ', one single photo, not a collage, no split panels', n: 1, size: S.imgSize || '1024x1024' }) });
     if (!r.ok) throw new Error(`生图失败 ${r.status} ${(await r.text()).slice(0, 120)}`);
     const d = ((await r.json()).data || [])[0] || {};
-    if (d.b64_json) return uploadData('data:image/png;base64,' + d.b64_json);
-    if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return uploadData(data); } catch (e) { return d.url; } }
+    if (d.b64_json) return keepImg('data:image/png;base64,' + d.b64_json);
+    if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return keepImg(data); } catch (e) { return d.url; } }
     throw new Error('生图接口没有返回图片');
   }
   // 外貌: "我的外貌"(S.myLook)和按角色卡存的"TA 的外貌"(S.look[卡名]); 让 AI 写生图提示词时带上
@@ -1216,7 +1290,9 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     bar.appendChild(save);
     if (onRe) { const re = mk('a', btn, '重新生成这张'); re.addEventListener('click', () => { d.remove(); onRe(i); }); bar.appendChild(re); }
     const show = () => {
-      im.src = list[i]; save.href = list[i]; dots.textContent = '';
+      const u = list[i];
+      if (isRef(u)) { im.src = IMG_BLANK; save.removeAttribute('href'); imgGet(u.slice(IMGREF.length)).then((dd) => { if (list[i] !== u) return; im.src = dd || IMG_PH; if (dd) save.href = dd; }); } else { im.src = u; save.href = u; }
+      dots.textContent = '';
       if (list.length > 1) list.forEach((u, k) => dots.appendChild(mk('i', `width:7px;height:7px;border-radius:50%;background:#fff;opacity:${k === i ? 1 : 0.35}`)));
     };
     const step = (n) => { i = (i + n + list.length) % list.length; show(); };
@@ -1754,7 +1830,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const cid = o.cid || soloId(), c = contact(cid), k = o.k || '', ld = loading === 'peek', nm = esc(dname(c));
     const re = `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`;
     if (!k) {
-      const ps = D.contacts.filter((x) => !x.group), a = cavatar(c), pw = ((D.pwall || {})[cid] || {}).u;
+      const ps = D.contacts.filter((x) => !x.group), a = cavatar(c), pw = imgSrc(((D.pwall || {})[cid] || {}).u);
       const icon = (act, attr, cls, g, lb) => `<div class="ic" data-act="${act}" ${attr}><i class="${cls}">${ico(g)}</i><span>${lb}</span></div>`;
       return `<div class="app tah ${S.iconGlass !== false ? 'glass' : ''}"><div class="tabg${pw ? ' pic' : ''}"${pw || a ? ` style="background-image:url('${esc(pw || a)}')"` : ''}></div><div class="tatop"><a data-act="back">‹</a>${ps.length > 1 ? `<div class="ppl">${ps.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(dname(x))}</a>`).join('')}</div>` : ''}</div>
 <div class="wd"><h1>${hm()}</h1><p>${dayStr(pnow())}</p><p class="taw" data-act="whomenu">${av(a, dname(c))}<span>${nm} 的 iPhone</span>${ico('square-pencil')}</p></div>
@@ -1879,6 +1955,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const h = pnow().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
     $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (o.p === 'peek' && (!o.k || o.k === 'av' || (o.k === 'album' && o.i != null))) || (o.p === 'set' && S.iconGlass !== false) || (locked && S.lock));
     $('.scr').style.setProperty('--bubble-me', S.bubbleColor || '#95ec69');
+    fixImgs(view);
     tick(); badge(); charm();
   }
   const ask = (title, fields, cb) => { sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) e.focus(); };
@@ -2037,7 +2114,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
     // 点图片看大图; 帖子的配图可以左右翻同一条帖子里的其他几张, 也可以在大图里重新生成这一张
     zoom: (d, el) => {
-      const src = el.getAttribute('src'), p = d.id ? findPost(d.id) : null;
+      const src = el.dataset.mp ? IMGREF + el.dataset.mp : el.getAttribute('src'), p = d.id ? findPost(d.id) : null;
       if (!p) return zoomImg([el.currentSrc || el.src]);
       const all = pUrls(p), list = all.filter(Boolean);
       zoomImg(list, list.indexOf(src), imgOn() && !p.mine ? (j) => postImg(p, all.indexOf(list[j]), true) : null);
@@ -2093,7 +2170,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     csopen: (d) => { const id = d.id; A.chat({ cid: d.cid }); setTimeout(() => { const el = id && view.querySelector(`.msg[data-mid="${id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('hit'); } else toast('这条消息比较早,已经归档,不在当前聊天页里'); }, 80); },
     phopen: (d) => go({ p: 'album', i: +d.i }),
     phnav: (d) => { const o = top(), n = albumList().length; if (!n) return back(); o.i = (o.i + +d.d + n) % n; render(); },
-    phwall: (d) => { S.wall = d.u; saveS(); render(); toast('已设为主屏壁纸'); },
+    phwall: (d) => { const set = (u) => { S.wall = u; saveS(); render(); toast('已设为主屏壁纸'); }; if (isRef(d.u)) imgGet(d.u.slice(IMGREF.length)).then((x) => (x ? set(x) : toast('这张图不在这台设备上'))); else set(d.u); },
     callok: () => { const o = top(); if (o.p !== 'call' || o.st !== 'in') return; o.st = 'on'; o.t0 = Date.now(); if (o.first) { o.log.push({ t: o.first }); if (S.ttsOn) speak(o.first, cname(contact(o.cid))); render(); } else callTurn(o); },
     planw: (d) => { top().pw = d.n; render(); },
     cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(dname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a>${whoLinks(c)}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.group ? '' : `<a data-act="blk"${c.blocked ? '' : ' style="color:#fa5151"'}>${c.blocked ? '移出黑名单' : '拉黑'}</a>`}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
@@ -2648,7 +2725,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     if (reload && doc.querySelector('#chat .mp-r,#chat .mp-c')) { try { ctx().reloadCurrentChat(); } catch (e) { /* */ } }
   }
   const hasPhoneText = (txt, isUser) => { LINE.lastIndex = 0; MSG.lastIndex = 0; USERLINE.lastIndex = 0; const r = LINE.test(txt) || MSG.test(txt) || /<rednote>/i.test(txt) || (isUser && USERLINE.test(txt)); LINE.lastIndex = 0; MSG.lastIndex = 0; USERLINE.lastIndex = 0; return r; };
-  function scanInline(lim) {
+  function scanInline(lim) { scanInline0(lim); try { fixImgs(doc.getElementById('chat')); } catch (e) { /* */ } }
+  function scanInline0(lim) {
     if (!inlineOn() || !D) return;
     let list = [...doc.querySelectorAll('#chat .mes_text')]; if (lim) list = list.slice(-lim);
     list.forEach((el) => {
@@ -2969,7 +3047,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const html = last ? last.innerHTML : '';
     const rep = [WM + '诊断 #38', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
-      `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
+      `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
     win.alert(rep + '\n\n(已复制,可直接粘贴发给作者)');
   }
@@ -3529,7 +3607,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   } catch (e) { console.warn('[小手机] 事件绑定失败', e); }
   const onResize = () => layout();
   win.addEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.addEventListener('resize', onResize);
-  const timer = setInterval(() => { tick(); if (M.tog && top().p === 'player') { const e = view.querySelector('.togt'); if (e) e.textContent = `和 ${charName()} 一起听了 ${togMin()} 分钟`; } if (top().p === 'home' && shown && !sheet) { const h = view.querySelector('.wd h1'); if (h) h.textContent = hm(); } }, 15000);
+  let slimN = 0;
+  const timer = setInterval(() => { if (++slimN % 6 === 2) slimD(); tick(); if (M.tog && top().p === 'player') { const e = view.querySelector('.togt'); if (e) e.textContent = `和 ${charName()} 一起听了 ${togMin()} 分钟`; } if (top().p === 'home' && shown && !sheet) { const h = view.querySelector('.wd h1'); if (h) h.textContent = hm(); } }, 15000);
   // 刷新/关闭页面前把还没写盘的数据立刻存掉(之前 400ms 防抖内刷新会丢, 比如刚生成的日程)
   const onUnload = () => { if (saveT) flushD(true); };
   win.addEventListener('beforeunload', onUnload);

@@ -138,7 +138,7 @@
     const cid = o.cid || soloId(), c = contact(cid), k = o.k || '', ld = loading === 'peek', nm = esc(dname(c));
     const re = `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`;
     if (!k) {
-      const ps = D.contacts.filter((x) => !x.group), a = cavatar(c), pw = ((D.pwall || {})[cid] || {}).u;
+      const ps = D.contacts.filter((x) => !x.group), a = cavatar(c), pw = imgSrc(((D.pwall || {})[cid] || {}).u);
       const icon = (act, attr, cls, g, lb) => `<div class="ic" data-act="${act}" ${attr}><i class="${cls}">${ico(g)}</i><span>${lb}</span></div>`;
       return `<div class="app tah ${S.iconGlass !== false ? 'glass' : ''}"><div class="tabg${pw ? ' pic' : ''}"${pw || a ? ` style="background-image:url('${esc(pw || a)}')"` : ''}></div><div class="tatop"><a data-act="back">‹</a>${ps.length > 1 ? `<div class="ppl">${ps.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(dname(x))}</a>`).join('')}</div>` : ''}</div>
 <div class="wd"><h1>${hm()}</h1><p>${dayStr(pnow())}</p><p class="taw" data-act="whomenu">${av(a, dname(c))}<span>${nm} 的 iPhone</span>${ico('square-pencil')}</p></div>

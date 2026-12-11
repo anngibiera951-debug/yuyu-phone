@@ -45,6 +45,7 @@
     const h = pnow().getHours(), autoDark = S.autoDark && (h < 7 || h >= 22);
     $('.scr').classList.toggle('dark', autoDark || o.p === 'home' || o.app === 'x' || o.p === 'player' || o.p === 'call' || (o.p === 'peek' && (!o.k || o.k === 'av' || (o.k === 'album' && o.i != null))) || (o.p === 'set' && S.iconGlass !== false) || (locked && S.lock));
     $('.scr').style.setProperty('--bubble-me', S.bubbleColor || '#95ec69');
+    fixImgs(view);
     tick(); badge(); charm();
   }
   const ask = (title, fields, cb) => { sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) e.focus(); };

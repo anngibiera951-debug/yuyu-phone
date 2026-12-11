@@ -57,7 +57,7 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     gen = 'selfie, sitting in a cafe, smiling';
     const r0 = imgReq.length; click('[data-act="p-gen"]'); await sleep(80); q('#sf0').value = '我在咖啡店的自拍'; click('[data-act=sheetok]'); await sleep(6000);
     const last = (D().chats.main || []).filter((m) => m.from === 'me').slice(-1)[0] || {};
-    log('SHOT type=' + last.type + ' url=' + /^data:image/.test(last.url || '') + ' text=' + last.text + ' req=' + imgReq[r0]);
+    log('SHOT type=' + last.type + ' url=' + /^(data:image|mpimg:)/.test(last.url || '') + ' text=' + last.text + ' req=' + imgReq[r0]);
     // 3) 购物
     await home(); click('.ic[data-app=shop]'); await sleep(120);
     log('SHOP bar=' + !!q('.tbs') + ' cats=' + qa('.tbc a').length);
@@ -73,7 +73,7 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     gen = (s) => (/生图提示词/.test(s) ? 'office selfie, man in suit' : '[图片] 他在办公室的自拍');
     const r1 = imgReq.length; q('#ci').value = '在干嘛'; click('[data-act=send]'); await sleep(12000);
     const im = (D().chats.main || []).filter((m) => m.from === 'them' && m.type === 'image').slice(-1)[0] || {};
-    log('CHATIMG text=' + im.text + ' url=' + /^data:image/.test(im.url || '') + ' req=' + imgReq.slice(r1).join(' / ') + ' look=' + gens.some((g) => /生图提示词/.test(g) && /short hair/.test(g)) + ' dom=' + !!q('.msgs img.pic'));
+    log('CHATIMG text=' + im.text + ' url=' + /^(data:image|mpimg:)/.test(im.url || '') + ' req=' + imgReq.slice(r1).join(' / ') + ' look=' + gens.some((g) => /生图提示词/.test(g) && /short hair/.test(g)) + ' dom=' + !!q('.msgs img.pic'));
     // 5) 正文气泡里的 [图片]
     const r2 = imgReq.length, f9 = addFloor(['他发来一张照片。', '【微信】阿哲:[图片]窗外的雪']); await sleep(9000);
     const im2 = (D().chats.main || []).filter((m) => m.src != null && m.type === 'image').slice(-1)[0] || {};

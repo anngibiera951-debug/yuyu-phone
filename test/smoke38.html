@@ -1,0 +1,58 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+const BIG = 'data:image/png;base64,' + 'A'.repeat(40000);
+let vars = { myphone: { v: 32, contacts: [{ id: 'main' }], chats: { main: [{ id: 'o1', from: 'me', type: 'image', url: BIG, text: '旧版本留下的大图', ts: 500 }, { id: 'o2', from: 'them', type: 'image', url: BIG, text: '同一张图又存了一份', ts: 600 }] }, iimg: { k1: BIG }, _ts: 5 } };
+const H = {}, inj = {};
+let gen = '', gens = [];
+const st0 = window.setTimeout; window.setTimeout = (f, ms, ...a) => st0(f, ms === 8000 ? 600000 : ms, ...a);
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c38', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const D = () => vars.myphone, kind = (u) => (/^mpimg:/.test(u || '') ? 'ref' : /^data:/.test(u || '') ? 'data(' + u.length + ')' : String(u).slice(0, 20));
+    const size = () => Math.round(JSON.stringify(D()).length / 1024) + 'KB';
+    log('BEFORE size=' + size() + ' old=' + kind(D().chats.main[0].url));
+    // 1) 新生成的图: 传不上服务器 → 放本机, 聊天数据里只留记号; 界面上照常显示
+    click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+    gen = (s) => (/生图提示词/.test(s) ? 'office selfie' : '[图片] 他在办公室的自拍');
+    q('#ci').value = '在干嘛'; click('[data-act=send]'); await sleep(14000);
+    const im = (D().chats.main || []).filter((m) => m.from === 'them' && m.type === 'image' && m.id !== 'o2').slice(-1)[0] || {};
+    const el = qa('.msgs img.pic').slice(-1)[0];
+    log('NEW url=' + kind(im.url) + ' domSrc=' + (el ? el.src.slice(0, 16) : '-') + ' mp=' + (el ? !!el.dataset.mp : '-'));
+    // 2) 半分钟后的瘦身: 旧的大图搬走, 同一张只搬一次
+    await sleep(60000);
+    const m = D().chats.main;
+    log('SLIM size=' + size() + ' o1=' + kind(m[0].url) + ' o2=' + kind(m[1].url) + ' iimg=' + kind(D().iimg.k1) + ' sameRef=' + (m[0].url === m[1].url && m[1].url === D().iimg.k1));
+    const olds = qa('.msgs img.pic'); log('SLIM dom imgs=' + olds.length + ' resolved=' + olds.every((e) => /^data:/.test(e.src)) + ' anyRefLeft=' + qa('img[src^="mpimg:"]').length);
+    // 3) 看大图
+    if (el) { qa('.msgs img.pic').slice(-1)[0].click(); await sleep(600); const z = root.getElementById('myphone-zoom'); log('ZOOM open=' + !!z + ' src=' + (z ? z.querySelector('img').src.slice(0, 16) : '-')); if (z) z.click(); }
+    // 4) 正文气泡里的图
+    const f9 = addFloor(['【微信】阿哲:[图片]窗外的雪']); await sleep(12000);
+    const pi = f9.querySelector('.mp-pic img');
+    log('INLINE pic=' + !!pi + ' src=' + (pi ? pi.src.slice(0, 16) : '-') + ' stored=' + kind((D().chats.main.filter((x) => x.src != null).slice(-1)[0] || {}).url));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

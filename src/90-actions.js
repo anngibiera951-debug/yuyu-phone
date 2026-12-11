@@ -148,7 +148,7 @@
     gmem: () => { const c = contact(top().cid); sheet = null; ask('群成员(逗号分隔,现有:' + esc((c.members || []).join('、')) + ')', ['例如:小林,阿哲,班长'], (v) => { const l = [...new Set(String(v || '').split(/[,，、\s]+/).filter(Boolean))]; if (!l.length) return; c.members = l; c.group = true; saveD(); }); },
     // 点图片看大图; 帖子的配图可以左右翻同一条帖子里的其他几张, 也可以在大图里重新生成这一张
     zoom: (d, el) => {
-      const src = el.getAttribute('src'), p = d.id ? findPost(d.id) : null;
+      const src = el.dataset.mp ? IMGREF + el.dataset.mp : el.getAttribute('src'), p = d.id ? findPost(d.id) : null;
       if (!p) return zoomImg([el.currentSrc || el.src]);
       const all = pUrls(p), list = all.filter(Boolean);
       zoomImg(list, list.indexOf(src), imgOn() && !p.mine ? (j) => postImg(p, all.indexOf(list[j]), true) : null);
@@ -204,7 +204,7 @@
     csopen: (d) => { const id = d.id; A.chat({ cid: d.cid }); setTimeout(() => { const el = id && view.querySelector(`.msg[data-mid="${id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('hit'); } else toast('这条消息比较早,已经归档,不在当前聊天页里'); }, 80); },
     phopen: (d) => go({ p: 'album', i: +d.i }),
     phnav: (d) => { const o = top(), n = albumList().length; if (!n) return back(); o.i = (o.i + +d.d + n) % n; render(); },
-    phwall: (d) => { S.wall = d.u; saveS(); render(); toast('已设为主屏壁纸'); },
+    phwall: (d) => { const set = (u) => { S.wall = u; saveS(); render(); toast('已设为主屏壁纸'); }; if (isRef(d.u)) imgGet(d.u.slice(IMGREF.length)).then((x) => (x ? set(x) : toast('这张图不在这台设备上'))); else set(d.u); },
     callok: () => { const o = top(); if (o.p !== 'call' || o.st !== 'in') return; o.st = 'on'; o.t0 = Date.now(); if (o.first) { o.log.push({ t: o.first }); if (S.ttsOn) speak(o.first, cname(contact(o.cid))); render(); } else callTurn(o); },
     planw: (d) => { top().pw = d.n; render(); },
     cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(dname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a>${whoLinks(c)}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.group ? '' : `<a data-act="blk"${c.blocked ? '' : ' style="color:#fa5151"'}>${c.blocked ? '移出黑名单' : '拉黑'}</a>`}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },

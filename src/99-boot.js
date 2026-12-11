@@ -38,7 +38,8 @@
   } catch (e) { console.warn('[小手机] 事件绑定失败', e); }
   const onResize = () => layout();
   win.addEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.addEventListener('resize', onResize);
-  const timer = setInterval(() => { tick(); if (M.tog && top().p === 'player') { const e = view.querySelector('.togt'); if (e) e.textContent = `和 ${charName()} 一起听了 ${togMin()} 分钟`; } if (top().p === 'home' && shown && !sheet) { const h = view.querySelector('.wd h1'); if (h) h.textContent = hm(); } }, 15000);
+  let slimN = 0;
+  const timer = setInterval(() => { if (++slimN % 6 === 2) slimD(); tick(); if (M.tog && top().p === 'player') { const e = view.querySelector('.togt'); if (e) e.textContent = `和 ${charName()} 一起听了 ${togMin()} 分钟`; } if (top().p === 'home' && shown && !sheet) { const h = view.querySelector('.wd h1'); if (h) h.textContent = hm(); } }, 15000);
   // 刷新/关闭页面前把还没写盘的数据立刻存掉(之前 400ms 防抖内刷新会丢, 比如刚生成的日程)
   const onUnload = () => { if (saveT) flushD(true); };
   win.addEventListener('beforeunload', onUnload);

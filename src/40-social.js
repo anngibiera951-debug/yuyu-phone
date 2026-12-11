@@ -94,14 +94,58 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   }
 
   /* ---------- 生图(OpenAI 兼容的 /v1/images/generations) ---------- */
-  async function uploadData(data) {
+  // 传到酒馆服务器: 成功返回文件地址, 失败返回 ''
+  async function upTry(data) {
     try {
       const ext = ((data.match(/^data:image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg');
       const r = await win.fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `myphone_${Date.now()}.${ext}`, data: data.split(',')[1] }) });
       const j = r.ok ? await r.json() : null;
       if (j && j.path) { const p = String(j.path).replace(/\\/g, '/'); const ok = await new Promise((res) => { const t = new win.Image(); t.onload = () => res(true); t.onerror = () => res(false); t.src = p; }); if (ok) return p; }
-    } catch (e) { /* 传不上去就直接用原数据 */ }
-    return data;
+    } catch (e) { /* 传不上去 */ }
+    return '';
+  }
+  // 用户自己选的图(头像/壁纸/表情等设置里的图): 传不上去就原样返回, 由设置那边存本机
+  async function uploadData(data) { return (await upTry(data)) || data; }
+  // 缩小: 最长边超过 1024 的缩到 1024, 转成 JPEG(一张从一两 MB 降到一百多 KB); 缩不了或反而变大就用原图
+  function shrink(data) {
+    return new Promise((res) => {
+      try {
+        const im = new win.Image(), t = setTimeout(() => res(data), 6000);
+        im.onload = () => { clearTimeout(t); try { const k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight, 1)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k)); const c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); const o = c.toDataURL('image/jpeg', 0.86); res(o && o.length < data.length ? o : data); } catch (e) { res(data); } };
+        im.onerror = () => { clearTimeout(t); res(data); };
+        im.src = data;
+      } catch (e) { res(data); }
+    });
+  }
+  // 生成的图: 先缩小; 传得上服务器就用服务器地址, 传不上就放本机(聊天数据里只留记号), 本机也放不了才原样留着
+  async function keepImg(data) { if (typeof data !== 'string' || !data.startsWith('data:image')) return data; const d = await shrink(data); return (await upTry(d)) || (await imgLocal(d)) || d; }
+  /* 给聊天数据瘦身(启动后半分钟一次, 之后每一分半一次, 没事可做时只是扫一遍):
+     1) 聊天数据里整张存着的大图(旧版本留下的、聊天里自己发的照片)搬走: 缩小 → 传服务器或放本机, 同一张图只搬一次;
+     2) 只存在本机的图再试着传一次(每次最多 3 张; 传不上的话 10 分钟内不再试), 传上去别的设备才看得到。
+     头像(avatar / navs)很小, 而且要用在 CSS 里, 不动 */
+  let slimBusy = false, upFailAt = 0;
+  async function slimD() {
+    if (slimBusy || !D || dHold) return;
+    const d0 = D, big = [], refs = [];
+    const walk = (o) => { if (!o || typeof o !== 'object') return; Object.keys(o).forEach((k) => { const v = o[k]; if (typeof v === 'string') { if (k === 'avatar') return; if (v.length > 30000 && v.startsWith('data:image')) big.push([o, k]); else if (isRef(v)) refs.push([o, k]); } else if (k !== 'navs' && k !== 'sig') walk(v); }); };
+    walk(D);
+    const canUp = refs.length && Date.now() - upFailAt > 600000;
+    if (!big.length && !canUp) return;
+    slimBusy = true; let chg = false;
+    try {
+      const done = new Map();
+      for (const [o, k] of big) { if (D !== d0) break; const v = o[k]; if (typeof v !== 'string') continue; let r = done.get(v); if (r == null) { r = await keepImg(v); done.set(v, r); } if (o[k] === v && r !== v) { o[k] = r; chg = true; } }
+      if (canUp && D === d0) {
+        for (const ref of [...new Set(refs.map((x) => x[0][x[1]]))].slice(0, 3)) {
+          const d = await imgGet(ref.slice(IMGREF.length)); if (!d) continue;
+          const p = await upTry(d); if (!p) { upFailAt = Date.now(); break; }
+          if (D !== d0) break;
+          refs.forEach((x) => { if (x[0][x[1]] === ref) { x[0][x[1]] = p; chg = true; } });
+        }
+      }
+      if (chg && D === d0) { saveD(); if (shown) render(); try { scanInline(); } catch (e) { /* */ } }
+    } catch (e) { /* 下次再试 */ }
+    slimBusy = false;
   }
   /* NovelAI 生图。返回的是 zip 压缩包, 里面是 png。
      填了 Token: 浏览器直接请求 NovelAI(被跨域拦截时走酒馆的 CORS 代理); 没填: 走酒馆自带的 NovelAI 接口, 用酒馆里保存的密钥 */
@@ -141,7 +185,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
       if (!r.ok) throw new Error(r.status === 400 ? '酒馆里没有保存 NovelAI 密钥:在设置 → 生图里填 Token,或先在酒馆的 API 连接里连一次 NovelAI' : `NovelAI 生图失败(${r.status}),具体原因看酒馆后台窗口`);
       const b64 = (await r.text()).trim();
       if (b64.length < 80) throw new Error('NovelAI 没有返回图片');
-      return uploadData('data:image/png;base64,' + b64);
+      return keepImg('data:image/png;base64,' + b64);
     }
     const body = { action: 'generate', input: o.prompt, model: o.model, parameters: {
       params_version: 3, prefer_brownian: true, negative_prompt: o.negative_prompt, height: o.height, width: o.width, scale: o.scale, seed: o.seed, sampler: o.sampler, noise_schedule: o.scheduler, steps: o.steps, n_samples: 1,
@@ -154,7 +198,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     if (!r.ok) throw new Error(`NovelAI 生图失败 ${r.status}${r.status === 401 ? '(Token 不对或已失效)' : r.status === 402 ? '(需要订阅或点数不足)' : ''} ${(await r.text().catch(() => '')).slice(0, 120)}`);
     const png = await unzipFirst(await r.arrayBuffer(), '.png');
     const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: 'image/png' })); });
-    return uploadData(data);
+    return keepImg(data);
   }
   async function genImage(prompt) {
     if (S.imgProv === 'nai') return genNai(prompt);
@@ -164,8 +208,8 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     const r = await win.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.imgKey }, body: JSON.stringify({ model: S.imgModel || 'dall-e-3', prompt: (S.imgStyle ? S.imgStyle + ', ' : '') + prompt + ', one single photo, not a collage, no split panels', n: 1, size: S.imgSize || '1024x1024' }) });
     if (!r.ok) throw new Error(`生图失败 ${r.status} ${(await r.text()).slice(0, 120)}`);
     const d = ((await r.json()).data || [])[0] || {};
-    if (d.b64_json) return uploadData('data:image/png;base64,' + d.b64_json);
-    if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return uploadData(data); } catch (e) { return d.url; } }
+    if (d.b64_json) return keepImg('data:image/png;base64,' + d.b64_json);
+    if (d.url) { try { const b = await (await win.fetch(d.url)).blob(); const data = await new Promise((res) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); return keepImg(data); } catch (e) { return d.url; } }
     throw new Error('生图接口没有返回图片');
   }
   // 外貌: "我的外貌"(S.myLook)和按角色卡存的"TA 的外貌"(S.look[卡名]); 让 AI 写生图提示词时带上

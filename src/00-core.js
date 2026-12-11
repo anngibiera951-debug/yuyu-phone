@@ -68,6 +68,36 @@
     r.onerror = () => rej(r.error);
     r.onsuccess = () => { try { const db = r.result, tx = db.transaction('kv', mode), q = f(tx.objectStore('kv')); tx.oncomplete = () => { db.close(); res(q.result); }; tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); }; } catch (e) { rej(e); } };
   });
+  /* 生成的图片: 传不上酒馆服务器时不把整张图塞进聊天变量(聊天文件会被撑大、存不上), 而是放进本机 IndexedDB(键 'I:' + id),
+     聊天数据里只留 "mpimg:id" 这个记号; 显示时由 fixImgs() 把记号换成真正的图。这种图只在生成它的这台设备上看得到;
+     之后传得上服务器时 slimD()(40-social.js)会补传并换成正常地址 */
+  const IMGREF = 'mpimg:', imgMem = new Map(), imgWait = new Map();
+  const IMG_PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#e5e5ea"/><text x="120" y="112" text-anchor="middle" font-size="15" fill="#8e8e93" font-family="sans-serif">图片只保存在</text><text x="120" y="136" text-anchor="middle" font-size="15" fill="#8e8e93" font-family="sans-serif">生成它的那台设备上</text></svg>');
+  const IMG_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const idbT = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('idb timeout')), ms || 8000))]);
+  const isRef = (u) => typeof u === 'string' && u.startsWith(IMGREF);
+  async function imgLocal(data) { const id = uid(); try { await idbT(bigDb('readwrite', (st) => st.put(data, 'I:' + id))); imgMem.set(id, data); return IMGREF + id; } catch (e) { return ''; } }
+  const imgGet = (id) => {
+    if (imgMem.has(id)) return Promise.resolve(imgMem.get(id));
+    if (!imgWait.has(id)) imgWait.set(id, idbT(bigDb('readonly', (st) => st.get('I:' + id))).then((d) => { imgWait.delete(id); if (typeof d === 'string' && d) { imgMem.set(id, d); return d; } return ''; }).catch(() => { imgWait.delete(id); return ''; }));
+    return imgWait.get(id);
+  };
+  // 同步拿图(CSS 背景用): 内存里有就给; 没有先返回空并去读, 读到后重画一次
+  const imgSrc = (u) => { if (!isRef(u)) return u || ''; const id = u.slice(IMGREF.length); if (imgMem.has(id)) return imgMem.get(id); imgGet(id).then((d) => { if (d && shown) render(); }); return ''; };
+  // 把一块界面里 <img src="mpimg:…"> 换成真正的图(正文气泡里的顺手更新"这一楼处理过"的记号, 免得被当成改动重排)
+  function fixImgs(sc) {
+    if (!sc) return;
+    sc.querySelectorAll('img[src^="' + IMGREF + '"]').forEach((im) => {
+      const id = im.getAttribute('src').slice(IMGREF.length), mt = im.closest('.mes_text');
+      const put = (d) => { const same = mt && mt.__mpDone === mt.innerHTML; im.src = d; if (same) mt.__mpDone = mt.innerHTML; };
+      im.dataset.mp = id;
+      if (imgMem.has(id)) return put(imgMem.get(id));
+      put(IMG_BLANK);
+      imgGet(id).then((d) => put(d || IMG_PH));
+    });
+  }
+  // 本机图片最多留 400 张, 超了删最旧的(键里带时间, 按字母序就是时间序)
+  setTimeout(() => { bigDb('readonly', (st) => st.getAllKeys()).then((ks) => { const l = (ks || []).filter((k) => typeof k === 'string' && k.startsWith('I:')).sort(); if (l.length > 400) bigDb('readwrite', (st) => { l.slice(0, l.length - 400).forEach((k) => st.delete(k)); return st.count(); }).catch(() => {}); }).catch(() => {}); }, 30000);
   const isBig = (v) => typeof v === 'string' && v.length > 1500 && v.startsWith('data:');
   // 把 src 里的大图补回 dst 里被清空的位置(只补空着的, 不覆盖后来换过的)
   const bigFill = (dst, src) => { if (!dst || !src || typeof dst !== 'object' || typeof src !== 'object') return; Object.keys(dst).forEach((k) => { if (dst[k] === '' && isBig(src[k])) dst[k] = src[k]; else if (dst[k] && typeof dst[k] === 'object') bigFill(dst[k], src[k]); }); };
