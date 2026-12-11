@@ -47,10 +47,10 @@
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v__BUILD__ 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build __BUILD__) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
-    if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }
+    if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }
     else { S.seenBuild = BUILD; saveS(); }
   }
 })();

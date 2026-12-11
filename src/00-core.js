@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:32 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:33 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -8,6 +8,8 @@
   const doc = win.document;
   const HOST_ID = 'myphone-host';
   const WM = String.fromCharCode(0x9c7c, 0x9c7c, 0x5c0f, 0x624b, 0x673a);
+  // 给玩家看的版本号: build 33 = V1.0, 之后每次发布小数位加 1, 满 9 进一位(build 43 = V2.0)。build 号本身(yuyu-build:N)照旧每次加 1, 加载器靠它判断新旧
+  const ver = (b) => { const k = Math.max(0, (+b || 0) - 23); return Math.floor(k / 10) + '.' + (k % 10); };
   const old = doc.getElementById(HOST_ID);
   if (old) old.remove();
 

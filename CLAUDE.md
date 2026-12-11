@@ -42,7 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1   # 生成 dist/
 cd test && timeout 100 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --allow-file-access-from-files --virtual-time-budget=40000 --dump-dom "file:///$(pwd -W)/smoke13.html" 2>/dev/null | sed -n '/RESULT/,/END/p'
 ```
 
-发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新;其余版本号都由构建从它推导:代码里的 `__BUILD__`、`meta.json` info 里的 `vN`、`manifest.json` 的 `version`,不要手改)→ 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
+发布：改 `src` → 把 `00-core.js` 开头的 `yuyu-build:N` 加 1(加载器靠它判断新旧,不加的话用户收不到更新;给玩家看的版本号是 `ver(build)`:build 33 = V1.0,每次 +0.1,43 = V2.0;其余版本号都由构建从它推导:代码里的 `__BUILD__`、`meta.json` info 里的 `vN`、`manifest.json` 的 `version`,不要手改)→ 构建 → 测试 → commit（`dist/` 也要提交，jsDelivr 从仓库读）→ push → 访问 `https://purge.jsdelivr.net/gh/anngibiera951-debug/yuyu-phone@main/dist/phone.js` 刷新缓存。
 
 正文导入的内容靠"来源对账"保持和正文一致:`D.sig[楼层]` 是导入时这一楼文字的指纹,`reconcile()`(`95-inline.js`)发现文字变了就清掉重导,不依赖酒馆事件。`test/smoke25.html` 覆盖这部分(第二轮加 `?keep`,要和第一轮共用同一个浏览器用户目录,测本机备份恢复)。`test/preview.html?go=…` 是各页面的截图预览。
 

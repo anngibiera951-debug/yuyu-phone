@@ -1,8 +1,15 @@
   /* ---------- 更新报告 ---------- */
   const BUILD = +'__BUILD__' || 0;
-  // 有值得告诉玩家的更新时在最前面加一条(v 写当时的版本号); 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版。
+  // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
+  // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
+  // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
+  const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 33, date: '2026-12-11', items: [
+      '版本号换了写法:从这一版起叫 V1.0,之后 V1.1、V1.2 … 到 V1.9 的下一版是 V2.0',
+      '设置 → 本次更新 里,之前的更新收成一行一行的,没看过的带小红点,点一下展开详情,看过红点就消失;只保留最近 10 次更新',
+    ] },
     { v: 32, date: '2026-12-11', items: [
       '模拟器 / 世界卡可以指定主角色了:卡名是"XX模拟器"时,聊天右上角 ··· → 改角色名,或在某个联系人的 ··· 里点"设为主角色"(会把 TA 的聊天记录和手机内容并进主聊天)。之后主聊天、TA 的手机、备忘录、提醒都用这个角色的名字。这类卡第一次打开微信时会主动问一次',
       '新增备注名:聊天右上角 ··· → 备注名,只改手机里显示的名字,不影响剧情',
@@ -48,8 +55,8 @@
     ] },
     { v: 24, date: '2026-12-07', items: ['看大图更容易关闭:点任意位置、点 ✕ 或往下滑', '修复滑动后第一次点击无效'] },
     { v: 23, date: '2026-12-07', items: ['看大图改在手机屏幕内显示,不再超出小手机'] },
-    { v: 22, date: '2026-12-07', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
-    { v: 21, date: '2026-12-07', items: ['设置页统一为毛玻璃风格'] },
+    { v: 22, date: '2026-12-07', s: '自定义美化(CSS)', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
+    { v: 21, date: '2026-12-07', s: '设置页毛玻璃风格', items: ['设置页统一为毛玻璃风格'] },
   ];
   let newsPending = false;
   /* 盖在手机屏幕上的卡片(不走 sheet: 切换聊天时 sheet 会被清掉)。all = 从设置里点进来, 连最近几版一起显示 */
@@ -59,13 +66,32 @@
     const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:59;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)'); d.id = 'myphone-news';
     const card = mk('div', 'width:312px;max-height:78%;display:flex;flex-direction:column;border-radius:20px;background:rgba(252,252,253,.97);color:#1c1c1e;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif');
     const head = mk('div', 'padding:20px 20px 10px;text-align:center');
-    head.appendChild(mk('div', 'display:inline-block;padding:2px 10px;border-radius:10px;background:#ff9500;color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px', 'v' + NEWS[0].v + ' · ' + NEWS[0].date));
+    head.appendChild(mk('div', 'display:inline-block;padding:2px 10px;border-radius:10px;background:#ff9500;color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px', 'V' + ver(NEWS[0].v) + ' · ' + NEWS[0].date));
     head.appendChild(mk('div', 'margin-top:8px;font-size:18px;font-weight:700', WM + ' 更新了什么'));
     const body = mk('div', 'flex:1;min-height:0;overflow-y:auto;padding:2px 20px 6px;-webkit-overflow-scrolling:touch');
-    (all ? NEWS : NEWS.slice(0, 1)).forEach((n, i) => {
-      if (i) body.appendChild(mk('div', 'margin:14px 0 2px;font-size:12.5px;font-weight:600;color:#8e8e93', 'v' + n.v + ' · ' + n.date));
-      n.items.forEach((t) => { const r = mk('div', 'display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.5'); r.appendChild(mk('i', 'flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:' + (i ? '#c7c7cc' : '#ff9500'))); r.appendChild(mk('span', 'flex:1;min-width:0', t)); body.appendChild(r); });
-    });
+    const item = (box, t, cur) => { const r = mk('div', 'display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.5'); r.appendChild(mk('i', 'flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:' + (cur ? '#ff9500' : '#c7c7cc'))); r.appendChild(mk('span', 'flex:1;min-width:0', t)); box.appendChild(r); };
+    NEWS[0].items.forEach((t) => item(body, t, true));
+    if (all) {
+      // 之前的更新: 只留最近 NEWS_KEEP 版, 折叠成一行(没点开过的带小红点), 点一下展开; 更早的只剩一句话
+      const read = S.newsRead || {};
+      if (NEWS.length > 1) body.appendChild(mk('div', 'margin:14px 0 4px;font-size:12px;font-weight:600;color:#8e8e93', '之前的更新'));
+      NEWS.slice(1, NEWS_KEEP).forEach((n) => {
+        const h = mk('div', 'display:flex;align-items:center;gap:7px;padding:10px 0;border-top:.5px solid #e5e5ea;font-size:13.5px;font-weight:600;cursor:pointer');
+        const dot = mk('i', 'flex:none;width:7px;height:7px;border-radius:50%;background:#ff3b30;visibility:' + (read[n.v] ? 'hidden' : 'visible'));
+        const arr = mk('span', 'flex:none;color:#c7c7cc;font-size:16px;font-weight:400;transition:transform .15s', '›');
+        h.appendChild(mk('span', 'flex:none', 'V' + ver(n.v))); h.appendChild(mk('span', 'flex:1;font-weight:400;font-size:12px;color:#8e8e93', n.date)); h.appendChild(dot); h.appendChild(arr);
+        const box = mk('div', 'display:none;padding:0 0 6px');
+        n.items.forEach((t) => item(box, t, false));
+        h.dataset.nv = n.v;
+        h.addEventListener('click', () => {
+          const open = box.style.display === 'none'; box.style.display = open ? 'block' : 'none'; arr.style.transform = open ? 'rotate(90deg)' : '';
+          if (open && !(S.newsRead || {})[n.v]) { dot.style.visibility = 'hidden'; S.newsRead = S.newsRead || {}; S.newsRead[n.v] = 1; Object.keys(S.newsRead).forEach((k) => { if (!NEWS.slice(1, NEWS_KEEP).some((x) => String(x.v) === k)) delete S.newsRead[k]; }); saveS(); }
+        });
+        body.appendChild(h); body.appendChild(box);
+      });
+      const older = NEWS.slice(NEWS_KEEP).filter((n) => n.s);
+      if (older.length) { body.appendChild(mk('div', 'margin:12px 0 4px;padding-top:10px;border-top:.5px solid #e5e5ea;font-size:12px;font-weight:600;color:#8e8e93', '更早')); older.forEach((n) => body.appendChild(mk('div', 'padding:2px 0;font-size:12px;line-height:1.5;color:#8e8e93', 'V' + ver(n.v) + '  ' + String(n.s).slice(0, 20)))); }
+    }
     const foot = mk('div', 'padding:10px 20px 16px;text-align:center');
     const ok = mk('a', 'display:block;padding:11px 0;border-radius:13px;background:#007aff;color:#fff;font-size:15.5px;font-weight:600;cursor:pointer', '知道了');
     foot.appendChild(ok);

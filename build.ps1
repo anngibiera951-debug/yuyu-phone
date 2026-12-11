@@ -8,7 +8,8 @@
 #         dist/yuyu-phone.json        full offline script, importable into Tavern Helper
 #         dist/yuyu-phone-loader.json loader script, importable into Tavern Helper (its own id)
 # Version: the only number to bump is "yuyu-build:N" at the top of src/00-core.js.
-#          Every __BUILD__ in the code, the "vN" in meta.json info and manifest.json "version" follow it.
+#          Every __BUILD__ in the code, the "V1.x" in meta.json info and manifest.json "version" follow it.
+#          Shown version: build 33 = V1.0, +0.1 per build, 43 = V2.0 (same formula as ver() in src/00-core.js).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $enc = New-Object Text.UTF8Encoding $false
@@ -29,7 +30,9 @@ $metaPath = Join-Path $root 'meta.json'
 $meta = [IO.File]::ReadAllText($metaPath, $enc) | ConvertFrom-Json
 $ld = $meta.loader
 $meta.PSObject.Properties.Remove('loader')
-$meta.info = ([regex]'v\d+').Replace($meta.info, 'v' + $n, 1)
+$k = [Math]::Max(0, [int]$n - 23)
+$ver = '' + [Math]::Floor($k / 10) + '.' + ($k % 10)
+$meta.info = ([regex]'[vV]\d+(\.\d+)?').Replace($meta.info, 'V' + $ver, 1)
 $meta.content = $code
 [IO.File]::WriteAllText((Join-Path $dist 'yuyu-phone.json'), ($meta | ConvertTo-Json -Depth 10), $enc)
 
@@ -40,10 +43,10 @@ if ($ld) { $meta.id = $ld.id; $meta.name = $ld.name }
 
 $mfPath = Join-Path $root 'manifest.json'
 $mf = [IO.File]::ReadAllText($mfPath, $enc)
-$mf2 = ([regex]'"version":\s*"[^"]*"').Replace($mf, '"version": "' + $n + '.0.0"', 1)
+$mf2 = ([regex]'"version":\s*"[^"]*"').Replace($mf, '"version": "' + $ver + '.0"', 1)
 if ($mf2 -ne $mf) { [IO.File]::WriteAllText($mfPath, $mf2, $enc) }
 
 'modules: ' + ($parts | ForEach-Object { $_.Name }) -join ' '
-'build: ' + $n
+'build: ' + $n + '  (V' + $ver + ')'
 'phone.js chars: ' + $code.Length
 'loader chars: ' + $loaderCode.Length

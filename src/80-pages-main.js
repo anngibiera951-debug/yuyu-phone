@@ -265,7 +265,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'v' + NEWS[0].v + ' 更新了什么,以及最近几版')}</div>${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
     const one = SEC.find((s) => s[0] === o.id);
     return `<div class="app set${gls}">${nb(one ? one[2] : '全部设置')}<div class="body form">${one ? one[4] : SEC.map((s) => `<h4>${s[2]}</h4>${s[4]}`).join('')}${foot}</div></div>`;
   };

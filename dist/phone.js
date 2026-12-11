@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:32 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:33 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -8,6 +8,8 @@
   const doc = win.document;
   const HOST_ID = 'myphone-host';
   const WM = String.fromCharCode(0x9c7c, 0x9c7c, 0x5c0f, 0x624b, 0x673a);
+  // 给玩家看的版本号: build 33 = V1.0, 之后每次发布小数位加 1, 满 9 进一位(build 43 = V2.0)。build 号本身(yuyu-build:N)照旧每次加 1, 加载器靠它判断新旧
+  const ver = (b) => { const k = Math.max(0, (+b || 0) - 23); return Math.floor(k / 10) + '.' + (k % 10); };
   const old = doc.getElementById(HOST_ID);
   if (old) old.remove();
 
@@ -1530,7 +1532,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'v' + NEWS[0].v + ' 更新了什么,以及最近几版')}</div>${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
     const one = SEC.find((s) => s[0] === o.id);
     return `<div class="app set${gls}">${nb(one ? one[2] : '全部设置')}<div class="body form">${one ? one[4] : SEC.map((s) => `<h4>${s[2]}</h4>${s[4]}`).join('')}${foot}</div></div>`;
   };
@@ -2757,7 +2759,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #32', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #33', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3160,10 +3162,17 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'32' || 0;
-  // 有值得告诉玩家的更新时在最前面加一条(v 写当时的版本号); 弹窗只显示最新的一条, 设置 → 本次更新 里能看到最近几版。
+  const BUILD = +'33' || 0;
+  // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
+  // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
+  // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
+  const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 33, date: '2026-12-11', items: [
+      '版本号换了写法:从这一版起叫 V1.0,之后 V1.1、V1.2 … 到 V1.9 的下一版是 V2.0',
+      '设置 → 本次更新 里,之前的更新收成一行一行的,没看过的带小红点,点一下展开详情,看过红点就消失;只保留最近 10 次更新',
+    ] },
     { v: 32, date: '2026-12-11', items: [
       '模拟器 / 世界卡可以指定主角色了:卡名是"XX模拟器"时,聊天右上角 ··· → 改角色名,或在某个联系人的 ··· 里点"设为主角色"(会把 TA 的聊天记录和手机内容并进主聊天)。之后主聊天、TA 的手机、备忘录、提醒都用这个角色的名字。这类卡第一次打开微信时会主动问一次',
       '新增备注名:聊天右上角 ··· → 备注名,只改手机里显示的名字,不影响剧情',
@@ -3209,8 +3218,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     ] },
     { v: 24, date: '2026-12-07', items: ['看大图更容易关闭:点任意位置、点 ✕ 或往下滑', '修复滑动后第一次点击无效'] },
     { v: 23, date: '2026-12-07', items: ['看大图改在手机屏幕内显示,不再超出小手机'] },
-    { v: 22, date: '2026-12-07', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
-    { v: 21, date: '2026-12-07', items: ['设置页统一为毛玻璃风格'] },
+    { v: 22, date: '2026-12-07', s: '自定义美化(CSS)', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
+    { v: 21, date: '2026-12-07', s: '设置页毛玻璃风格', items: ['设置页统一为毛玻璃风格'] },
   ];
   let newsPending = false;
   /* 盖在手机屏幕上的卡片(不走 sheet: 切换聊天时 sheet 会被清掉)。all = 从设置里点进来, 连最近几版一起显示 */
@@ -3220,13 +3229,32 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const d = mk('div', 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:59;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)'); d.id = 'myphone-news';
     const card = mk('div', 'width:312px;max-height:78%;display:flex;flex-direction:column;border-radius:20px;background:rgba(252,252,253,.97);color:#1c1c1e;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif');
     const head = mk('div', 'padding:20px 20px 10px;text-align:center');
-    head.appendChild(mk('div', 'display:inline-block;padding:2px 10px;border-radius:10px;background:#ff9500;color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px', 'v' + NEWS[0].v + ' · ' + NEWS[0].date));
+    head.appendChild(mk('div', 'display:inline-block;padding:2px 10px;border-radius:10px;background:#ff9500;color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px', 'V' + ver(NEWS[0].v) + ' · ' + NEWS[0].date));
     head.appendChild(mk('div', 'margin-top:8px;font-size:18px;font-weight:700', WM + ' 更新了什么'));
     const body = mk('div', 'flex:1;min-height:0;overflow-y:auto;padding:2px 20px 6px;-webkit-overflow-scrolling:touch');
-    (all ? NEWS : NEWS.slice(0, 1)).forEach((n, i) => {
-      if (i) body.appendChild(mk('div', 'margin:14px 0 2px;font-size:12.5px;font-weight:600;color:#8e8e93', 'v' + n.v + ' · ' + n.date));
-      n.items.forEach((t) => { const r = mk('div', 'display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.5'); r.appendChild(mk('i', 'flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:' + (i ? '#c7c7cc' : '#ff9500'))); r.appendChild(mk('span', 'flex:1;min-width:0', t)); body.appendChild(r); });
-    });
+    const item = (box, t, cur) => { const r = mk('div', 'display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.5'); r.appendChild(mk('i', 'flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:' + (cur ? '#ff9500' : '#c7c7cc'))); r.appendChild(mk('span', 'flex:1;min-width:0', t)); box.appendChild(r); };
+    NEWS[0].items.forEach((t) => item(body, t, true));
+    if (all) {
+      // 之前的更新: 只留最近 NEWS_KEEP 版, 折叠成一行(没点开过的带小红点), 点一下展开; 更早的只剩一句话
+      const read = S.newsRead || {};
+      if (NEWS.length > 1) body.appendChild(mk('div', 'margin:14px 0 4px;font-size:12px;font-weight:600;color:#8e8e93', '之前的更新'));
+      NEWS.slice(1, NEWS_KEEP).forEach((n) => {
+        const h = mk('div', 'display:flex;align-items:center;gap:7px;padding:10px 0;border-top:.5px solid #e5e5ea;font-size:13.5px;font-weight:600;cursor:pointer');
+        const dot = mk('i', 'flex:none;width:7px;height:7px;border-radius:50%;background:#ff3b30;visibility:' + (read[n.v] ? 'hidden' : 'visible'));
+        const arr = mk('span', 'flex:none;color:#c7c7cc;font-size:16px;font-weight:400;transition:transform .15s', '›');
+        h.appendChild(mk('span', 'flex:none', 'V' + ver(n.v))); h.appendChild(mk('span', 'flex:1;font-weight:400;font-size:12px;color:#8e8e93', n.date)); h.appendChild(dot); h.appendChild(arr);
+        const box = mk('div', 'display:none;padding:0 0 6px');
+        n.items.forEach((t) => item(box, t, false));
+        h.dataset.nv = n.v;
+        h.addEventListener('click', () => {
+          const open = box.style.display === 'none'; box.style.display = open ? 'block' : 'none'; arr.style.transform = open ? 'rotate(90deg)' : '';
+          if (open && !(S.newsRead || {})[n.v]) { dot.style.visibility = 'hidden'; S.newsRead = S.newsRead || {}; S.newsRead[n.v] = 1; Object.keys(S.newsRead).forEach((k) => { if (!NEWS.slice(1, NEWS_KEEP).some((x) => String(x.v) === k)) delete S.newsRead[k]; }); saveS(); }
+        });
+        body.appendChild(h); body.appendChild(box);
+      });
+      const older = NEWS.slice(NEWS_KEEP).filter((n) => n.s);
+      if (older.length) { body.appendChild(mk('div', 'margin:12px 0 4px;padding-top:10px;border-top:.5px solid #e5e5ea;font-size:12px;font-weight:600;color:#8e8e93', '更早')); older.forEach((n) => body.appendChild(mk('div', 'padding:2px 0;font-size:12px;line-height:1.5;color:#8e8e93', 'V' + ver(n.v) + '  ' + String(n.s).slice(0, 20)))); }
+    }
     const foot = mk('div', 'padding:10px 20px 16px;text-align:center');
     const ok = mk('a', 'display:block;padding:11px 0;border-radius:13px;background:#007aff;color:#fff;font-size:15.5px;font-weight:600;cursor:pointer', '知道了');
     foot.appendChild(ok);
@@ -3287,10 +3315,10 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 v32 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 33) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
-    if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 v${BUILD},打开小手机看看更新了什么`); }
+    if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }
     else { S.seenBuild = BUILD; saveS(); }
   }
 })();
