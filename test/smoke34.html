@@ -77,8 +77,8 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     // 6) TA 购物记录的商品图
     await home(); click('.ic[data-app=peek]'); await sleep(120); click('.tah [data-k=buy]'); await sleep(120);
     gen = (s) => (/生图提示词/.test(s) ? 'star projector lamp' : JSON.stringify([{ title: '星空投影小夜灯', content: '¥129', time: '昨天' }]));
-    click('[data-act=peekgo]'); await sleep(5000); const r3 = imgReq.length; click('.tao i[data-act=pkbuyimg]'); await sleep(5000);
-    log('BUYIMG list=' + qa('.tao').length + ' reqs=' + (imgReq.length - r3) + ' img=' + !!q('.tao i img') + ' req=' + imgReq[r3]);
+    click('[data-act=peekgo]'); await sleep(5000); const r3 = imgReq.length; click('.tbom i[data-act=pkbuyimg]'); await sleep(5000);
+    log('BUYIMG list=' + qa('.tbo1').length + ' reqs=' + (imgReq.length - r3) + ' img=' + !!q('.tbom i img') + ' price=' + (q('.tbof b') || {}).textContent + ' req=' + imgReq[r3]);
     // 7) 外卖/购物卡片的商品图: 小手机里自动生成; 正文气泡里的卡片; 订单列表
     await home(); click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
     gen = (s) => (/生图提示词/.test(s) ? 'a cup of milk tea' : '[外卖] 热奶茶|19|趁热喝');

@@ -49,11 +49,11 @@
     o.wait = false; if (top() === o) render();
   }
   P.call = (o) => { const c = contact(o.cid); return `<div class="app call"><div class="body"><div class="cav">${av(cavatar(c), dname(c))}</div><h3>${esc(dname(c))}</h3><p class="cst">${o.st === 'in' ? (o.video ? '邀请你视频通话…' : '邀请你语音通话…') : o.st === 'ring' ? '正在呼叫…' : o.st === 'no' ? '对方未接听' : (o.video ? '视频通话中' : '语音通话中')}</p><div class="clog">${o.log.map((l) => `<p class="${l.me ? 'me' : ''}">${esc(l.t)}</p>`).join('')}${o.wait && o.st === 'on' ? '<p>…</p>' : ''}</div></div>${o.st === 'on' ? '<div class="inp"><input id="cli" placeholder="对着电话说点什么…" enterkeyhint="send"><a class="snd" data-act="csay">说</a></div>' : ''}${o.st === 'in' ? '<div class="cbtn"><a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a><a class="hang ans" data-act="callok">' + ico('phone-fill') + '</a></div>' : '<a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a>'}</div>`; };
-  const PEEK = { memo: ['备忘录', '备忘录里的 5 条内容(待办、随手记、没发出去的话等)'], album: ['相册', '相册里最近的 6 张照片(title 写一个代表照片的 emoji,content 写照片内容描述;每张再多写两个字段:"prm" 写这张照片的英文生图提示词(逗号分隔的短语:画面里的人或物、动作表情、场景、光线),"me" 表示照片里拍的是不是{me}(true / false)。其中可以有一两张是TA拍的或偷拍的{me}{look})'], web: ['浏览记录', '浏览器最近的 7 条浏览或搜索记录'], buy: ['购物记录', '最近的 5 条购物或外卖订单(content 里写金额和备注)'], av: ['MissAV', '在成人视频网站上最近的 6 条观看记录(title 写片名,content 写标签、时长,以及一句TA为什么点开或看到哪里的备注;只写到片名和标签的程度,不要写露骨细节;内容不得涉及未成年人或在校学生;如果按设定TA未成年或绝不会看这类内容,就只输出空数组 [])'] };
+  const PEEK = { memo: ['备忘录', '备忘录里的 5 条内容(待办、随手记、没发出去的话等)'], album: ['相册', '相册里最近的 6 张照片(title 写一个代表照片的 emoji,content 写照片内容描述;每张再多写两个字段:"prm" 写这张照片的英文生图提示词(逗号分隔的短语:画面里的人或物、动作表情、场景、光线),"me" 表示照片里拍的是不是{me}(true / false)。其中可以有一两张是TA拍的或偷拍的{me}{look})'], web: ['浏览记录', '浏览器最近的 7 条浏览或搜索记录'], buy: ['购物记录', '最近的 5 条购物或外卖订单(title 写商品标题,content 写规格和备注;每条再多写几个字段:"price" 实付金额数字,"shop" 店铺名,"plat" 写 淘宝 / 京东 / 美团外卖 之一,"st" 订单状态,如 交易成功 / 卖家已发货 / 待收货 / 已送达)'], av: ['MissAV', '在成人视频网站上最近的 6 条观看记录(title 写片名,content 写标签、时长,以及一句TA为什么点开或看到哪里的备注;只写到片名和标签的程度,不要写露骨细节;内容不得涉及未成年人或在校学生;如果按设定TA未成年或绝不会看这类内容,就只输出空数组 [])'] };
   const genPeek = (cid, kind) => kind === 'mom' ? genMoms(cid) : withLoad('peek', async () => {
     const name = cname(contact(cid));
     const j = await aiJSON(`【查看手机】现在不是写小说。请根据人设、世界观和当前剧情,生成「${name}」手机${PEEK[kind][1].replace(/\{me\}/g, userName()).replace('{look}', lookHint())},要符合TA的性格和最近的经历,可以透露TA没说出口的心思。只输出 JSON 数组,不要其他文字:[{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}]`, `生成${name}的${PEEK[kind][0]}。`);
-    const arr = (Array.isArray(j) ? j : j.items || []).map((x) => Object.assign({ title: String(x.title || ''), content: String(x.content || ''), time: String(x.time || '') }, kind === 'album' ? { prm: String(x.prm || ''), me: x.me === true || x.me === 'true' } : {}));
+    const arr = (Array.isArray(j) ? j : j.items || []).map((x) => Object.assign({ title: String(x.title || ''), content: String(x.content || ''), time: String(x.time || '') }, kind === 'album' ? { prm: String(x.prm || ''), me: x.me === true || x.me === 'true' } : kind === 'buy' ? { price: Math.abs(parseFloat(x.price)) || 0, shop: String(x.shop || '').slice(0, 20), plat: String(x.plat || '').slice(0, 6), st: String(x.st || '').slice(0, 8) } : {}));
     if (!arr.length) throw new Error(kind === 'av' ? 'TA 的手机里没有这类记录' : '没有生成出内容,请重试');
     (D.peek[cid] || (D.peek[cid] = {}))[kind] = arr; saveD();
     // 开了"自动生成配图": 相册刷新后把照片一张张画出来
@@ -146,14 +146,25 @@
       if (k === 'album') { const bz = pkBusy.has(cid + ':' + o.i); return `<div class="app peek tadk taph">${nb('', '')}<div class="body">${it.url ? `<img class="tapic" data-act="zoom" src="${esc(it.url)}">` : `<div class="tabig" data-act="${imgOn() ? 'pkimg' : ''}">${bz ? ico('hourglass') : esc(it.title.slice(0, 4))}${imgOn() ? `<em>${bz ? '生成中…' : '点击生成这张照片'}</em>` : ''}</div>`}<p>${esc(it.content)}</p><small>${esc(it.time)}${it.me ? ' · 拍的是你' : ''}</small>${it.url ? `<div class="tbtn">${imgOn() ? `<a data-act="pkimg">${bz ? '生成中…' : '重新生成'}</a>` : ''}<a data-act="pkwall">设为 TA 的壁纸</a></div>` : ''}</div></div>`; }
       return `<div class="app peek tan tand">${nb('', '')}<div class="body"><small>${esc(it.time)}</small><h2>${esc(it.title)}</h2><p>${esc(it.content)}</p></div></div>`;
     }
-    const head = `<h2 class="tat">${PKA[k][0]}</h2><p class="tas">${nm} 的 iPhone${list.length ? ' · ' + list.length + ' 项' : ''}</p>`;
+    let ttl = '', head = `<h2 class="tat">${PKA[k][0]}</h2><p class="tas">${nm} 的 iPhone${list.length ? ' · ' + list.length + ' 项' : ''}</p>`;
     const emp = list.length ? '' : `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 的' + PEEK[k][0]}</p>`;
     let body = '', cls = '';
     if (k === 'memo') { cls = 'tan'; body = list.length ? `<div class="tal">${list.map((i, n) => `<div data-act="peeki" data-i="${n}"><b>${esc(i.title)}</b><p><small>${esc(i.time)}</small>${esc(i.content)}</p></div>`).join('')}</div>` : ''; }
     else if (k === 'album') body = `<div class="tag">${list.map((i, n) => `<a data-act="peeki" data-i="${n}">${i.url ? `<img src="${esc(i.url)}" loading="lazy">` : pkBusy.has(cid + ':' + n) ? ico('hourglass') : esc(i.title.slice(0, 4))}${i.me ? '<u>你</u>' : ''}<span>${esc(i.content)}</span></a>`).join('')}</div>${imgOn() && list.some((i) => !i.url) ? `<a class="tagen" data-act="pkimgall">${[...pkBusy].some((x) => x.startsWith(cid + ':')) ? '正在生成照片…' : '生成全部照片'}</a>` : ''}`;
     else if (k === 'web') body = list.length ? `<div class="tal taw2">${list.map((i) => `<div data-act="exp">${ico('globe')}<span><b>${esc(i.title)}</b><p>${esc(i.content)}</p></span><small>${esc(i.time)}</small></div>`).join('')}</div>` : '';
+    else if (k === 'buy') {
+      // 淘宝"我的订单"的样子: 店铺 + 状态, 商品图(点一下生成)、标题、备注、价格, 实付款和按钮。旧数据没有 price/shop: 从 content 里把金额拆出来
+      cls = 'tbo'; ttl = '我的订单';
+      head = `<div class="tbot"><a class="on">全部</a><a>待付款</a><a>待发货</a><a>待收货</a><a>退款/售后</a></div>`;
+      body = list.map((i, n) => {
+        const pm = /[¥￥]\s*([\d,]+(?:\.\d+)?)/.exec(i.content || ''), price = i.price || (pm ? parseFloat(pm[1].replace(/,/g, '')) : 0);
+        const note = String(i.content || '').replace(/^\s*[¥￥]\s*[\d,.]+\s*[|｜·,，;；]?\s*/, '');
+        const wm = /美团|外卖|饿了么|[((][^))]*店[))]/.test((i.plat || '') + (i.shop || '') + i.title), plat = wm ? '美团外卖' : /京东/.test(i.plat || '') ? '京东' : '淘宝', bz = pkBusy.has(cid + ':buy:' + n);
+        return `<div class="tbo1" data-act="exp"><div class="tboh"><b>${shTag({ plat })}${esc(i.shop || (wm ? '外卖订单' : '网购订单'))} ›</b><span>${esc(i.st || (wm ? '已送达' : '交易成功'))}</span></div><div class="tbom"><i${imgOn() ? ` data-act="pkbuyimg" data-i="${n}" title="点击生成商品图"` : ''}>${i.url ? `<img src="${esc(i.url)}">` : ico(bz ? 'hourglass' : 'bag-fill')}${imgOn() && !i.url ? `<em>${bz ? '生成中' : '点击生成'}</em>` : ''}</i><div><p class="t">${esc(i.title)}</p><p class="n">${esc(note)}</p></div><div class="pr"><b>${price ? '¥' + money(price) : ''}</b><small>×1</small></div></div><div class="tbof"><small>${esc(i.time)}</small>${price ? `<span>实付款 <b><small>¥</small>${money(price)}</b></span>` : ''}</div><div class="tbob"><a>${wm ? '联系骑手' : '查看物流'}</a><a>加入购物车</a><a class="o">再买一单</a></div></div>`;
+      }).join('');
+    }
     else { if (k === 'av') cls = 'tadk tav'; body = list.map((i, n) => `<div class="tao" data-act="exp"><i${k === 'buy' && imgOn() ? ` data-act="pkbuyimg" data-i="${n}" title="点击生成商品图"` : ''}>${k === 'buy' && i.url ? `<img src="${esc(i.url)}">` : ico(k === 'av' ? 'play-fill' : pkBusy.has(cid + ':buy:' + n) ? 'hourglass' : 'bag-fill')}</i><div><b>${esc(i.title)}</b><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div></div>`).join(''); }
-    return `<div class="app peek ${cls}">${nb('', re)}<div class="body">${head}${body}${emp}</div></div>`;
+    return `<div class="app peek ${cls}">${nb(ttl, re)}<div class="body">${head}${body}${emp}</div></div>`;
   };
   P.cal = (o) => {
     const cs = cast(), pw = cs.length > 1 ? (cs.includes(o.pw) ? o.pw : cs[0]) : '';
