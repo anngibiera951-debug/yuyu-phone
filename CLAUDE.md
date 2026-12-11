@@ -21,6 +21,7 @@ SillyTavern 酒馆助手（Tavern Helper / JS-Slash-Runner）脚本：一个 sha
 | `src/82-pages-read-game.js` | 阅读、游戏 |
 | `src/90-actions.js` | `render()`、事件表 `A`、点击/输入/change 监听、拖动 |
 | `src/95-inline.js` | 正文气泡：`inlinePrompt`、`LINE`/`USERLINE`、`transform`、`scanInline`、`importInline`、气泡 CSS |
+| `src/96-block.js` | 微信拉黑(`setBlock`、`blockText` 写进提示词、`blockJudge` 小手机模式按人设判断会不会来加)、好友申请 `D.freq`(`addFreq`/`fqDo`、`P.freq`)、正文里"被拒收"标记 `markRej`、悬浮球静置变淡 `ballWake` |
 | `src/96-life.js` | 天气(`wxFetch`、`wxText` 写进提示词、`wxDaily` 每日关心、`P.wea`)和番茄钟(`focusShow` 遮罩、`focusEnd`、`P.pomo`);用 `Object.assign(A, …)` 加自己的事件 |
 | `src/97-news.js` | 更新报告 `NEWS`(有值得告诉玩家的更新时在最前面加一条)、`showNews` |
 | `src/99-boot.js` | `boot()`、`afterLoad()`(本机备份恢复 / 按正文重建 / 对账)、酒馆事件绑定、卸载清理、版本号 |

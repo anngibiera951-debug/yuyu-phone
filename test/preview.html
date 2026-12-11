@@ -4,18 +4,20 @@ body{margin:0;background:#1f2430;font:15px/1.7 -apple-system,"PingFang SC","Micr
 </style></head><body><div id="chat"></div>
 <script>
 /* 各个页面的预览(给截图和功能介绍图用): 假酒馆环境 + 一份示例数据。
-   ?go=home|wx|chat|group|pyq|fmg|xhs|weibo|hot|memo|rem|cal|news|crop|set|inline|wea|pomo|focus   &color = 彩色图标   &sec=look = 设置分区 */
+   ?go=home|wx|chat|group|pyq|fmg|blk|freq|blkchat|xhs|weibo|hot|memo|rem|cal|news|crop|set|inline|wea|pomo|focus   &color = 彩色图标   &sec=look = 设置分区 */
 window.toastr = { info() {} };
 localStorage.clear();
 const Q = new URLSearchParams(location.search), GO = Q.get('go') || 'home';
+const INL = GO === 'inline' || GO === 'blk';
 const wall = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24365e"/><stop offset=".55" stop-color="#6d6fb3"/><stop offset="1" stop-color="#f2a98f"/></linearGradient></defs><rect width="400" height="800" fill="url(#g)"/><circle cx="80" cy="230" r="130" fill="#7fb8ff" opacity=".45"/><circle cx="330" cy="560" r="160" fill="#ffd3a8" opacity=".4"/><circle cx="190" cy="720" r="90" fill="#ff9fb5" opacity=".5"/></svg>');
 const face = (c1, c2, t) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><text x="60" y="78" font-size="52" text-anchor="middle" fill="#fff" font-family="sans-serif">${t}</text></svg>`);
 const dd = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const wx0 = { city: '上海', lat: 31.22, lon: 121.46, name: '上海', area: '上海市 · 中国', ts: Date.now() - 600000, cur: { t: 9, feel: 6, code: 61, wind: 12, hum: 88 }, yday: { d: dd(-1), code: 1, hi: 18, lo: 9, pop: 0 }, days: [{ d: dd(0), code: 61, hi: 11, lo: 7, pop: 90 }, { d: dd(1), code: 3, hi: 10, lo: 5, pop: 20 }, { d: dd(2), code: 0, hi: 9, lo: 3, pop: 0 }, { d: dd(3), code: 2, hi: 12, lo: 4, pop: 5 }] };
-localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, wCity: '上海', wx: wx0, wPush: false, pomoLog: [{ ts: Date.now() - 3600000, min: 25, task: '背单词', ok: true }, { ts: Date.now() - 9000000, min: 12, task: '', ok: false }], wall, iconGlass: !Q.has('color'), x: 20, y: 10, shown: GO !== 'inline', mode: 'main', seenBuild: GO === 'news' ? 1 : 999, myAvatar: face('#ffb88c', '#de6262', '鱼'), cav: { 阿哲: face('#4facfe', '#3a5bd9', '哲') }, _ts: 1 }));
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, wCity: '上海', wx: wx0, wPush: false, pomoLog: [{ ts: Date.now() - 3600000, min: 25, task: '背单词', ok: true }, { ts: Date.now() - 9000000, min: 12, task: '', ok: false }], wall, iconGlass: !Q.has('color'), x: 20, y: 10, shown: !INL, mode: 'main', seenBuild: GO === 'news' ? 1 : 999, myAvatar: face('#ffb88c', '#de6262', '鱼'), cav: { 阿哲: face('#4facfe', '#3a5bd9', '哲') }, _ts: 1 }));
 const now = Date.now(), m = (o, i) => Object.assign({ id: 'm' + i + Math.random().toString(36).slice(2, 6), ts: now - (40 - i) * 60000 }, o);
 const vars = { myphone: { memos: [], balance: 5200, bills: [], v: 25,
-  contacts: [{ id: 'main', unread: 0 }, { id: 'n1', name: '林晚', note: '', unread: 2, avatar: face('#f6d365', '#fda085', '晚') }, { id: 'g1', name: '周末去哪玩', group: true, members: ['阿哲', '林晚'], unread: 0 }],
+  freq: GO === 'freq' ? [{ id: 'f1', name: '阿哲', msg: '是我不对,别不理我好不好', ts: now, st: 'new' }, { id: 'f0', name: '快递小哥', msg: '您的快递到了', ts: now - 86400000, st: 'ok' }] : [],
+  contacts: [Object.assign({ id: 'main', unread: 0 }, GO === 'blk' || GO === 'freq' || GO === 'blkchat' ? { blocked: now - 600000, blockAt: 2 } : {}), { id: 'n1', name: '林晚', note: '', unread: 2, avatar: face('#f6d365', '#fda085', '晚') }, { id: 'g1', name: '周末去哪玩', group: true, members: ['阿哲', '林晚'], unread: 0 }],
   chats: {
     main: [m({ from: 'me', type: 'text', text: '下班了吗' }, 1), m({ from: 'them', type: 'text', text: '刚出公司,在等电梯' }, 2), m({ from: 'them', type: 'voice', text: '今晚想吃什么,我顺路买回去' }, 3), m({ from: 'me', type: 'text', text: '想吃楼下那家馄饨' }, 4), m({ from: 'them', type: 'transfer', amount: 52, note: '奶茶钱', status: 'pending' }, 5), m({ from: 'them', type: 'location', name: '静安路88号梧桐苑3栋', addr: '上海市静安区' }, 6), m({ from: 'them', type: 'text', text: '到这儿了,十分钟到家' }, 7)],
     n1: [m({ from: 'them', type: 'text', text: '周六的展你去不去' }, 8), m({ from: 'them', type: 'text', text: '我多了一张票' }, 9)],
@@ -30,9 +32,9 @@ const vars = { myphone: { memos: [], balance: 5200, bills: [], v: 25,
 const chat = [
   { mes: '电梯门合上的时候,他才想起来还没回消息。\n【微信】阿哲:刚出公司,在等电梯\n【微信】阿哲:[位置]静安路88号梧桐苑3栋|上海市静安区\n【微信】阿哲:[转账]52|奶茶钱\n他把手机塞回口袋,往地铁口走。', name: '阿哲', is_user: false },
   { mes: '晚上十一点,楼道里的灯还亮着。\n【朋友圈】阿哲:加班到现在,还好有人给我留了灯。\n【朋友圈】林晚→阿哲:又撒狗粮', name: '阿哲', is_user: false },
-];
-if (GO === 'inline') document.getElementById('chat').innerHTML = chat.map((c, i) => `<div class="mes" mesid="${i}" is_user="false"><div class="mes_text">${c.mes.split('\n').map((l) => '<p>' + l + '</p>').join('')}</div></div>`).join('');
-window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: GO === 'inline' ? chat : [], characters: [], characterId: 0, getCurrentChatId: () => 'pv', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => String(r).split('\n').map((l) => '<p>' + l + '</p>').join(''), eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+].concat(GO === 'blk' ? [{ mes: '消息前面多了一个红色的感叹号。他盯着屏幕看了很久。\n【微信】阿哲:你把我拉黑了?\n【微信】阿哲:[好友申请]是我不对,别不理我好不好\n窗外开始下雨了。', name: '阿哲', is_user: false }] : []);
+if (INL) document.getElementById('chat').innerHTML = chat.map((c, i) => `<div class="mes" mesid="${i}" is_user="false"><div class="mes_text">${c.mes.split('\n').map((l) => '<p>' + l + '</p>').join('')}</div></div>`).join('');
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: INL ? chat : [], characters: [], characterId: 0, getCurrentChatId: () => 'pv', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => String(r).split('\n').map((l) => '<p>' + l + '</p>').join(''), eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
 window.getVariables = () => vars; window.updateVariablesWith = async (f) => { f(JSON.parse(JSON.stringify(vars))); };
 window.eventOn = () => {}; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
 window.generateRaw = async () => ''; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
@@ -51,7 +53,7 @@ HTMLInputElement.prototype.click = function () {
 <script>
 setTimeout(async () => {
   const r = document.getElementById('myphone-host').shadowRoot, c = (s) => { const e = r.querySelector(s); if (e) e.click(); return !!e; }, w = (ms) => new Promise((x) => setTimeout(x, ms));
-  const steps = { wx: ['[data-app=wx]'], chat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], group: ['[data-app=wx]', '[data-act=chat][data-cid=g1]'], pyq: ['[data-app=pyq]'], fmg: ['[data-app=pyq]', '[data-act=fmg]', '[data-act=mgopen][data-id=p3]', '[data-act=mgsel][data-id=p2]'], xhs: ['[data-app=xhs]'], weibo: ['.ic[data-app=weibo]'], hot: ['.ic[data-app=weibo]', '.hot .hr[data-i="0"]'], memo: ['.ic[data-app=memo]'], rem: ['.ic[data-app=memo]', '[data-act=remadd]'], cal: ['.ic[data-app=cal]'], wea: ['.ic[data-app=wea]'], pomo: ['.ic[data-app=pomo]'], focus: ['.ic[data-app=pomo]', '[data-act=pomostart]'],
+  const steps = { wx: ['[data-app=wx]'], chat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], group: ['[data-app=wx]', '[data-act=chat][data-cid=g1]'], pyq: ['[data-app=pyq]'], fmg: ['[data-app=pyq]', '[data-act=fmg]', '[data-act=mgopen][data-id=p3]', '[data-act=mgsel][data-id=p2]'], xhs: ['[data-app=xhs]'], weibo: ['.ic[data-app=weibo]'], freq: ['[data-app=wx]', '[data-act=freq]'], blkchat: ['[data-app=wx]', '[data-act=chat][data-cid=main]'], hot: ['.ic[data-app=weibo]', '.hot .hr[data-i="0"]'], memo: ['.ic[data-app=memo]'], rem: ['.ic[data-app=memo]', '[data-act=remadd]'], cal: ['.ic[data-app=cal]'], wea: ['.ic[data-app=wea]'], pomo: ['.ic[data-app=pomo]'], focus: ['.ic[data-app=pomo]', '[data-act=pomostart]'],
     set: ['[data-app=set]'].concat(Q.get('sec') ? ['[data-act=setsec][data-s=' + Q.get('sec') + ']'] : []), crop: ['[data-app=set]', '[data-act=setsec][data-s=me]', '[data-act=up][data-k=myAvatar]'] }[GO] || [];
   for (const s of steps) { c(s); await w(120); }
 }, 700);

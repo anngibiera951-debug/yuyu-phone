@@ -29,7 +29,7 @@
     const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
     // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
     const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
-    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText(), remText()).filter(Boolean);
+    const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText(), remText(), blockText()).filter(Boolean);
     put('myphone_sync', 2, body.length ? `[${userName()}手机里的内容(微信记录等),这些事已经发生,剧情需与之保持一致]\n${body.join('\n\n')}` : '');
   }
   // 允许 TA 偷看我的手机时, 把备忘录和我发过的照片告诉正文的 AI(不额外调用 API, 随正文一起带上)
@@ -68,7 +68,7 @@
     if (b) { t = b[2]; tail = (b[1].trim() + ' ' + tail).trim(); }
     return [t.trim(), tail.trim()];
   }
-  const TAGS = '文字|表情|语音|转账|红包|位置|音乐|图片|收款|退回|外卖|购物|代付|引用|视频来电|来电';
+  const TAGS = '好友申请|文字|表情|语音|转账|红包|位置|音乐|图片|收款|退回|外卖|购物|代付|引用|视频来电|来电';
   // strict = 解析手机自己请求来的回复: 模型偶尔会夹带旁白/小说段落, 或带上"【微信】名字:"前缀, 这里筛掉
   function parseReply(t, name, strict) {
     let out = [];
@@ -87,7 +87,8 @@
       v = v.replace(/^["“「]+|["”」]+$/g, '');
       const [a, b, c3] = v.split(/[|｜]/).map((x) => (x || '').trim());
       const add = (x) => { x._t = m ? 1 : 0; out.push(x); };
-      if (tag === '收款' || tag === '退回') add({ act: tag });
+      if (tag === '好友申请') add({ type: 'freq', text: v || '请求添加你为朋友' });
+      else if (tag === '收款' || tag === '退回') add({ act: tag });
       else if (tag === '代付' && !a) add({ act: tag });
       else if (tag === '来电' || tag === '视频来电') { if (strict) add({ act: '来电', video: tag === '视频来电', text: v }); else add({ type: 'text', text: `[${tag}]${v ? ' ' + v : ''}` }); }
       else if (!v) return;
@@ -115,6 +116,7 @@
   // why = 这次主动开口的缘由(天气关心、专注结束等), 写在聊天记录后面
   async function reply(cid, idle, only, why) {
     if (!S.api || isMain()) return;
+    if (contact(cid).blocked) return;   // 拉黑了: 对方的消息发不过来
     if (typing[cid]) { typing[cid] = 2; return; }
     typing[cid] = 1; refreshChat(); island();
     const c = contact(cid), name = cname(c);
@@ -147,7 +149,7 @@
       const hist = chatOf(cid).slice(-(+S.histN || 30)).map((m) => line(m, c)).join('\n');
       const out = await ai(sys, `${sums ? `【更早的聊天摘要】\n${sums}\n\n` : ''}【微信聊天记录】\n${hist || '(暂无)'}\n\n${why ? why + '\n' : ''}${idle ? `${userName()}已经 ${idle} 分钟没有动静了。请以${actor}的身份主动给${userName()}发消息:按人设和当前关系找一个自然的理由(分享日常、看到的东西、问候、想念、追问之前的事等),不一定要提对方没说话;如果按人设TA绝不会主动找人,就发一条很短、很符合性格的消息。${pn ? `按TA的日程,此刻大概在:${pn}。` : ''}` : `请以${actor}的身份${hist ? '回复最新的消息' : '主动发来消息'}。${atHint}`}`);
       if (D !== dref) return;
-      const msgs = c.group ? parseGroup(out, c) : parseReply(out, name, true);
+      const msgs = (c.group ? parseGroup(out, c) : parseReply(out, name, true)).filter((m) => m.type !== 'freq');
       if (!msgs.length) throw new Error('AI 返回了空内容');
       for (const m of msgs) {
         if (m.quote) { const q = [...chatOf(cid)].reverse().find((x) => x.text && x.from !== 'sys' && (x.text.includes(m.quote.text) || m.quote.text.includes(x.text))); m.quote.who = q ? (q.from === 'me' ? userName() : q.who || name) : userName(); }

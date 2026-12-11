@@ -1,0 +1,94 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v31 冒烟测试: 拉黑 / 被拒收 / 好友申请(正文模式; ?api = 小手机模式, 由 API 判断会不会来加); 悬浮球变淡 */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: API ? 'phone' : 'main', seenBuild: 999, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => (API ? 'c31a' : 'c31'), getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const D = () => vars.myphone, main = () => D().contacts.find((c) => c.id === 'main'), txt = () => (D().chats.main || []).map((m) => m.from + ':' + m.text);
+    const ball = q('.ball');
+    ball.style.transition = 'none'; log('BALL dim=' + ball.classList.contains('dim') + ' opacity=' + getComputedStyle(ball).opacity);
+    ball.dispatchEvent(new Event('pointerenter')); log('BALL wake dim=' + ball.classList.contains('dim'));
+    if (API) {
+      // 小手机模式: 先聊一句, 拉黑, API 判断 → 来加
+      click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
+      gen = (s) => (/拉黑/.test(s) && /add\\":true 或/.test(s) ? JSON.stringify({ add: true, msg: '我错了,别不理我' }) : '[文字] 你终于理我了');
+      click('[data-act=cmenu]'); await sleep(60); log('MENU blk=' + !!q('.sheet [data-act=blk]')); click('.sheet [data-act=blk]'); await sleep(900);
+      log('BLOCK blocked=' + !!main().blocked + ' bar=' + !!q('.blkbar') + ' input=' + !!q('#ci'));
+      await sleep(9000);
+      log('JUDGE gens=' + gens.length + ' prompt=' + /会不会主动重新/.test(gens[0] || '') + ' freq=' + JSON.stringify((D().freq || []).map((f) => f.name + ':' + f.msg + ':' + f.st)));
+      await home(); log('BADGE home=' + (q('.ic[data-app=wx] em') ? q('.ic[data-app=wx] em').textContent : '-'));
+      click('.ic[data-app=wx]'); await sleep(80); log('LIST row=' + !!q('[data-act=freq]') + ' tag=' + /已拉黑/.test(q('[data-act=chat][data-cid=main]').textContent));
+      click('[data-act=freq]'); await sleep(80); log('FREQ page btn=' + qa('.fqb a').length + ' black=' + qa('[data-act=unblk]').length);
+      // 拒绝 → 再判断一次(这次不加)
+      gen = () => JSON.stringify({ add: false, msg: '' });
+      click('[data-act=fqno]'); await sleep(13000);
+      log('REJECT st=' + D().freq[0].st + ' gens=' + gens.length + ' again=' + /都被小鱼拒绝了/.test(gens[1] || '') + ' bjNo=' + main().bjNo + ' n=' + D().freq.length);
+      // 再来一次: 改成加 → 通过
+      gen = (s) => (/add\\":true 或/.test(s) ? JSON.stringify({ add: true, msg: '最后一次' }) : '[文字] 你终于理我了');
+      click('[data-act=unblk]'); await sleep(900); log('UNBLOCK manual blocked=' + !!main().blocked);
+      click('[data-act=back]'); await sleep(60); click('[data-act=chat][data-cid=main]'); await sleep(60); click('[data-act=cmenu]'); await sleep(60); click('.sheet [data-act=blk]'); await sleep(9000);
+      const g0 = gens.length; click('[data-act=back]'); await sleep(60); click('[data-act=freq]'); await sleep(60);
+      log('FREQ2 new=' + D().freq.filter((f) => f.st === 'new').length); click('[data-act=fqok]'); await sleep(6000);
+      log('ACCEPT blocked=' + !!main().blocked + ' st=' + D().freq[0].st + ' replyGens=' + (gens.length - g0) + ' why=' + /通过了你的好友申请/.test(gens[gens.length - 1] || '') + ' last=' + txt().slice(-2).join(' | '));
+    } else {
+      log('IMPORT ' + JSON.stringify(txt()));
+      // 正文里点头像拉黑
+      const row = document.querySelector('.mes[mesid="1"] .mp-r'); row.querySelector('.mp-av').click(); await sleep(60);
+      const act = row.querySelector('.mp-act[data-t=bk]'); log('INLINE menu=' + !!act + ' label=' + (act ? act.textContent : ''));
+      act.querySelector('[data-k=ok]').click(); await sleep(500);
+      log('INLINE block blocked=' + !!main().blocked + ' blockAt=' + main().blockAt + ' done=' + (row.querySelector('.mp-done') || {}).textContent + ' inject=' + /微信黑名单[\s\S]*阿哲[\s\S]*好友申请/.test(inj.myphone_sync || ''));
+      // 拉黑后的新楼层: 普通消息被拒收, 好友申请进"新的朋友"
+      const f2 = addFloor(['他发现消息发不出去了。', '【微信】阿哲:你为什么不回我', '【微信】阿哲:[好友申请]我错了,加回来好吗']); await sleep(4500);
+      log('REJ chat=' + JSON.stringify(txt()) + ' unread=' + (main().unread || 0) + ' freq=' + JSON.stringify((D().freq || []).map((f) => f.msg + ':' + f.st + ':' + f.src)));
+      const rr = f2.querySelector('.mp-r:not(.mp-fqr)'), st = document.getElementById('myphone-rej');
+      log('REJ dom mark=' + f2.dataset.mprej + ' old=' + (document.querySelector('.mes[mesid="1"]').dataset.mprej || '-') + ' tip=' + getComputedStyle(rr.lastElementChild, '::after').content + ' css=' + !!(st && st.textContent) + ' card=' + !!f2.querySelector('.mp-fq'));
+      // 同一楼重复导入: 申请不重复
+      fire('message_updated', 2); await sleep(2500); log('REPEAT freqN=' + D().freq.length);
+      // 手机里能看到
+      click('.ic[data-app=wx]'); await sleep(80); log('LIST row=' + !!q('[data-act=freq]') + ' badge=' + (q('[data-act=freq] em') || {}).textContent);
+      // 正文卡片上拒绝
+      f2.querySelector('.mp-fq').click(); await sleep(60); f2.querySelector('.mp-act[data-t=fq] [data-k=no]').click(); await sleep(500);
+      log('INLINE reject st=' + D().freq[0].st + ' blocked=' + !!main().blocked + ' inject=' + /发过 1 次好友申请/.test(inj.myphone_sync || ''));
+      // 重 roll 这一楼(文字变了): 被拒绝的申请不复活成新的; 新楼再申请 → 通过
+      const f3 = addFloor(['过了一天。', '【微信】阿哲:[好友申请]真的知道错了']); await sleep(4500);
+      log('FREQ again n=' + D().freq.length + ' new=' + D().freq.filter((f) => f.st === 'new').length);
+      f3.querySelector('.mp-fq').click(); await sleep(60); f3.querySelector('.mp-act[data-t=fq] [data-k=ok]').click(); await sleep(600);
+      log('INLINE accept blocked=' + !!main().blocked + ' rejR=' + JSON.stringify(main().rejR) + ' done=' + f3.querySelector('.mp-done').textContent + ' inject=' + !/微信黑名单/.test(inj.myphone_sync || '') + ' sys=' + txt().slice(-1));
+      const f4 = addFloor(['【微信】阿哲:谢谢你']); await sleep(4500);
+      log('AFTER chat=' + JSON.stringify(txt().filter((t) => /^them/.test(t))) + ' mark2=' + (f2.dataset.mprej || '-') + ' mark4=' + (f4.dataset.mprej || '-'));
+      // 重 roll 掉带申请的楼: 新申请跟着消失
+      click('[data-act=chat][data-cid=main]'); await sleep(60); click('[data-act=cmenu]'); await sleep(60); click('.sheet [data-act=blk]'); await sleep(900);
+      const f5 = addFloor(['【微信】阿哲:[好友申请]又怎么了']); await sleep(4500); const n1 = D().freq.filter((f) => f.st === "new").length;
+      chat[5].mes = '他什么也没发。'; f5.querySelector('.mes_text').innerHTML = '<p>他什么也没发。</p>'; fire('message_swiped', 5); fire('message_received', 5); await sleep(4500);
+      log('REROLL new before=' + n1 + ' after=' + D().freq.filter((f) => f.st === 'new').length + ' gensInMain=' + gens.length);
+    }
+    await sleep(4000); log('BALL later dim=' + ball.classList.contains('dim'));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

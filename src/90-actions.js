@@ -88,6 +88,7 @@
 /* .sb { color: #fff; }                                 顶部状态栏(时间、信号) */
 /* .isl { background: #000; }                           灵动岛 */
 /* .ball { }                                            收起手机后的悬浮球 */
+/* .ball.dim { opacity:.34 }                            悬浮球静置几秒后变淡的程度(.ball.dim.edge 是贴边时) */
 
 /* ---------- 主屏 ---------- */
 /* .wd h1 { font-size: 76px; font-weight: 300; }        大时钟 */
@@ -189,7 +190,7 @@
     phwall: (d) => { S.wall = d.u; saveS(); render(); toast('已设为主屏壁纸'); },
     callok: () => { const o = top(); if (o.p !== 'call' || o.st !== 'in') return; o.st = 'on'; o.t0 = Date.now(); if (o.first) { o.log.push({ t: o.first }); if (S.ttsOn) speak(o.first, cname(contact(o.cid))); render(); } else callTurn(o); },
     planw: (d) => { top().pw = d.n; render(); },
-    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a><a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
+    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a><a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.group ? '' : `<a data-act="blk"${c.blocked ? '' : ' style="color:#fa5151"'}>${c.blocked ? '移出黑名单' : '拉黑'}</a>`}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
     // 撤掉 TA 最近这一轮回复(已收款的转账、已付的代付除外), 重新生成
     regen: () => {
       sheet = null; const cid = top().cid, l = chatOf(cid);
@@ -414,8 +415,8 @@
     if (gone < min || Math.random() > 0.5) return;
     idleSent = true;
     // 多半是主角色来找; 偶尔是别的聊过天的联系人
-    const others = D.contacts.filter((c) => c.id !== 'main' && !c.group && (D.chats[c.id] || []).length);
-    reply(others.length && Math.random() < 0.25 ? rnd(others).id : 'main', Math.round(gone));
+    const others = D.contacts.filter((c) => c.id !== 'main' && !c.group && !c.blocked && (D.chats[c.id] || []).length);
+    reply(others.length && (contact('main').blocked || Math.random() < 0.25) ? rnd(others).id : 'main', Math.round(gone));
   }
   const idleIv = win.setInterval(idleCheck, 60000);
   ['click', 'keydown'].forEach((ev) => root.addEventListener(ev, touch, true));
