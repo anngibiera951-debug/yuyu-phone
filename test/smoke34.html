@@ -42,7 +42,12 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     // 手动设壁纸
     click('.tag [data-i="0"]'); await sleep(120); log('DETAIL img=' + !!q('.tapic') + ' btns=' + qa('.taph .tbtn a').map((e) => e.textContent).join('|'));
     click('[data-act=pkwall]'); await sleep(900); log('WALL manual=' + (D().pwall.main.u === alb()[0].url) + ' auto=' + D().pwall.main.auto);
-    const n0 = imgReq.length; click('.taph [data-act=pkimg]'); await sleep(3000); log('REGEN reqs=' + (imgReq.length - n0) + ' changed=' + (D().pwall.main.u !== alb()[0].url));
+    const n0 = imgReq.length; click('.taph [data-act=pkimg]'); await sleep(3000); log('REGEN reqs=' + (imgReq.length - n0) + ' wallSynced=' + (D().pwall.main.u === alb()[0].url));
+    click('[data-act=back]'); await sleep(60);
+    gen = JSON.stringify([{ title: '🍜', content: '深夜的面', time: '刚刚', prm: 'a bowl of noodles at night', me: false }]);
+    const wu = D().pwall.main.u; click('[data-act=peekgo]'); await sleep(7000);
+    log('KEEP album n=' + alb().length + ' urls=' + alb().filter((x) => x.url).length + ' first=' + alb()[0].content + ' wallStillInAlbum=' + alb().some((x) => x.url === wu) + ' tiles=' + qa('.tag a').length);
+    click('.tag [data-i="1"]'); await sleep(120);
     click('[data-act=back]'); await sleep(60); click('[data-act=back]'); await sleep(60);
     log('HOME bg pic=' + !!q('.tabg.pic') + ' style=' + /url\(/.test(q('.tabg').getAttribute('style') || ''));
     click('[data-act=whomenu]'); await sleep(60); log('WHO ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|')); click('.sheet [data-act=pwallx]'); await sleep(900); log('WALL reset=' + !(D().pwall || {}).main + ' pic=' + !!q('.tabg.pic'));

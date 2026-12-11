@@ -55,13 +55,20 @@
     const j = await aiJSON(`【查看手机】现在不是写小说。请根据人设、世界观和当前剧情,生成「${name}」手机${PEEK[kind][1].replace(/\{me\}/g, userName()).replace('{look}', lookHint())},要符合TA的性格和最近的经历,可以透露TA没说出口的心思。只输出 JSON 数组,不要其他文字:[{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}]`, `生成${name}的${PEEK[kind][0]}。`);
     const arr = (Array.isArray(j) ? j : j.items || []).map((x) => Object.assign({ title: String(x.title || ''), content: String(x.content || ''), time: String(x.time || '') }, kind === 'album' ? { prm: String(x.prm || ''), me: x.me === true || x.me === 'true' } : kind === 'buy' ? { price: Math.abs(parseFloat(x.price)) || 0, shop: String(x.shop || '').slice(0, 20), plat: String(x.plat || '').slice(0, 6), st: String(x.st || '').slice(0, 8) } : {}));
     if (!arr.length) throw new Error(kind === 'av' ? 'TA 的手机里没有这类记录' : '没有生成出内容,请重试');
-    (D.peek[cid] || (D.peek[cid] = {}))[kind] = arr; saveD();
+    const box = D.peek[cid] || (D.peek[cid] = {});
+    if (kind === 'album') {
+      // 刷新相册: 新照片排在前面, 以前已经画出来的照片留着(最多 PK_ALB 张; 超了先丢最旧的, 正当壁纸的那张不丢)
+      const wall = ((D.pwall || {})[cid] || {}).u, kept = (box.album || []).filter((x) => x.url);
+      while (arr.length + kept.length > PK_ALB) { let j = kept.length - 1; while (j >= 0 && kept[j].url === wall) j--; if (j < 0) break; kept.splice(j, 1); }
+      box.album = arr.concat(kept);
+    } else box[kind] = arr;
+    saveD();
     // 开了"自动生成配图": 相册刷新后把照片一张张画出来
     if (kind === 'album' && imgOn() && S.imgAuto) setTimeout(() => peekImgAll(cid), 50);
   });
   /* TA 相册里的照片: 用生图接口画出来(it.url)。拍的是我(it.me)时带上设置里"我的外貌";
      这种照片画出来后, 没手动给 TA 设过壁纸的话, 有一半可能被 TA 设成手机壁纸(D.pwall[cid] = {u, auto}) */
-  const pkBusy = new Set();
+  const pkBusy = new Set(), PK_ALB = 20;
   async function peekImg(cid, i, force) {
     const it = ((D.peek[cid] || {}).album || [])[i], key = cid + ':' + i;
     if (!it || pkBusy.has(key) || (it.url && !force)) return;
@@ -70,8 +77,10 @@
     try {
       const u = await genImage(it.prm ? (it.me && myLook() ? myLook() + ', ' : '') + it.prm : await picPrompt(it.content, it.me));
       if (((D.peek[cid] || {}).album || [])[i] === it) {
+        const was = it.url;
         it.url = u; D.pwall = D.pwall || {};
         const w = D.pwall[cid];
+        if (w && was && w.u === was) w.u = u;   // 这张正当着壁纸: 重新生成后壁纸跟着换成新图
         if (it.me && (!w || w.auto) && Math.random() < 0.5) { D.pwall[cid] = { u, auto: 1 }; toast(`${dname(contact(cid))} 把你的照片设成了手机壁纸`); }
         saveD();
       }

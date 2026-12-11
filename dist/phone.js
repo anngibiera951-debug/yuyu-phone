@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:37 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:38 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -1671,13 +1671,20 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const j = await aiJSON(`【查看手机】现在不是写小说。请根据人设、世界观和当前剧情,生成「${name}」手机${PEEK[kind][1].replace(/\{me\}/g, userName()).replace('{look}', lookHint())},要符合TA的性格和最近的经历,可以透露TA没说出口的心思。只输出 JSON 数组,不要其他文字:[{"title":"标题","content":"内容","time":"时间,如 昨天 23:41"}]`, `生成${name}的${PEEK[kind][0]}。`);
     const arr = (Array.isArray(j) ? j : j.items || []).map((x) => Object.assign({ title: String(x.title || ''), content: String(x.content || ''), time: String(x.time || '') }, kind === 'album' ? { prm: String(x.prm || ''), me: x.me === true || x.me === 'true' } : kind === 'buy' ? { price: Math.abs(parseFloat(x.price)) || 0, shop: String(x.shop || '').slice(0, 20), plat: String(x.plat || '').slice(0, 6), st: String(x.st || '').slice(0, 8) } : {}));
     if (!arr.length) throw new Error(kind === 'av' ? 'TA 的手机里没有这类记录' : '没有生成出内容,请重试');
-    (D.peek[cid] || (D.peek[cid] = {}))[kind] = arr; saveD();
+    const box = D.peek[cid] || (D.peek[cid] = {});
+    if (kind === 'album') {
+      // 刷新相册: 新照片排在前面, 以前已经画出来的照片留着(最多 PK_ALB 张; 超了先丢最旧的, 正当壁纸的那张不丢)
+      const wall = ((D.pwall || {})[cid] || {}).u, kept = (box.album || []).filter((x) => x.url);
+      while (arr.length + kept.length > PK_ALB) { let j = kept.length - 1; while (j >= 0 && kept[j].url === wall) j--; if (j < 0) break; kept.splice(j, 1); }
+      box.album = arr.concat(kept);
+    } else box[kind] = arr;
+    saveD();
     // 开了"自动生成配图": 相册刷新后把照片一张张画出来
     if (kind === 'album' && imgOn() && S.imgAuto) setTimeout(() => peekImgAll(cid), 50);
   });
   /* TA 相册里的照片: 用生图接口画出来(it.url)。拍的是我(it.me)时带上设置里"我的外貌";
      这种照片画出来后, 没手动给 TA 设过壁纸的话, 有一半可能被 TA 设成手机壁纸(D.pwall[cid] = {u, auto}) */
-  const pkBusy = new Set();
+  const pkBusy = new Set(), PK_ALB = 20;
   async function peekImg(cid, i, force) {
     const it = ((D.peek[cid] || {}).album || [])[i], key = cid + ':' + i;
     if (!it || pkBusy.has(key) || (it.url && !force)) return;
@@ -1686,8 +1693,10 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     try {
       const u = await genImage(it.prm ? (it.me && myLook() ? myLook() + ', ' : '') + it.prm : await picPrompt(it.content, it.me));
       if (((D.peek[cid] || {}).album || [])[i] === it) {
+        const was = it.url;
         it.url = u; D.pwall = D.pwall || {};
         const w = D.pwall[cid];
+        if (w && was && w.u === was) w.u = u;   // 这张正当着壁纸: 重新生成后壁纸跟着换成新图
         if (it.me && (!w || w.auto) && Math.random() < 0.5) { D.pwall[cid] = { u, auto: 1 }; toast(`${dname(contact(cid))} 把你的照片设成了手机壁纸`); }
         saveD();
       }
@@ -2958,7 +2967,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #37', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #38', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3362,13 +3371,20 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'37' || 0;
+  const BUILD = +'38' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 38, date: '2026-12-11', items: [
+      'TA 的手机 → 购物 换成了淘宝"我的订单"的样子:店铺、订单状态、商品图(点一下生成)、实付款;以前生成的记录不用重来',
+      'TA 的手机相册点 ↻ 刷新时,已经画出来的照片会留着(新照片排在前面,最多留 20 张),不会白画;重新生成正当壁纸的那张照片时,壁纸跟着换成新图',
+      '备注名现在到处都生效:通知、锁屏、群里的发言人、搜索、查找、正文气泡上的名字',
+      '修复:给模拟器 / 世界卡指定主角色后,"TA 的聊天"标题里主角色的名字出现两次',
+      'TA 购物记录里的外卖订单认得更准了',
+    ] },
     { v: 35, date: '2026-12-11', items: [
       'TA 的手机相册可以出图了:设置 → 生图 填好接口后,点照片就能生成;打开"自动生成配图"的话,刷新相册会自动一张张画出来',
       'TA 的手机可以换壁纸:TA 相册里的照片、你自己相册里的图都能设成 TA 的壁纸;TA 拍到你的照片,有一半可能被 TA 自己设成壁纸',
@@ -3522,7 +3538,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 37) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 38) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }
