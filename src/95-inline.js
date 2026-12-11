@@ -244,6 +244,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     if (!D) return 0;
     let n = 0;
     const keep = (m) => !(m.src != null && test(m.src));
+    // 这些楼里的 [收款]/[退回]/[代付] 跟着作废: 被它处理过的那笔转账/代付变回"待处理", 记过的账撤掉
+    Object.keys(D.chats).forEach((k) => { const a = D.chats[k]; a.forEach((m, i) => { if (m.from === 'sys' && !keep(m)) undoAct(a, m, i); }); });
     Object.keys(D.chats).forEach((k) => { const a = D.chats[k], b = a.filter(keep); n += a.length - b.length; D.chats[k] = b; });
     Object.keys(D.tchats || {}).forEach((k) => { const t = D.tchats[k], b = t.msgs.filter(keep); n += t.msgs.length - b.length; t.msgs = b; if (!b.length) delete D.tchats[k]; });
     Object.keys(D.feeds).forEach((k) => { const a = D.feeds[k].posts, b = a.filter(keep); n += a.length - b.length; b.forEach((p) => { const c = (p.comments || []).filter(keep); n += (p.comments || []).length - c.length; p.comments = c; }); D.feeds[k].posts = b; });
@@ -255,6 +257,19 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       D.contacts.forEach((c) => { if (c.unread) { const l = chatOf(c.id); let k = 0; for (let i = l.length - 1; i >= 0 && l[i].from !== 'me'; i--) if (l[i].from === 'them') k++; c.unread = Math.min(c.unread, k); } });
     }
     return n;
+  }
+  function undoAct(a, m, i) {
+    const u = m.undo; let t = null;
+    if (u) t = a.find((x) => x.id === u.tid);
+    else {
+      // 旧版本导入的系统提示没记是哪一笔: 按文字找它前面最近一笔金额相同、已处理的转账
+      const r = /(已收款|退回了转账) ¥([\d.]+)$/.exec(m.text || '');
+      if (r) for (let j = i - 1; j >= 0; j--) { const x = a[j]; if (x.type === 'transfer' && x.status === (r[1] === '已收款' ? 'received' : 'refunded') && money(x.amount) === r[2]) { t = x; break; } }
+    }
+    if (!t || t.status === 'pending') return;
+    t.status = 'pending'; delete t.got;
+    if (u && u.bts) { const b = D.bills.findIndex((x) => x.ts === u.bts && x.amount === u.amt); if (b >= 0) { D.balance = +money(D.balance - u.amt); D.bills.splice(b, 1); } }
+    if (u && u.key && D.acts) delete D.acts[u.key];
   }
   const afterPurge = () => { saveD(); badge(); if (shown) render(); };
   /* 导入小手机用的正文: 必须和用户在楼层里看到的一致。
@@ -341,6 +356,32 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     });
     D.v = 25; saveD();
   }
+  /* v32 一次性修复:
+     1) v30 之前正文里的【微博】帖子被并进了小红书: 按原楼层的文字认出来, 搬到微博(评论、配图原样带过去);
+     2) 以前重 roll 掉 [收款]/[退回] 后, 我发出的转账还卡在"已收款/已退还": 后面找不到对应的系统提示的, 还原成待收款 */
+  function fixV32() {
+    if (!D || D.v >= 32) return;
+    const chat = ctx().chat || [], xs = (D.feeds.xhs || {}).posts || [];
+    const ids = [...new Set(xs.filter((p) => p.src != null).map((p) => p.src))];
+    if (ids.length && !chat.length) return;   // 正文还没读进来, 下次再做
+    let moved = 0;
+    ids.forEach((id) => {
+      const mes = chat[id]; if (!mes) return;
+      const items = [];
+      try { transform(importSource(mes, id), !!mes.is_user, items); } catch (e) { return; }
+      items.filter((it) => it.app === 'weibo' && !it.on).forEach((it) => {
+        const txt = String(it.text || '');
+        const i = xs.findIndex((p) => p.src === id && p.content === txt && (p.mine ? isMe(it.name) : p.author === it.name));
+        if (i >= 0) { feed('weibo').posts.push(xs.splice(i, 1)[0]); moved++; }
+      });
+    });
+    if (moved) sortFeed(feed('weibo'));
+    Object.keys(D.chats).forEach((cid) => { const a = D.chats[cid], c = D.contacts.find((x) => x.id === cid); if (c && !c.group) a.forEach((m, i) => {
+      if (m.type !== 'transfer' || m.hb || m.from !== 'me' || (m.status !== 'received' && m.status !== 'refunded')) return;
+      if (!a.slice(i + 1).some((x) => x.from === 'sys' && /已收款|退回了转账/.test(x.text || '') && String(x.text).includes('¥' + money(m.amount)))) { m.status = 'pending'; delete m.got; }
+    }); });
+    D.v = 32; saveD();
+  }
   /* opt.quiet = 不加未读、不弹通知; opt.final = 这一楼已经写完(酒馆发了"收到消息"事件), 不用管是否还在生成;
      opt.blank = 手机数据丢了正在重建 */
   function importInline(id, opt) {
@@ -417,11 +458,15 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
           const amt = pay ? t.price : t.amount, got = msg.act === '收款';
           t.status = pay ? 'paid' : got ? 'received' : 'refunded';
           D.acts = D.acts || {};
+          const undo = { tid: t.id, key, bts: 0, amt: 0 };
           if (!D.acts[key]) {
             D.acts[key] = 1; const ks = Object.keys(D.acts); if (ks.length > 200) ks.slice(0, 50).forEach((k) => delete D.acts[k]);
+            const b0 = D.bills[0];
             if (pay) { if (me) bill(`帮${who}代付 ${t.name}`, -amt); } else if (me && got) bill('收到' + who + '的' + (t.hb ? '红包' : '转账'), amt); else if (!me && !got) bill(who + '退回转账', amt);
+            if (D.bills[0] && D.bills[0] !== b0) { undo.bts = D.bills[0].ts; undo.amt = D.bills[0].amount; }
           }
-          stamp(push(c.id, { from: 'sys', type: 'text', src: id, text: pay ? `${it.name}已帮${me ? 'TA' : '你'}付款 ¥${money(amt)}「${t.name}」` : `${it.name}${got ? '已收款' : '退回了转账'} ¥${money(amt)}` }));
+          // undo: 这一楼被重 roll/删掉时, 靠它把那笔转账还原(见 undoAct)
+          stamp(push(c.id, { from: 'sys', type: 'text', src: id, undo, text: pay ? `${it.name}已帮${me ? 'TA' : '你'}付款 ¥${money(amt)}「${t.name}」` : `${it.name}${got ? '已收款' : '退回了转账'} ¥${money(amt)}` }));
           return;
         }
         if (!c) { c = { id: uid(), name: who, note: '', auto: 1 }; D.contacts.push(c); }

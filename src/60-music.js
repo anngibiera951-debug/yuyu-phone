@@ -66,7 +66,7 @@
   const isFav = (t) => S.favs.some((f) => f.id === t.id && f.server === t.server);
   /* 一起听: 和 char 一起听歌, TA 会对歌发表感想、也能点歌, 结束后记进微信并同步给剧情 */
   /* 共享歌单: 一起听时放过的歌自动收进来(按角色保存, 换聊天也在), 记下是谁点的、TA 当时说的话 */
-  const sharedList = () => { S.shared = S.shared || {}; return S.shared[charName()] || (S.shared[charName()] = []); };
+  const sharedList = () => { S.shared = S.shared || {}; return S.shared[cardName()] || (S.shared[cardName()] = []); };
   function addShared(t, by, say) {
     if (!t || !t.id) return;
     const l = sharedList(), old = l.find((x) => x.id === t.id && x.server === t.server);
@@ -85,7 +85,7 @@
     if (!M.tog) return;
     const songs = [...new Set(M.tog.songs)].slice(-8);
     push('main', { from: 'sys', type: 'text', text: `${userName()}和${charName()}一起听了 ${togMin()} 分钟歌${songs.length ? ':' + songs.map((s) => '《' + s + '》').join('') : ''}` });
-    S.sharedMin = S.sharedMin || {}; S.sharedMin[charName()] = (S.sharedMin[charName()] || 0) + togMin(); saveS();
+    S.sharedMin = S.sharedMin || {}; S.sharedMin[cardName()] = (S.sharedMin[cardName()] || 0) + togMin(); saveS();
     M.tog = null; render();
   }
   async function togTalk() {

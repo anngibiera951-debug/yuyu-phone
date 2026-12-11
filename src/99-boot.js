@@ -11,7 +11,7 @@
     try {
       if (!restored && fresh && !dHas(D)) { const k = await rebuildAll(false, true); if (k) toast(`${WM} 已按正文找回 ${k} 条手机内容`); }
       else reconcile(true, true);
-      fixFeedOrder();
+      fixFeedOrder(); fixV32();
     } catch (e) { console.warn('[小手机] 对账出错', e); }
   }
   const on = fn('eventOn');

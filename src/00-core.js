@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:31 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:32 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -33,8 +33,10 @@
   const stChar = (name) => { try { return (ctx().characters || []).find((x) => x && x.name === name) || null; } catch (e) { return null; } };
   const thumb = (a) => (a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : '');
   // 多人: 酒馆群聊的成员; 或设置里给当前这张"多人卡"写的角色名单
-  const cast = () => { try { const g = stGroup(); if (g) { const cs = ctx().characters || []; return (g.members || []).map((a) => { const x = cs.find((y) => y && y.avatar === a); return x && x.name; }).filter(Boolean); } return (((S.cast || {})[charName()]) || []).slice(); } catch (e) { return []; } };
-  const charName = () => { const g = stGroup(); if (g && g.name) return g.name; try { const f = fn('getCurrentCharacterName'); const n = f && f(); if (n) return n; } catch (e) { /* */ } return ctx().name2 || '对方'; };
+  const cast = () => { try { const g = stGroup(); if (g) { const cs = ctx().characters || []; return (g.members || []).map((a) => { const x = cs.find((y) => y && y.avatar === a); return x && x.name; }).filter(Boolean); } return (((S.cast || {})[cardName()]) || []).slice(); } catch (e) { return []; } };
+  const cardName = () => { const g = stGroup(); if (g && g.name) return g.name; try { const f = fn('getCurrentCharacterName'); const n = f && f(); if (n) return n; } catch (e) { /* */ } return ctx().name2 || '对方'; };
+  // 这个聊天里的主角色: 默认就是角色卡的名字; 模拟器/世界卡这类卡可以按聊天另外指定(D.mainName)。按卡存的设置(头像/说话风格/名单等)仍用 cardName()
+  const charName = () => { try { if (D && D.mainName) return D.mainName; } catch (e) { /* D 还没准备好 */ } return cardName(); };
   const userName = () => S.nick || ctx().name1 || '我';
   const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
   const userAvatar = () => { const i = doc.querySelector('#user_avatar_block .avatar-container.selected img'); return (i && i.getAttribute('src')) || ''; };
@@ -224,11 +226,38 @@
   function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
+  // 界面上显示的名字: 有备注名用备注名(只是显示; 提示词和正文里认人仍用真名 cname)
+  const dname = (c) => (c && c.alias) || cname(c);
+  const simCard = () => /模拟器|模拟人生|系统|世界|旁白|主持|simulator|rpg|narrator/i.test(cardName());
+  /* 指定这个聊天的主角色(模拟器/世界卡: 卡名不是角色名)。name 留空 = 改回卡名。
+     通讯录里已经有这个人(正文里自动建的)时, 把那边的聊天记录、TA 的手机内容等并进主聊天, 再去掉那个联系人 */
+  function setMain(name) {
+    if (!D) return;
+    name = String(name || '').trim().slice(0, 30);
+    const main = D.contacts.find((c) => c.id === 'main');
+    if (!main || main.group) return;
+    if (!name || name === cardName()) delete D.mainName; else D.mainName = name;
+    D.mainAsk = 1;
+    const x = D.contacts.find((c) => c.id !== 'main' && !c.group && c.name === charName());
+    if (x) {
+      const byTs = (a, b) => (a.ts || 0) - (b.ts || 0);
+      [D.chats, D.archive || {}].forEach((box) => { if ((box[x.id] || []).length) box.main = (box.main || []).concat(box[x.id]).sort(byTs); delete box[x.id]; });
+      const pk = D.peek[x.id];
+      if (pk) { const mp = D.peek.main || (D.peek.main = {}); Object.keys(pk).forEach((k) => { mp[k] = (pk[k] || []).concat(mp[k] || []); }); delete D.peek[x.id]; }
+      if (D.cmoms && D.cmoms[x.id]) { D.cmoms.main = D.cmoms[x.id].concat(D.cmoms.main || []).sort((a, b) => (b.ts || 0) - (a.ts || 0)); delete D.cmoms[x.id]; }
+      if (D.loc && D.loc[x.id]) { if (!D.loc.main) D.loc.main = D.loc[x.id]; delete D.loc[x.id]; }
+      main.unread = (main.unread || 0) + (x.unread || 0);
+      Object.keys(x).forEach((k) => { if (!['id', 'name', 'auto', 'cast', 'unread'].includes(k) && x[k] && !main[k]) main[k] = x[k]; });
+      D.contacts = D.contacts.filter((c) => c !== x);
+      nav.forEach((o) => { if (o.cid === x.id) o.cid = 'main'; });
+    }
+    saveD();
+  }
   /* 按名字找头像(朋友圈、TA 的聊天、群里的发言人都用它): 我 → 我的头像; 主角色 → 主聊天头像;
      通讯录里有这个人 → 用那边设的头像; 都没有 → 在"TA 的聊天"里单独给这个 NPC 设的头像(D.navs) */
   const nameAv = (n) => { if (!n || !D) return ''; if (n === userName() || n === ctx().name1) return S.myAvatar || userAvatar(); if (n === charName()) return cavatar(contact('main')); const c = D.contacts.find((x) => x.id !== 'main' && !x.group && x.name === n); return (c && cavatar(c)) || (D.navs || {})[n] || (cast().includes(n) ? thumb((stChar(n) || {}).avatar) : ''); };
   const ADULT = '硬性要求:涉及亲密或成人内容时,所有人物都必须是成年人,不得涉及未成年人或在校学生。';
-  const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[charName()] || charAvatar() : cast().includes(c.name) ? thumb((stChar(c.name) || {}).avatar) : '');
+  const cavatar = (c) => c.avatar || (c.id === 'main' ? (S.cav || {})[cardName()] || charAvatar() : cast().includes(c.name) ? thumb((stChar(c.name) || {}).avatar) : '');
   const chatOf = (id) => D.chats[id] || (D.chats[id] = []);
   const bill = (title, amount) => { D.balance = +money(D.balance + amount); D.bills.unshift({ title, amount, ts: Date.now() }); D.bills.length = Math.min(D.bills.length, 60); };
 

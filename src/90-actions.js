@@ -14,6 +14,16 @@
   }
   // 导出时去掉的密钥 / 导入时不覆盖的本机位置信息
   // 转账 / 红包共用一个发送入口
+  // 聊天菜单 / TA 的手机里"这个人是谁"的几项: 备注名; 主聊天可以改角色名, 其他人可以设为主角色
+  const whoLinks = (c) => (c.group ? '' : `<a data-act="alias">备注名</a>${c.id === 'main' ? '<a data-act="mainname">改角色名</a>' : contact('main').group ? '' : '<a data-act="setmain">设为主角色</a>'}`);
+  /* 模拟器/世界卡(卡名不是角色名): 第一次打开小手机、通讯录里已经有正文带进来的人时, 问一次主角色是谁 */
+  function askMainOnce() {
+    if (!shown || !D || D.mainAsk || D.mainName || sheet || !simCard()) return;
+    const main = D.contacts.find((c) => c.id === 'main'); if (!main || main.group) return;
+    const cs = D.contacts.filter((c) => c.id !== 'main' && !c.group && !c.cast).slice(0, 6); if (!cs.length) return;
+    sheet = `<h3>这张卡像是模拟器 / 世界卡<br><small style="font-weight:400;color:#888">主聊天、TA 的手机、备忘录、提醒都会用主角色的名字。这个聊天的主角色是谁?(以后可以在聊天右上角 ··· 里改)</small></h3><div class="wrap">${cs.map((c) => `<a data-act="askmain" data-cid="${c.id}">${esc(c.name)}</a>`).join('')}<a data-act="askmain" data-other="1">其他名字…</a><a data-act="askmain">保持「${esc(cardName())}」</a></div>`;
+    render();
+  }
   function askTf(hb) {
     const cid = top().cid, c = contact(cid), verb = hb ? '发红包给' : '转账给';
     ask(verb + ' ' + esc(cname(c)), ['金额', hb ? '祝福语(可选)' : '备注(可选)'], (a, n) => {
@@ -190,7 +200,7 @@
     phwall: (d) => { S.wall = d.u; saveS(); render(); toast('已设为主屏壁纸'); },
     callok: () => { const o = top(); if (o.p !== 'call' || o.st !== 'in') return; o.st = 'on'; o.t0 = Date.now(); if (o.first) { o.log.push({ t: o.first }); if (S.ttsOn) speak(o.first, cname(contact(o.cid))); render(); } else callTurn(o); },
     planw: (d) => { top().pw = d.n; render(); },
-    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(cname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a><a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.group ? '' : `<a data-act="blk"${c.blocked ? '' : ' style="color:#fa5151"'}>${c.blocked ? '移出黑名单' : '拉黑'}</a>`}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
+    cmenu: () => { const c = contact(top().cid); sheet = `<h3>${esc(dname(c))}</h3><div class="wrap">${isMain() ? '' : '<a data-act="regen">重新回复</a>'}${c.group && !isMain() ? '<a data-act="rwho">指定回复</a>' : ''}<a data-act="csearch">搜索记录</a>${whoLinks(c)}<a data-act="cav">换头像</a><a data-act="cavx">默认头像</a><a data-act="setvoice">音色</a>${c.group && !c.castG ? '<a data-act="gmem">群成员</a>' : ''}${c.group ? '' : `<a data-act="blk"${c.blocked ? '' : ' style="color:#fa5151"'}>${c.blocked ? '移出黑名单' : '拉黑'}</a>`}${c.id !== 'main' ? '<a data-act="delc">删除</a>' : ''}</div>`; render(); },
     // 撤掉 TA 最近这一轮回复(已收款的转账、已付的代付除外), 重新生成
     regen: () => {
       sheet = null; const cid = top().cid, l = chatOf(cid);
@@ -251,8 +261,8 @@
     togstart: () => togStart(), togend: () => togEnd(), togtalk: () => togTalk(), togpick: () => togPick(),
     shoptab: (d) => { top().tab = d.t; render(); },
     'p-ord': () => { panel = ''; go({ p: 'shop' }); },
-    cav: () => { const c = contact(top().cid); sheet = null; render(); pickImg(300, (u) => { if (c.id === 'main') { S.cav = S.cav || {}; S.cav[charName()] = u; saveS(); } else { c.avatar = u; saveD(); } render(); scanInline(); }, true); },
-    cavx: () => { const c = contact(top().cid); sheet = null; if (c.id === 'main') { if (S.cav) delete S.cav[charName()]; saveS(); } else { c.avatar = ''; saveD(); } render(); },
+    cav: () => { const c = contact(top().cid); sheet = null; render(); pickImg(300, (u) => { if (c.id === 'main' && !D.mainName) { S.cav = S.cav || {}; S.cav[cardName()] = u; saveS(); } else { c.avatar = u; saveD(); } render(); scanInline(); }, true); },
+    cavx: () => { const c = contact(top().cid); sheet = null; if (c.id === 'main' && !c.avatar) { if (S.cav) delete S.cav[cardName()]; saveS(); } else { c.avatar = ''; saveD(); } render(); },
     impstk: () => pickFile('.txt,.json,.csv,.md,text/plain,application/json', async (f) => {
       const t = await f.text(); let n = 0, j = null;
       const add = (cap, url) => { url = String(url || '').trim(); if (/^https?:\/\//.test(url) && !S.myStickers.some((s) => s.url === url)) { S.myStickers.push({ url, cap: String(cap || '表情').trim().slice(0, 20) || '表情' }); n++; } };
@@ -303,10 +313,19 @@
     csay: () => { const o = top(), e = view.querySelector('#cli'), v = e.value.trim(); if (!v || o.wait) return; e.value = ''; o.log.push({ me: 1, t: v }); callTurn(o); },
     hang: () => { const o = top(), st = o.st; if (o.p !== 'call') return; o.st = 'end'; nav.pop(); if (st === 'on') { const s = Math.round((Date.now() - o.t0) / 1000), nm = cname(contact(o.cid)); push(o.cid, { from: 'sys', type: 'text', text: `${o.video ? '视频' : '语音'}通话 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, log: o.log.map((l) => (l.me ? userName() : nm) + ': ' + l.t).join(' / ').slice(0, 800) }); } else push(o.cid, { from: 'sys', type: 'text', text: st === 'in' ? '已拒绝来电' : '通话未接通' }); render(); },
     peekgo: () => genPeek(top().cid || soloId(), top().k || 'memo'),
-    peekk: (d) => { top().k = d.k; render(); },
+    peekk: (d) => go({ p: 'peek', cid: top().cid || soloId(), k: d.k }),
+    peeki: (d) => { const o = top(); go({ p: 'peek', cid: o.cid || soloId(), k: o.k, i: +d.i }); },
+    peekwx: () => go({ p: 'wx', tab: 'ta' }),
+    peekfind: () => go({ p: 'find', cid: top().cid || soloId() }),
+    // 备注名 / 主角色: 聊天右上角菜单和 TA 的手机主屏共用
+    whomenu: () => { const c = contact(top().cid || soloId()); sheet = `<h3>${esc(dname(c))}${c.alias ? `<br><small style="font-weight:400;color:#888">本名:${esc(cname(c))}</small>` : ''}</h3><div class="wrap">${whoLinks(c)}</div>`; render(); },
+    alias: () => { const c = contact(top().cid || soloId()); sheet = null; ask(`给「${esc(cname(c))}」设置备注名`, [c.alias ? `当前:${c.alias}(留空 = 去掉备注)` : '备注名(只改手机里显示的名字)'], (v) => { if (v) c.alias = v.slice(0, 20); else delete c.alias; saveD(); }); },
+    mainname: () => { sheet = null; ask('这个聊天的主角色叫什么', [`当前:${charName()}(留空 = 用角色卡名)`], (v) => { setMain(v); toast(`主角色:${charName()}`); syncInject(); scanInline(); }); },
+    setmain: () => { const c = contact(top().cid || soloId()); sheet = null; if (c.id === 'main' || c.group) return render(); const n = c.name; setMain(n); toast(`已把「${n}」设为这个聊天的主角色`); syncInject(); scanInline(); render(); },
+    askmain: (d) => { sheet = null; D.mainAsk = 1; saveD(); if (d.cid) { const c = D.contacts.find((x) => x.id === d.cid); if (c) { setMain(c.name); toast(`已把「${c.name}」设为这个聊天的主角色`); syncInject(); scanInline(); } render(); } else if (d.other) A.mainname(); else render(); },
     addday: () => ask('添加纪念日', ['名称,如:在一起', '日期,如 2026-02-14'], (n, d) => { if (n && !isNaN(new Date(d))) { D.days.push({ name: n, date: d }); saveD(); } else toast('日期请写成 2026-02-14 这样'); }),
     delday: (d) => { D.days.splice(+d.i, 1); saveD(); render(); },
-    plan: () => { const cs = cast(), w = cs.length > 1 ? (cs.includes(top().pw) ? top().pw : cs[0]) : ''; withLoad('plan', async () => { const j = await aiJSON(`【日程】现在不是写小说。请只根据「${w || charName()}」的人设、职业、性格和生活习惯,生成TA普通一天的日程安排 6~8 项,体现TA的性格和作息;不要复述、总结或延续已经发生的剧情。每项不超过 20 个字。只输出 JSON 数组,不要其他文字:[{"time":"09:00","thing":"做什么"}]`, '生成日常日程', true); const pl = (Array.isArray(j) ? j : j.plan || []).map((x) => ({ time: String(x.time || ''), thing: String(x.thing || '') })).filter((x) => x.thing); if (!pl.length) throw new Error('没有生成出日程,请重试'); S.plans = S.plans || {}; if (w) { D.plans = D.plans || {}; D.plans[w] = pl; S.plans[charName() + '/' + w] = pl; } else { D.plan = pl; S.plans[charName()] = pl; } saveS(); await flushD(); }); },
+    plan: () => { const cs = cast(), w = cs.length > 1 ? (cs.includes(top().pw) ? top().pw : cs[0]) : ''; withLoad('plan', async () => { const j = await aiJSON(`【日程】现在不是写小说。请只根据「${w || charName()}」的人设、职业、性格和生活习惯,生成TA普通一天的日程安排 6~8 项,体现TA的性格和作息;不要复述、总结或延续已经发生的剧情。每项不超过 20 个字。只输出 JSON 数组,不要其他文字:[{"time":"09:00","thing":"做什么"}]`, '生成日常日程', true); const pl = (Array.isArray(j) ? j : j.plan || []).map((x) => ({ time: String(x.time || ''), thing: String(x.thing || '') })).filter((x) => x.thing); if (!pl.length) throw new Error('没有生成出日程,请重试'); S.plans = S.plans || {}; if (w) { D.plans = D.plans || {}; D.plans[w] = pl; S.plans[cardName() + '/' + w] = pl; } else { D.plan = pl; S.plans[cardName()] = pl; } saveS(); await flushD(); }); },
     shopgo: () => { const q = view.querySelector('#shq').value.trim(); if (!q) return; top().q = q; top().tab = 'res'; withLoad('shop', async () => { const j = await aiJSON(`【购物/外卖平台】现在不是写小说。根据世界观(物价、时代、地点要符合设定),为搜索词生成 6 件商品或外卖,商品要具体、有真实感(品牌感的名字、规格、口味/尺码等)。${S.shopAdult ? '如果搜索词是成人向的(情趣内衣、玩具、计生用品等),可以照常给出这类商品,描述可以暧昧;只面向成年人。' : ''}只输出 JSON 数组,不要其他文字:[{"name":"商品名(含规格)","desc":"一句话卖点","price":数字,"emoji":"一个emoji","shop":"店铺名","sales":"如 月售2000+","type":"外卖 或 网购"}]`, '搜索:' + q); D.shop = (Array.isArray(j) ? j : j.items || []).map((x) => ({ name: String(x.name || ''), desc: String(x.desc || ''), price: Math.abs(parseFloat(x.price)) || 9.9, emoji: String(x.emoji || '🛍️').slice(0, 4), shop: String(x.shop || ''), sales: String(x.sales || ''), plat: PLAT[String(x.type || '').trim()] || (/外卖/.test(x.type) ? '美团外卖' : '淘宝') })).filter((x) => x.name); saveD(); }); },
     buy: (d) => {
       const g = D.shop[+d.i]; if (!g) return;
@@ -321,7 +340,7 @@
     upstk: () => pickImg(300, (u) => ask('这个表情的含义', ['如:开心 / 抱抱'], (c) => { S.myStickers.push({ url: u, cap: c || '表情' }); saveS(); })),
     home: () => { nav = [{ p: 'home' }]; panel = ''; sheet = null; render(); },
     back: () => { panel = ''; sheet = null; back(); },
-    open: (d) => { const m = { wx: { p: 'wx' }, wallet: { p: 'wallet' }, music: { p: 'music' }, find: { p: 'find' }, set: { p: 'set' }, peek: { p: 'peek' }, cal: { p: 'cal' }, shop: { p: 'shop' }, book: { p: 'book' }, game: { p: 'game' }, memo: { p: 'memo' }, album: { p: 'album' }, wea: { p: 'wea' }, pomo: { p: 'pomo' } }[d.app] || { p: 'feed', app: d.app }; locked = false; if (d.app === 'pyq') { notes = notes.filter((x) => x.app !== 'pyq'); if (D.pyqNew) { D.pyqNew = 0; saveD(); } } go(m); },
+    open: (d) => { if (['wx', 'peek', 'memo', 'cal'].includes(d.app)) setTimeout(askMainOnce, 350); const m = { wx: { p: 'wx' }, wallet: { p: 'wallet' }, music: { p: 'music' }, find: { p: 'find' }, set: { p: 'set' }, peek: { p: 'peek' }, cal: { p: 'cal' }, shop: { p: 'shop' }, book: { p: 'book' }, game: { p: 'game' }, memo: { p: 'memo' }, album: { p: 'album' }, wea: { p: 'wea' }, pomo: { p: 'pomo' } }[d.app] || { p: 'feed', app: d.app }; locked = false; if (d.app === 'pyq') { notes = notes.filter((x) => x.app !== 'pyq'); if (D.pyqNew) { D.pyqNew = 0; saveD(); } } go(m); },
     chat: (d) => { locked = false; notes = notes.filter((x) => x.cid !== d.cid); contact(d.cid).unread = 0; saveD(); panel = ''; go({ p: 'chat', cid: d.cid }); },
     addc: () => go({ p: 'addc' }),
     savec: () => { const n = view.querySelector('#cn').value.trim(); if (!n) return toast('请填写名字'); const mem = view.querySelector('#cmem').value.split(/[,，、\s]+/).filter(Boolean); D.contacts.push({ id: uid(), name: n, note: view.querySelector('#cnote').value.trim(), avatar: view.querySelector('#cav').value.trim(), group: mem.length > 0, members: mem }); saveD(); view.querySelectorAll('input,textarea').forEach((e) => { e.value = ''; }); back(); },
@@ -459,8 +478,8 @@
     const t = e.target;
     if (t.id === 'pf') return;
     if (t.dataset.bal != null) { D.balance = +money(t.value); saveD(); return; }
-    if (t.dataset.cast != null) { const l = [...new Set(t.value.split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean))]; S.cast = S.cast || {}; if (l.length) S.cast[charName()] = l; else delete S.cast[charName()]; saveS(); ensureCast(); saveD(); render(); return; }
-    if (t.dataset.persona != null) { S.persona = S.persona || {}; S.persona[charName()] = t.value.trim(); saveS(); return; }
+    if (t.dataset.cast != null) { const l = [...new Set(t.value.split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean))]; S.cast = S.cast || {}; if (l.length) S.cast[cardName()] = l; else delete S.cast[cardName()]; saveS(); ensureCast(); saveD(); render(); return; }
+    if (t.dataset.persona != null) { S.persona = S.persona || {}; S.persona[cardName()] = t.value.trim(); saveS(); return; }
     const k = t.dataset.set; if (!k) return;
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);

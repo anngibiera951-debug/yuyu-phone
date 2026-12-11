@@ -1,0 +1,80 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>【微博】吃瓜群众:今天的瓜好大</p><p>她刷着手机。</p><p>【小红书】小美:新买的口红</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v32 冒烟测试: 模拟器卡指定主角色(合并联系人) / 备注名 / 重 roll 掉 [收款] 后转账还原 / 旧微博帖搬家 / TA 的手机新界面 */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: API ? 'phone' : 'main', seenBuild: 999, _ts: 1 }));
+const post = (id, author, content) => ({ id, author, title: '', content, tags: [], emoji: '', likes: 3, likers: [], pics: [], prm: [], pic: '', img: '', imgUrl: '', comments: [{ user: '路人', text: '哈哈', zh: '', to: '' }], src: 1, ts: 1000 });
+let vars = { myphone: { v: 25, contacts: [{ id: 'main' }], chats: { main: [{ id: 't0', from: 'me', type: 'transfer', amount: 88, note: '', status: 'received', ts: 500 }, { id: 't1', from: 'me', type: 'transfer', amount: 66, note: '', status: 'received', ts: 600 }, { id: 's1', from: 'sys', type: 'text', text: '某人已收款 ¥66.00', ts: 601 }] }, feeds: { xhs: { posts: [post('p1', '吃瓜群众', '今天的瓜好大'), post('p2', '小美', '新买的口红')] } }, peek: { main: { memo: [{ title: '她的礼物', content: '白天以为她只顾着玩沙子,心里闷了一下午。', time: '今天 22:40' }] } }, _ts: 5 } };
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '旁白', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '赌博下海模拟器', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c32', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines, user) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: user ? '小鱼' : '旁白', is_user: !!user }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', user ? 'true' : 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(6000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 8 && click('[data-act=back]'); i++) await sleep(30); };
+    const D = () => vars.myphone, txt = (id) => (D().chats[id || 'main'] || []).map((m) => m.from + ':' + (m.type === 'transfer' ? '转账' + m.amount + '/' + m.status : m.text));
+    const reroll = async (id, lines) => { chat[id].mes = lines.join('\n'); document.querySelector('.mes[mesid="' + id + '"] .mes_text').innerHTML = '<p>' + lines.join('<br>') + '</p>'; fire('message_swiped', id); fire('message_received', id); await sleep(4500); };
+    // 1) 一次性修复: 微博旧帖搬家 + 卡住的转账
+    log('MIGRATE v=' + D().v + ' xhs=' + JSON.stringify(D().feeds.xhs.posts.map((p) => p.author)) + ' weibo=' + JSON.stringify(((D().feeds.weibo || {}).posts || []).map((p) => p.author + ':' + p.id + ':c' + p.comments.length)));
+    log('STUCK ' + JSON.stringify(txt()));
+    // 2) 模拟器卡: 正文里的角色先是自动联系人
+    addFloor(['手机亮了。', '【微信】R老板:过来', '【微信】R老板:[转账]500|零花钱']); await sleep(4500);
+    const rb = () => D().contacts.find((c) => c.name === 'R老板');
+    log('AUTO contact=' + !!rb() + ' msgs=' + (rb() ? txt(rb().id).length : 0) + ' injectSim=' + /赌博下海模拟器/.test(inj.myphone_sync || ''));
+    click('.ic[data-app=wx]'); await sleep(900);
+    log('ASK sheet=' + !!q('.sheet [data-act=askmain]') + ' opts=' + qa('.sheet [data-act=askmain]').map((e) => e.textContent).join('|'));
+    click('.sheet [data-act=askmain][data-cid]'); await sleep(1200);
+    log('SETMAIN name=' + D().mainName + ' contacts=' + D().contacts.map((c) => (c.id === 'main' ? 'main' : c.name)).join(',') + ' main=' + JSON.stringify(txt().slice(-2)) + ' peek=' + D().peek.main.memo.length + ' row=' + (q('[data-act=chat][data-cid=main] b') || {}).textContent + ' injectSim=' + /赌博下海模拟器/.test(inj.myphone_sync || '') + ' injectR=' + /R老板/.test(inj.myphone_sync || ''));
+    addFloor(['【微信】R老板:睡了吗']); await sleep(4500);
+    log('AFTER contacts=' + D().contacts.length + ' last=' + txt().slice(-1) + ' unread=' + D().contacts[0].unread);
+    // 3) 备注名
+    click('[data-act=chat][data-cid=main]'); await sleep(80); click('[data-act=cmenu]'); await sleep(60);
+    log('MENU ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|'));
+    click('.sheet [data-act=alias]'); await sleep(60); q('#sf0').value = '老板大人'; click('[data-act=sheetok]'); await sleep(900);
+    log('ALIAS saved=' + D().contacts[0].alias + ' title=' + q('.nb b').textContent + ' injectAlias=' + /老板大人/.test(inj.myphone_sync || ''));
+    // 4) 我转账 → [收款] → 重 roll
+    addFloor(['【微信】小鱼:[转账]200|给你'], true); await sleep(4500);
+    const tf = () => D().chats.main.filter((m) => m.type === 'transfer' && m.amount === 200)[0];
+    log('TF sent ' + (tf() ? tf().from + '/' + tf().status : 'none'));
+    const fid = chat.length; addFloor(['他看了一眼。', '【微信】R老板:[收款]']); await sleep(4500);
+    log('RECV status=' + tf().status + ' sys=' + txt().slice(-1) + ' bal=' + D().balance + ' bills=' + D().bills.length);
+    await reroll(fid, ['他没理会手机。']);
+    log('REROLL status=' + tf().status + ' last=' + txt().slice(-1) + ' bal=' + D().balance);
+    await reroll(fid, ['【微信】R老板:[退回]']);
+    log('REFUND status=' + tf().status + ' bal=' + D().balance + ' bills=' + D().bills.length);
+    await reroll(fid, ['【微信】R老板:不用']);
+    log('REROLL2 status=' + tf().status + ' bal=' + D().balance + ' bills=' + D().bills.length + ' last=' + txt().slice(-1));
+    await reroll(fid, ['【微信】R老板:[收款]']); fire('message_updated', fid); await sleep(2500);
+    log('RECV2 status=' + tf().status + ' sysN=' + txt().filter((t) => /已收款 ¥200/.test(t)).length + ' t500=' + D().chats.main.find((m) => m.amount === 500).status);
+    // 5) TA 的手机
+    await home(); click('.ic[data-app=peek]'); await sleep(120);
+    log('PEEK home=' + !!q('.tah') + ' icons=' + qa('.tah .grid .ic').length + ' dock=' + qa('.tah .dock .ic').length + ' who=' + (q('.taw span') || {}).textContent + ' dark=' + q('.scr').classList.contains('dark'));
+    click('.tah [data-k=memo]'); await sleep(120); log('PEEK memo list=' + qa('.tal > div').length + ' title=' + (q('.tat') || {}).textContent + ' dark=' + q('.scr').classList.contains('dark'));
+    click('.tal [data-act=peeki]'); await sleep(120); log('PEEK note=' + (q('.tand h2') || {}).textContent);
+    click('[data-act=back]'); await sleep(60); click('[data-act=back]'); await sleep(60); log('PEEK back home=' + !!q('.tah'));
+    gen = JSON.stringify([{ title: '🌊', content: '海边的背影', time: '昨天' }]);
+    click('.tah [data-k=album]'); await sleep(80); click('[data-act=peekgo]'); await sleep(5000); log('PEEK album tiles=' + qa('.tag a').length + ' prompt=' + /R老板/.test(gens[gens.length - 1] || '') + ' sim=' + /赌博下海模拟器/.test(gens[gens.length - 1] || ''));
+    click('[data-act=back]'); await sleep(60); click('[data-act=whomenu]'); await sleep(60); log('WHO ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|')); click('.sheet [data-act=mainname]'); await sleep(60); q('#sf0').value = ''; click('[data-act=sheetok]'); await sleep(900);
+    log('RESET mainName=' + D().mainName + ' who=' + (q('.taw span') || {}).textContent);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

@@ -26,7 +26,7 @@
     const sync = S.sync && !isMain();
     const parts = sync ? D.contacts.map((c) => { const l = chatOf(c.id).filter((m) => m.src == null).slice(-12); return l.length ? `〔与${cname(c)}的微信〕\n` + l.map((m) => line(m, c)).join('\n') : ''; }).filter(Boolean) : [];
     if (sync) Object.values(D.tchats || {}).forEach((t) => { const l = t.msgs.filter((m) => m.src == null).slice(-8); if (l.length) parts.push(`〔${charName()}与${t.name}的微信(${userName()}在${charName()}手机上看到的)〕\n` + l.map((m) => `${m.who}: ${line(m, {}).replace(/^[^:]*: /, '')}`).join('\n')); });
-    const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[charName()] && S.shared[charName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[charName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
+    const days = [D.days.length ? '〔纪念日〕' + D.days.map((d) => d.name + ' ' + d.date).join('; ') : '', (S.shared || {})[cardName()] && S.shared[cardName()].length ? `〔${userName()}和${charName()}的共享歌单〕` + S.shared[cardName()].slice(0, 6).map((t) => '《' + t.name + '》' + (t.by === 'ta' ? `(${charName()}点的)` : '')).join('') : ''].filter(Boolean).join('\n');
     // 朋友圈里已有的动态也告诉正文的 AI: 它在正文里发新动态、写评论时才接得上之前的
     const pyqMemo = inlineOn() && D.feeds.pyq && D.feeds.pyq.posts.length ? `〔朋友圈里已有的动态(从旧到新)〕\n${feedMemo('pyq', 5)}` : '';
     const body = parts.concat(S.sync ? days : '', pyqMemo, peekMeText(), wxText(), clkText(), remText(), blockText()).filter(Boolean);
@@ -42,7 +42,7 @@
   };
   // TA 的日程里, 此刻大概在做什么(给"主动找我"用, 不额外调用 API)
   // 日程: 单人卡一份(D.plan); 多人卡每个角色一份(D.plans[角色名])
-  const planOf = (w) => (w ? (D.plans || {})[w] || (S.plans || {})[charName() + '/' + w] || [] : D.plan.length ? D.plan : (S.plans || {})[charName()] || []);
+  const planOf = (w) => (w ? (D.plans || {})[w] || (S.plans || {})[cardName() + '/' + w] || [] : D.plan.length ? D.plan : (S.plans || {})[cardName()] || []);
   const planNow = (w) => {
     const pl = planOf(w), d = new Date(), now = d.getHours() * 60 + d.getMinutes(); let hit = '';
     pl.forEach((p) => { const m = String(p.time).match(/(\d{1,2})[:：](\d{2})/); if (m && +m[1] * 60 + +m[2] <= now) hit = p.thing; });
@@ -121,7 +121,7 @@
     typing[cid] = 1; refreshChat(); island();
     const c = contact(cid), name = cname(c);
     try {
-      const sys = `【手机微信模式】现在不是写小说。${userName()}正在用手机微信${c.group ? `在群聊「${name}」里聊天,群成员:${c.members.join('、')}` : `和「${name}」聊天`}${c.id !== 'main' && c.note ? `(设定:${c.note})` : ''}${!c.group && castNote(name) ? `(${castNote(name)})` : ''}。${c.group && stGroup() ? '群成员人设:\n' + c.members.map((n) => castNote(n).slice(0, 600)).filter(Boolean).join('\n') + '\n' : ''}你只扮演${c.group ? '这些群成员(可以多人发言、互相接话)' : `「${name}」`},结合人设、世界观和当前剧情回复微信。
+      const sys = `【手机微信模式】现在不是写小说。${userName()}正在用手机微信${c.group ? `在群聊「${name}」里聊天,群成员:${c.members.join('、')}` : `和「${name}」聊天`}${c.note ? `(设定:${c.note})` : ''}${!c.group && castNote(name) ? `(${castNote(name)})` : ''}。${c.group && stGroup() ? '群成员人设:\n' + c.members.map((n) => castNote(n).slice(0, 600)).filter(Boolean).join('\n') + '\n' : ''}你只扮演${c.group ? '这些群成员(可以多人发言、互相接话)' : `「${name}」`},结合人设、世界观和当前剧情回复微信。
 输出规则:每行一条消息,${c.group ? '行首先写"发言人名字: "再写标签' : '行首必须带标签'},可用标签:
 [文字] 内容
 [表情] 表情含义(如:开心、哭、生气、抱抱、亲亲、爱你、无语、害羞、委屈、晚安、谢谢、疑问、震惊、好的、不要、饿、困、想你、撒娇、得意${S.myStickers.length ? '、' + S.myStickers.slice(0, 40).map((s) => s.cap).join('、') : ''})

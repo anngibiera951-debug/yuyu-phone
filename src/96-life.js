@@ -61,7 +61,7 @@
       const w = wxNow();
       if (!w || S.wPush === false || S.wTell === false || !S.api || isMain() || !D || busy || focusOn() || Object.values(typing).some(Boolean) || doc.body.dataset.generating) return;
       if (new Date().getHours() < 6 || Date.now() - w.ts > 2 * 3600000) return;
-      S.wDay = S.wDay || {}; const who = charName(); if (S.wDay[who] === dayKey()) return;
+      S.wDay = S.wDay || {}; const who = cardName(); if (S.wDay[who] === dayKey()) return;
       S.wDay[who] = dayKey(); saveS();
       const tips = wxTips(w);
       reply(soloId(), 0, null, `【主动关心】你看了今天的天气:${userName()}那边(${w.name})现在${wxKind(w.cur.code)[0]} ${w.cur.t}°C,今天${wxDayLine(w.days[0])}${tips.length ? ',' + tips.join(',') : ''}。请主动给${userName()}发一两条微信,结合天气自然地关心一下(该加衣就提醒加衣,该带伞就提醒带伞;天气平平常常就随口聊一句),语气要符合人设和你们现在的关系,不要像天气预报播报。`);

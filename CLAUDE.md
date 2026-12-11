@@ -46,6 +46,8 @@ cd test && timeout 100 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge
 
 正文导入的内容靠"来源对账"保持和正文一致:`D.sig[楼层]` 是导入时这一楼文字的指纹,`reconcile()`(`95-inline.js`)发现文字变了就清掉重导,不依赖酒馆事件。`test/smoke25.html` 覆盖这部分(第二轮加 `?keep`,要和第一轮共用同一个浏览器用户目录,测本机备份恢复)。`test/preview.html?go=…` 是各页面的截图预览。
 
+角色名有三层:`cardName()` 是酒馆角色卡名(按卡存的设置 `S.cav/S.persona/S.cast/S.shared/S.plans` 都用它当键);`charName()` 是这个聊天的主角色(`D.mainName`,没设就是卡名;模拟器/世界卡用 `setMain()` 指定并合并联系人);`dname(c)` 是界面显示名(备注名 `c.alias` 优先)。提示词和正文认人用 `charName()`/`cname(c)`,不要用 `dname`。
+
 ## 约定
 
 - 文件一律 UTF-8 无 BOM；`build.ps1` 只能用 ASCII。

@@ -37,7 +37,7 @@
       const fs = (D.freq || []).filter((f) => f.name === name && f.ts >= c.blocked), no = fs.filter((f) => f.st === 'no').length;
       if (no >= 3 || fs.some((f) => f.st === 'new')) return;
       const hist = chatOf(c.id).filter((m) => m.from !== 'sys').slice(-16).map((m) => line(m, c)).join('\n');
-      const sys = `【手机微信模式】现在不是写小说。${userName()}刚刚在微信上把「${name}」拉黑了${c.id !== 'main' && c.note ? `(「${name}」的设定:${c.note})` : ''}${castNote(name) ? `(${castNote(name)})` : ''}。「${name}」再发消息时会看到"消息已发出,但被对方拒收了"。${no ? `「${name}」之前已经发过 ${no} 次好友申请,都被${userName()}拒绝了。` : ''}
+      const sys = `【手机微信模式】现在不是写小说。${userName()}刚刚在微信上把「${name}」拉黑了${c.note ? `(「${name}」的设定:${c.note})` : ''}${castNote(name) ? `(${castNote(name)})` : ''}。「${name}」再发消息时会看到"消息已发出,但被对方拒收了"。${no ? `「${name}」之前已经发过 ${no} 次好友申请,都被${userName()}拒绝了。` : ''}
 请根据「${name}」的人设、和${userName()}的关系、以及拉黑前发生的事,判断「${name}」${no ? '被拒绝之后还会不会再' : '发现自己被拉黑后会不会主动重新'}申请加${userName()}为好友:有人会马上低头求和,有人嘴硬不理,有人自尊心强或者无所谓就不会加。要符合人设,不要为了剧情强行加。
 只输出 JSON,不要其他文字:{"add":true 或 false,"msg":"好友申请里的验证消息(以「${name}」的口吻,30字以内;不加时留空)"}`;
       const j = await aiJSON(sys, `【拉黑前的微信聊天记录】\n${hist || '(暂无)'}`);
@@ -84,7 +84,7 @@
   }
   P.freq = () => {
     const st = { ok: '已添加', no: '已拒绝', gone: '已过期' }, bl = D.contacts.filter((c) => c.blocked);
-    return `<div class="app">${nb('新的朋友')}<div class="body">${(D.freq || []).map((f) => `<div class="row fq">${av(nameAv(f.name), f.name)}<div><b>${esc(f.name)}</b><p>${esc(f.msg)}</p></div>${f.st === 'new' ? `<span class="fqb"><a data-act="fqok" data-id="${f.id}">通过</a><a data-act="fqno" data-id="${f.id}">拒绝</a></span>` : `<small>${st[f.st] || ''}</small>`}</div>`).join('') || '<p class="emp" style="padding:26px 0">还没有好友申请</p>'}<div class="remh">黑名单</div>${bl.map((c) => `<div class="row">${av(cavatar(c), cname(c))}<div><b>${esc(cname(c))}</b><p>${(D.freq || []).some((f) => f.name === cname(c) && f.st === 'new') ? '发来了好友申请' : c.bjNo ? '对方暂时没有来加你' : '已拉黑'}</p></div><small data-act="unblk" data-cid="${c.id}" style="color:#576b95;font-size:14px">移出</small></div>`).join('') || '<p class="emp" style="padding:26px 0">黑名单是空的<br>聊天右上角 ··· 里可以拉黑</p>'}<p class="tip">拉黑后收不到对方的消息。对方会不会重新来加你,由 TA 的人设决定${isMain() ? '(正文模式下由正文的 AI 在接下来的剧情里决定)' : ''}。</p></div></div>`;
+    return `<div class="app">${nb('新的朋友')}<div class="body">${(D.freq || []).map((f) => `<div class="row fq">${av(nameAv(f.name), f.name)}<div><b>${esc(f.name)}</b><p>${esc(f.msg)}</p></div>${f.st === 'new' ? `<span class="fqb"><a data-act="fqok" data-id="${f.id}">通过</a><a data-act="fqno" data-id="${f.id}">拒绝</a></span>` : `<small>${st[f.st] || ''}</small>`}</div>`).join('') || '<p class="emp" style="padding:26px 0">还没有好友申请</p>'}<div class="remh">黑名单</div>${bl.map((c) => `<div class="row">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b><p>${(D.freq || []).some((f) => f.name === cname(c) && f.st === 'new') ? '发来了好友申请' : c.bjNo ? '对方暂时没有来加你' : '已拉黑'}</p></div><small data-act="unblk" data-cid="${c.id}" style="color:#576b95;font-size:14px">移出</small></div>`).join('') || '<p class="emp" style="padding:26px 0">黑名单是空的<br>聊天右上角 ··· 里可以拉黑</p>'}<p class="tip">拉黑后收不到对方的消息。对方会不会重新来加你,由 TA 的人设决定${isMain() ? '(正文模式下由正文的 AI 在接下来的剧情里决定)' : ''}。</p></div></div>`;
   };
   Object.assign(A, {
     blk: () => { sheet = null; const c = contact(top().cid); setBlock(c, !c.blocked); },

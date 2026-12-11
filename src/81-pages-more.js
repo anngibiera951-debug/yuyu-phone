@@ -48,7 +48,7 @@
     } catch (e) { toast(e.message || String(e)); if (o.st === 'ring') o.st = 'no'; }
     o.wait = false; if (top() === o) render();
   }
-  P.call = (o) => { const c = contact(o.cid); return `<div class="app call"><div class="body"><div class="cav">${av(cavatar(c), cname(c))}</div><h3>${esc(cname(c))}</h3><p class="cst">${o.st === 'in' ? (o.video ? '邀请你视频通话…' : '邀请你语音通话…') : o.st === 'ring' ? '正在呼叫…' : o.st === 'no' ? '对方未接听' : (o.video ? '视频通话中' : '语音通话中')}</p><div class="clog">${o.log.map((l) => `<p class="${l.me ? 'me' : ''}">${esc(l.t)}</p>`).join('')}${o.wait && o.st === 'on' ? '<p>…</p>' : ''}</div></div>${o.st === 'on' ? '<div class="inp"><input id="cli" placeholder="对着电话说点什么…" enterkeyhint="send"><a class="snd" data-act="csay">说</a></div>' : ''}${o.st === 'in' ? '<div class="cbtn"><a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a><a class="hang ans" data-act="callok">' + ico('phone-fill') + '</a></div>' : '<a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a>'}</div>`; };
+  P.call = (o) => { const c = contact(o.cid); return `<div class="app call"><div class="body"><div class="cav">${av(cavatar(c), dname(c))}</div><h3>${esc(dname(c))}</h3><p class="cst">${o.st === 'in' ? (o.video ? '邀请你视频通话…' : '邀请你语音通话…') : o.st === 'ring' ? '正在呼叫…' : o.st === 'no' ? '对方未接听' : (o.video ? '视频通话中' : '语音通话中')}</p><div class="clog">${o.log.map((l) => `<p class="${l.me ? 'me' : ''}">${esc(l.t)}</p>`).join('')}${o.wait && o.st === 'on' ? '<p>…</p>' : ''}</div></div>${o.st === 'on' ? '<div class="inp"><input id="cli" placeholder="对着电话说点什么…" enterkeyhint="send"><a class="snd" data-act="csay">说</a></div>' : ''}${o.st === 'in' ? '<div class="cbtn"><a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a><a class="hang ans" data-act="callok">' + ico('phone-fill') + '</a></div>' : '<a class="hang" data-act="hang">' + ico('phone-down-fill') + '</a>'}</div>`; };
   const PEEK = { memo: ['备忘录', '备忘录里的 5 条内容(待办、随手记、没发出去的话等)'], album: ['相册', '相册里最近的 6 张照片(title 写一个代表照片的 emoji,content 写照片内容描述)'], web: ['浏览记录', '浏览器最近的 7 条浏览或搜索记录'], buy: ['购物记录', '最近的 5 条购物或外卖订单(content 里写金额和备注)'], av: ['MissAV', '在成人视频网站上最近的 6 条观看记录(title 写片名,content 写标签、时长,以及一句TA为什么点开或看到哪里的备注;只写到片名和标签的程度,不要写露骨细节;内容不得涉及未成年人或在校学生;如果按设定TA未成年或绝不会看这类内容,就只输出空数组 [])'] };
   const genPeek = (cid, kind) => kind === 'mom' ? genMoms(cid) : withLoad('peek', async () => {
     const name = cname(contact(cid));
@@ -91,13 +91,38 @@
   });
   const momsOf = (cid) => { const name = cname(contact(cid)); return feed('pyq').posts.filter((p) => p.author === name).concat((D.cmoms || {})[cid] || []).sort((a, b) => b.ts - a.ts); };
   const momHtml = (p, c) => `<div class="pq">${av(cavatar(c), cname(c))}<div><b class="pqn">${esc(p.author)}</b><p>${esc(p.content)}</p>${picHtml(p)}<div class="pqf"><small>${ago(p.ts)}${p.vis && !/公开/.test(p.vis) ? ' · ' + ico('lock-fill') + esc(p.vis) : ''}</small></div>${(p.likers || []).length || p.comments.length ? `<div class="pqbox">${(p.likers || []).length ? `<p class="lk">♡ ${esc(p.likers.join(', '))}</p>` : ''}${p.comments.map((cm) => `<p><b>${esc(cm.user)}</b>${cm.to ? `回复<b>${esc(cm.to)}</b>` : ''}: ${esc(cm.text)}</p>`).join('')}</div>` : ''}</div></div>`;
+  /* TA 的手机: 先是 TA 的主屏(壁纸 = TA 的头像虚化, 时钟, App 图标), 点图标进对应的 App。
+     o.k = 哪个 App(空 = 主屏), o.i = 打开的第几条(备忘录/照片的详情页) */
+  const PKA = { memo: ['备忘录', 'i-memo', 'doc-text-fill'], album: ['照片', 'i-alb', 'photo-fill'], web: ['Safari', 'i-saf', 'compass-fill'], buy: ['购物', 'i-shop', 'bag-fill'], mom: ['朋友圈', 'i-pq2', 'camera-fill'], av: ['MissAV', 'i-mav', 'play-fill'] };
   P.peek = (o) => {
-    const cid = o.cid || soloId(), k = o.k || 'memo', list = (D.peek[cid] || {})[k] || [], ld = loading === 'peek';
-    if (k === 'mom') {
-      const c = contact(cid), ms = momsOf(cid);
-      return `<div class="app peek pyqv">${nb(esc(cname(c)) + ' 的手机', `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body"><div class="ppl">${D.contacts.filter((x) => !x.group).map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(cname(x))}</a>`).join('')}</div><div class="ppl">${Object.keys(PEEK).map((x) => `<a data-act="peekk" data-k="${x}" class="${x === k ? 'on' : ''}">${PEEK[x][0]}</a>`).join('')}</div><div class="pcov" style="height:170px;margin-top:10px"></div><div class="pme" style="margin-bottom:14px"><b>${esc(cname(c))}</b>${av(cavatar(c), cname(c))}</div>${ms.map((p) => momHtml(p, c)).join('') || `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 发过的朋友圈'}</p>`}</div></div>`;
+    const cid = o.cid || soloId(), c = contact(cid), k = o.k || '', ld = loading === 'peek', nm = esc(dname(c));
+    const re = `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`;
+    if (!k) {
+      const ps = D.contacts.filter((x) => !x.group), a = cavatar(c);
+      const icon = (act, attr, cls, g, lb) => `<div class="ic" data-act="${act}" ${attr}><i class="${cls}">${ico(g)}</i><span>${lb}</span></div>`;
+      return `<div class="app tah ${S.iconGlass !== false ? 'glass' : ''}"><div class="tabg"${a ? ` style="background-image:url('${esc(a)}')"` : ''}></div><div class="tatop"><a data-act="back">‹</a>${ps.length > 1 ? `<div class="ppl">${ps.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(dname(x))}</a>`).join('')}</div>` : ''}</div>
+<div class="wd"><h1>${hm()}</h1><p>${dayStr(pnow())}</p><p class="taw" data-act="whomenu">${av(a, dname(c))}<span>${nm} 的 iPhone</span>${ico('square-pencil')}</p></div>
+<div class="grid">${Object.keys(PKA).map((x) => icon('peekk', `data-k="${x}"`, PKA[x][1], PKA[x][2], PKA[x][0])).join('')}</div>
+<div class="dock">${cid === 'main' ? icon('peekwx', '', 'i-wx', 'chat-bubble-2-fill', '') : ''}${icon('peekfind', '', 'i-find', 'location-fill', '')}</div></div>`;
     }
-    return `<div class="app peek">${nb(esc(cname(contact(cid))) + ' 的手机', `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`)}<div class="body"><div class="ppl">${D.contacts.filter((x) => !x.group).map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(cname(x))}</a>`).join('')}</div><div class="ppl">${Object.keys(PEEK).map((x) => `<a data-act="peekk" data-k="${x}" class="${x === k ? 'on' : ''}">${PEEK[x][0]}</a>`).join('')}</div><div style="height:10px"></div>${k === 'album' ? `<div class="alb">${list.map((i) => `<div data-act="exp"><i>${esc(i.title.slice(0, 4))}</i><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div>`).join('')}</div>` : list.map((i) => `<div class="pk" data-act="exp"><b>${esc(i.title)}</b><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div>`).join('')}${list.length ? '' : `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 的' + PEEK[k][0]}</p>`}</div></div>`;
+    if (k === 'mom') {
+      const ms = momsOf(cid);
+      return `<div class="app peek pyqv">${nb('朋友圈', re)}<div class="body"><div class="pcov" style="height:170px"></div><div class="pme" style="margin-bottom:14px"><b>${nm}</b>${av(cavatar(c), dname(c))}</div>${ms.map((p) => momHtml(p, c)).join('') || `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 发过的朋友圈'}</p>`}</div></div>`;
+    }
+    const list = (D.peek[cid] || {})[k] || [];
+    if (o.i != null && list[o.i]) {
+      const it = list[o.i];
+      if (k === 'album') return `<div class="app peek tadk taph">${nb('', '')}<div class="body"><div class="tabig">${esc(it.title.slice(0, 4))}</div><p>${esc(it.content)}</p><small>${esc(it.time)}</small></div></div>`;
+      return `<div class="app peek tan tand">${nb('', '')}<div class="body"><small>${esc(it.time)}</small><h2>${esc(it.title)}</h2><p>${esc(it.content)}</p></div></div>`;
+    }
+    const head = `<h2 class="tat">${PKA[k][0]}</h2><p class="tas">${nm} 的 iPhone${list.length ? ' · ' + list.length + ' 项' : ''}</p>`;
+    const emp = list.length ? '' : `<p class="emp">${ld ? '正在偷看…' : '点右上角 ↻ 看看 TA 的' + PEEK[k][0]}</p>`;
+    let body = '', cls = '';
+    if (k === 'memo') { cls = 'tan'; body = list.length ? `<div class="tal">${list.map((i, n) => `<div data-act="peeki" data-i="${n}"><b>${esc(i.title)}</b><p><small>${esc(i.time)}</small>${esc(i.content)}</p></div>`).join('')}</div>` : ''; }
+    else if (k === 'album') body = `<div class="tag">${list.map((i, n) => `<a data-act="peeki" data-i="${n}">${esc(i.title.slice(0, 4))}<span>${esc(i.content)}</span></a>`).join('')}</div>`;
+    else if (k === 'web') body = list.length ? `<div class="tal taw2">${list.map((i) => `<div data-act="exp">${ico('globe')}<span><b>${esc(i.title)}</b><p>${esc(i.content)}</p></span><small>${esc(i.time)}</small></div>`).join('')}</div>` : '';
+    else { if (k === 'av') cls = 'tadk tav'; body = list.map((i) => `<div class="tao" data-act="exp"><i>${ico(k === 'av' ? 'play-fill' : 'bag-fill')}</i><div><b>${esc(i.title)}</b><p>${esc(i.content)}</p><small>${esc(i.time)}</small></div></div>`).join(''); }
+    return `<div class="app peek ${cls}">${nb('', re)}<div class="body">${head}${body}${emp}</div></div>`;
   };
   P.cal = (o) => {
     const cs = cast(), pw = cs.length > 1 ? (cs.includes(o.pw) ? o.pw : cs[0]) : '';
