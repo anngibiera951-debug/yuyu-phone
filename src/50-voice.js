@@ -1,9 +1,38 @@
-  /* ---------- 语音(MiniMax / ElevenLabs) ---------- */
+  /* ---------- 语音(MiniMax / ElevenLabs / OpenAI 兼容接口) ---------- */
   const ttsCache = new Map();
   let ttsAudio = null;
   const isEl = () => S.ttsProv === 'eleven';
+  const isOa = () => S.ttsProv === 'openai';
+  // 当前语音服务商用的各个设置项的名字
+  const ttsCfg = () => (isEl() ? { n: 'ElevenLabs', host: 'elHost', key: 'elKey', model: 'elModel', voice: 'elVoice', me: 'elUserVoice', map: 'elVoices' }
+    : isOa() ? { n: 'OpenAI 兼容接口', host: 'oaHost', key: 'oaKey', model: 'oaModel', voice: 'oaVoice', me: 'oaUserVoice', map: 'oaVoices' }
+      : { n: 'MiniMax', host: 'ttsHost', key: 'ttsKey', model: 'ttsModel', voice: 'ttsVoice', me: 'ttsUserVoice', map: 'voices' });
+  // OpenAI 兼容: POST {base}/audio/speech  { model, input, voice, speed, response_format }, 直接返回音频
+  const oaBase = () => { let u = String(S.oaHost || '').trim().replace(/\/+$/, '').replace(/\/audio\/speech$/, ''); if (u && !/\/v\d+[a-z]*$/i.test(u)) u += '/v1'; return u; };
+  async function ttsOpenai(text, voice) {
+    const base = oaBase();
+    if (!base) throw new Error('先在设置里填语音的接口地址');
+    const body = { model: S.oaModel || 'tts-1', input: text, voice, response_format: 'mp3' };
+    const sp = Math.max(0.25, Math.min(4, +S.ttsSpeed || 1));
+    if (sp !== 1) body.speed = sp;
+    const r = await xfetch(base + '/audio/speech', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, S.oaKey ? { Authorization: 'Bearer ' + S.oaKey } : {}), body: JSON.stringify(body) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})), e = j.error; throw new Error('语音接口: ' + ((e && (e.message || (typeof e === 'string' && e))) || j.message || r.status)); }
+    const b = await r.blob();
+    if (/json|text/i.test(b.type || '')) { let m = ''; try { const j = JSON.parse(await b.text()); m = (j.error && (j.error.message || j.error)) || j.message || ''; } catch (e) { /* 不是 JSON */ } throw new Error('语音接口没有返回音频' + (m ? ': ' + m : '')); }
+    return win.URL.createObjectURL(b);
+  }
   async function tts(text, name) {
     const el = isEl();
+    if (isOa()) {
+      const voice = (S.oaVoices || {})[name] || (isMe(name) ? S.oaUserVoice : '') || S.oaVoice || 'alloy';
+      text = String(text).replace(/[（(][^）)]*[）)]/g, '').replace(/\*[^*]*\*/g, '').trim();
+      if (!text) throw new Error('没有可以朗读的文字');
+      const key = 'oa|' + (S.oaModel || '') + '|' + voice + '|' + text;
+      if (ttsCache.has(key)) return ttsCache.get(key);
+      const u = await ttsOpenai(text, voice);
+      ttsCache.set(key, u);
+      return u;
+    }
     if (!(el ? S.elKey : S.ttsKey)) throw new Error(`先在设置里填 ${el ? 'ElevenLabs' : 'MiniMax'} 的 API Key`);
     const voice = el ? (S.elVoices || {})[name] || (isMe(name) ? S.elUserVoice : '') || S.elVoice : (S.voices || {})[name] || (isMe(name) ? S.ttsUserVoice : '') || S.ttsVoice || 'female-shaonv';
     if (!voice) throw new Error('先在设置里选一个 ElevenLabs 音色(点"拉取音色并选择")');

@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:39 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:40 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -57,7 +57,7 @@
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
     imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, myLook: '', iconGlass: true, css: '', cssInline: '', cssOn: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
-    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
   /* 本机的大图(没传上酒馆的头像/壁纸/表情, 以 data: 开头的整张图)不放 localStorage —— 浏览器给每个网站只有约 5MB, 很容易被撑满。
@@ -110,7 +110,7 @@
   }).catch(() => { bigKeys = []; });
   let bigT = 0;
   // 打开"密钥只存本机"后, 这些键不会同步到酒馆服务器的 settings.json
-  const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
+  const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
   // 生图是否可用: NovelAI(可以直接用酒馆里保存的密钥)或填了 OpenAI 兼容接口
   const imgOn = () => S.imgProv === 'nai' || !!S.imgUrl;
   let srvT = 0;
@@ -1017,12 +1017,41 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     imgBusy.delete(p.id); render();
   }
 
-  /* ---------- 语音(MiniMax / ElevenLabs) ---------- */
+  /* ---------- 语音(MiniMax / ElevenLabs / OpenAI 兼容接口) ---------- */
   const ttsCache = new Map();
   let ttsAudio = null;
   const isEl = () => S.ttsProv === 'eleven';
+  const isOa = () => S.ttsProv === 'openai';
+  // 当前语音服务商用的各个设置项的名字
+  const ttsCfg = () => (isEl() ? { n: 'ElevenLabs', host: 'elHost', key: 'elKey', model: 'elModel', voice: 'elVoice', me: 'elUserVoice', map: 'elVoices' }
+    : isOa() ? { n: 'OpenAI 兼容接口', host: 'oaHost', key: 'oaKey', model: 'oaModel', voice: 'oaVoice', me: 'oaUserVoice', map: 'oaVoices' }
+      : { n: 'MiniMax', host: 'ttsHost', key: 'ttsKey', model: 'ttsModel', voice: 'ttsVoice', me: 'ttsUserVoice', map: 'voices' });
+  // OpenAI 兼容: POST {base}/audio/speech  { model, input, voice, speed, response_format }, 直接返回音频
+  const oaBase = () => { let u = String(S.oaHost || '').trim().replace(/\/+$/, '').replace(/\/audio\/speech$/, ''); if (u && !/\/v\d+[a-z]*$/i.test(u)) u += '/v1'; return u; };
+  async function ttsOpenai(text, voice) {
+    const base = oaBase();
+    if (!base) throw new Error('先在设置里填语音的接口地址');
+    const body = { model: S.oaModel || 'tts-1', input: text, voice, response_format: 'mp3' };
+    const sp = Math.max(0.25, Math.min(4, +S.ttsSpeed || 1));
+    if (sp !== 1) body.speed = sp;
+    const r = await xfetch(base + '/audio/speech', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, S.oaKey ? { Authorization: 'Bearer ' + S.oaKey } : {}), body: JSON.stringify(body) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})), e = j.error; throw new Error('语音接口: ' + ((e && (e.message || (typeof e === 'string' && e))) || j.message || r.status)); }
+    const b = await r.blob();
+    if (/json|text/i.test(b.type || '')) { let m = ''; try { const j = JSON.parse(await b.text()); m = (j.error && (j.error.message || j.error)) || j.message || ''; } catch (e) { /* 不是 JSON */ } throw new Error('语音接口没有返回音频' + (m ? ': ' + m : '')); }
+    return win.URL.createObjectURL(b);
+  }
   async function tts(text, name) {
     const el = isEl();
+    if (isOa()) {
+      const voice = (S.oaVoices || {})[name] || (isMe(name) ? S.oaUserVoice : '') || S.oaVoice || 'alloy';
+      text = String(text).replace(/[（(][^）)]*[）)]/g, '').replace(/\*[^*]*\*/g, '').trim();
+      if (!text) throw new Error('没有可以朗读的文字');
+      const key = 'oa|' + (S.oaModel || '') + '|' + voice + '|' + text;
+      if (ttsCache.has(key)) return ttsCache.get(key);
+      const u = await ttsOpenai(text, voice);
+      ttsCache.set(key, u);
+      return u;
+    }
     if (!(el ? S.elKey : S.ttsKey)) throw new Error(`先在设置里填 ${el ? 'ElevenLabs' : 'MiniMax'} 的 API Key`);
     const voice = el ? (S.elVoices || {})[name] || (isMe(name) ? S.elUserVoice : '') || S.elVoice : (S.voices || {})[name] || (isMe(name) ? S.ttsUserVoice : '') || S.ttsVoice || 'female-shaonv';
     if (!voice) throw new Error('先在设置里选一个 ElevenLabs 音色(点"拉取音色并选择")');
@@ -1651,8 +1680,10 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const f = (k, lb, ph, type) => `<label>${lb}<input data-set="${k}" ${type === 'n' ? 'type="number" step="any"' : type === 'pw' ? 'type="password"' : ''} value="${esc(S[k] == null ? '' : S[k])}" placeholder="${esc(ph || '')}"></label>${type === 'up' ? `<a class="upbtn" data-act="up" data-k="${k}">${ico('photo')} 上传图片</a>` : ''}`;
     const tg = (k, lb) => `<label class="tg">${lb}<input type="checkbox" data-set="${k}" ${S[k] ? 'checked' : ''}><i></i></label>`;
     const aud = (k, lb) => f(k, lb, '留空用默认声音;也可以填音频链接(mp3 等)') + `<a class="upbtn" data-act="upaud" data-k="${k}">${ico('tray-arrow-up-fill')} 上传音频(只保存在这台设备)</a><a class="upbtn" data-act="tonetest" data-k="${k}">${ico('play-fill')} 试听</a>`;
-    const el = isEl(), nai = S.imgProv === 'nai';
-    const ttsRows = `<label>语音服务商<select data-set="ttsProv"><option value="minimax" ${el ? '' : 'selected'}>MiniMax</option><option value="eleven" ${el ? 'selected' : ''}>ElevenLabs (11Labs)</option></select></label>` + (el
+    const el = isEl(), oa = isOa(), nai = S.imgProv === 'nai';
+    const ttsRows = `<label>语音服务商<select data-set="ttsProv"><option value="minimax" ${el || oa ? '' : 'selected'}>MiniMax</option><option value="openai" ${oa ? 'selected' : ''}>OpenAI 兼容接口(中转站 / 自建)</option><option value="eleven" ${el ? 'selected' : ''}>ElevenLabs (11Labs)</option></select></label>` + (oa
+      ? f('oaHost', '接口地址', 'https://xxx/v1 或完整的 /v1/audio/speech') + f('oaKey', '密钥(接口不需要可留空)', 'sk-...', 'pw') + f('oaModel', '模型', 'tts-1 / gpt-4o-mini-tts / 中转站给的模型名') + '<a class="upbtn" data-act="getmodels" data-k="tts">' + ico('arrow-clockwise') + ' 拉取模型列表</a>' + f('oaVoice', 'TA 的默认音色', 'alloy / nova / onyx … 或接口给的音色名') + f('oaUserVoice', '我的音色', '可留空') + '<p class="tip">适用于"兼容 OpenAI 格式"的语音接口:请求发到 接口地址/audio/speech。音色名以接口提供方的说明为准。</p>'
+      : el
       ? f('elKey', 'ElevenLabs API Key', '', 'pw') + f('elHost', '接口域名', 'https://api.elevenlabs.io') + f('elModel', '模型', 'eleven_multilingual_v2 / eleven_flash_v2_5 / eleven_v3') + '<a class="upbtn" data-act="getmodels" data-k="tts">拉取模型列表</a>' + f('elVoice', 'TA 的默认音色 voice_id', '点下面的按钮选择,或手动粘贴') + '<a class="upbtn" data-act="elpick" data-k="elVoice">拉取音色并选择(TA 的)</a>' + f('elUserVoice', '我的音色 voice_id', '可留空') + '<a class="upbtn" data-act="elpick" data-k="elUserVoice">拉取音色并选择(我的)</a>'
       : f('ttsHost', '接口域名', 'https://api.minimaxi.com(国际版 https://api.minimax.io)') + f('ttsKey', 'API Key', '', 'pw') + f('ttsGroup', 'GroupId(旧版接口需要,可留空)', '') + f('ttsModel', '模型', 'speech-02-hd') + '<a class="upbtn" data-act="getmodels" data-k="tts">选择模型</a>' + f('ttsVoice', 'TA 的默认音色 voice_id', 'female-shaonv') + f('ttsUserVoice', '我的音色 voice_id', 'male-qn-qingse'));
     const main = isMain();
@@ -1677,7 +1708,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['ai', 'wand-stars #5856d6', 'AI 接口', '默认跟随酒馆当前 API;也可以单独指定接口', `${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${tg('aiStream', '手机请求使用流式(接口只支持流式时开启;遇到 not valid JSON 报错会自动开启)')}<label>自定义提示词 / 破限词(可选;手机的每一次请求都会放在最前面。只想用酒馆预设里的破限,开上面的"使用酒馆预设"就行)<textarea data-set="jb" rows="4" placeholder="留空则不加">${esc(S.jb || '')}</textarea></label>${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">${ico('arrow-clockwise')} 拉取模型列表</a>`],
       ['soc', 'globe #32ade6', '社交平台', '朋友圈、小红书、微博、X、购物', `${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / 微博 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}<label>小红书的自定义提示词(留空用默认;写你想要的内容方向和风格,刷新小红书时生效)<textarea data-set="pXhs" rows="3" placeholder="例:多发校园八卦和探店,语气夸张,少用 emoji">${esc(S.pXhs || '')}</textarea></label><label>微博的自定义提示词(留空用默认)<textarea data-set="pWb" rows="3" placeholder="例:以娱乐圈八卦和超话为主,热搜多一些明星相关">${esc(S.pWb || '')}</textarea></label><label>X 的自定义提示词(留空用默认)<textarea data-set="pX" rows="3" placeholder="例:以游戏圈和同人圈的讨论为主">${esc(S.pX || '')}</textarea></label>${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}`],
       ['img', 'photo-fill #ff9500', '生图', '朋友圈 / X / 小红书配图:OpenAI 兼容接口或 NovelAI', imgRows],
-      ['tts', 'mic-fill #00c7be', '语音', 'MiniMax / ElevenLabs 朗读语音消息', `${tg('ttsOn', '开启语音:点语音消息会朗读')}${tg('ttsAuto', '对方发来语音消息时自动播放')}${ttsRows}${f('ttsSpeed', el ? '语速(0.7~1.2)' : '语速(0.5~2)', '1', 'n')}<p class="tip">每个联系人可在聊天右上角 ··· 里单独设置音色</p><button data-act="ttstest" style="background:#5e5ce6">试听 TA 的声音</button>`],
+      ['tts', 'mic-fill #00c7be', '语音', 'MiniMax / ElevenLabs / OpenAI 兼容接口,朗读语音消息', `${tg('ttsOn', '开启语音:点语音消息会朗读')}${tg('ttsAuto', '对方发来语音消息时自动播放')}${ttsRows}${f('ttsSpeed', el ? '语速(0.7~1.2)' : oa ? '语速(0.25~4,1 是正常)' : '语速(0.5~2)', '1', 'n')}<p class="tip">每个联系人可在聊天右上角 ··· 里单独设置音色</p><button data-act="ttstest" style="background:#5e5ce6">试听 TA 的声音</button>`],
       ['other', 'square-grid-2x2-fill #8e8e93', '其他', '偷看手机、一起听歌、日记、表情包线路、音乐接口', `${tg('peekMe', '允许 TA 偷看我的手机(备忘录、我发过的照片,剧情里 TA 有机会时能看到)')}${tg('listenTalk', '一起听歌时 TA 会对每首歌说句话(每首调用一次 API)')}${tg('diaryOn', '随机让 TA 写日记(偶尔自己写一篇备忘录)')}<label>表情包线路(图片裂了就换)<select data-set="cdn">${CDNS.map((c, i) => `<option value="${i}" ${+S.cdn === i ? 'selected' : ''}>线路${i + 1} · ${c.split('/')[2]}</option>`).join('')}</select></label><label>音乐接口(一行一个,按顺序尝试)<textarea data-set="musicApi" rows="4">${esc(S.musicApi.join('\n'))}</textarea></label>`],
       ['data', 'tray-full-fill #636366', '数据与诊断', '多端同步、导入导出、密钥保存位置、清空', `<p class="tip">多端同步:聊天里的手机数据跟着聊天存在酒馆;设置(人设、歌单、表情、音色、各 API 密钥等)也会自动存到酒馆服务器,换设备登录同一个酒馆、刷新页面就能读到。手机位置和大小、阅读里的小说、上传的铃声只留在本机。</p>${tg('keyLocal', 'API 密钥和独立接口地址只存在本机(不同步到酒馆服务器;换设备要重新填)')}<button data-act="stor" style="background:#8e8e93">查看本机存储占用 / 清理</button><button data-act="expd" style="background:#34c759">导出手机数据(本聊天 + 设置)</button><button data-act="impd" style="background:#ff9f0a">导入手机数据</button><p class="tip">导出文件不含各种 API 密钥;导入会覆盖本聊天的手机数据。阅读里的小说存在本机,不随数据导出。</p>
 <button data-act="rebuild" style="background:#5e5ce6">从正文重建手机消息(消息丢了、对不上时用)</button><p class="tip">每次保存都会在这台设备的浏览器里留一份备份;酒馆重启导致没存上时,下次打开聊天会自动恢复。换了设备或清了浏览器数据时,可以用上面的按钮按正文重新导入。</p><button data-act="diag" style="background:#007aff">诊断正文气泡(结果可发给作者)</button><button class="danger" data-act="wipe">清空本聊天的手机数据</button>`],
@@ -2118,7 +2149,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
 /* ---------- 字体(整台手机) ---------- */
 /* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
 `;
-  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
+  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
   const A = {
@@ -2207,7 +2238,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       const put = (id, v) => { const e = view.querySelector(id); if (e && v) e.value = v; };
       put('#pt', String(j.title || '')); put('#pb', String(j.content || j.text || '')); put('#pg', (Array.isArray(j.tags) ? j.tags : []).map((t) => String(t).replace(/^#|#$/g, '')).join(' '));
     },
-    setvoice: () => { const n = cname(contact(top().cid)), el = isEl(), map = el ? 'elVoices' : 'voices'; sheet = null; ask(`${esc(n)} 的 ${el ? 'ElevenLabs' : 'MiniMax'} 音色`, [`voice_id(当前:${(S[map] || {})[n] || '默认 ' + ((el ? S.elVoice : S.ttsVoice) || '未设置')})`], (v) => { S[map] = S[map] || {}; if (v) S[map][n] = v; else delete S[map][n]; saveS(); toast(v ? '已设置' : '已恢复默认音色'); }); },
+    setvoice: () => { const n = cname(contact(top().cid)), tc = ttsCfg(), map = tc.map; sheet = null; ask(`${esc(n)} 的 ${tc.n} 音色`, [`音色(当前:${(S[map] || {})[n] || '默认 ' + (S[tc.voice] || '未设置')})`], (v) => { S[map] = S[map] || {}; if (v) S[map][n] = v; else delete S[map][n]; saveS(); toast(v ? '已设置' : '已恢复默认音色'); }); },
     elpick: async (d) => {
       if (!S.elKey) return toast('先填 ElevenLabs API Key');
       toast('正在拉取音色…');
@@ -2379,13 +2410,13 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
       if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
-      const img = d.k === 'img', tts = d.k === 'tts', base = img ? S.imgUrl : tts ? (isEl() ? S.elHost : S.ttsHost) : S.apiUrl;
+      const img = d.k === 'img', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : tts ? S[tc.host] : S.apiUrl;
       if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = tts ? await fetchModels(base, isEl() ? S.elKey : S.ttsKey, tts) : await fetchModels(base, img ? S.imgKey : S.apiKey);
-        const cur = tts ? (isEl() ? S.elModel : S.ttsModel) : (img ? S.imgModel : S.apiModel);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? (isEl() ? 'elModel' : 'ttsModel') : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : S.apiKey);
+        const cur = tts ? S[tc.model] : (img ? S.imgModel : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
@@ -3058,7 +3089,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #39', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #40', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3462,13 +3493,16 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'39' || 0;
+  const BUILD = +'40' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 40, date: '2026-12-12', items: [
+      '语音多了一种接法:OpenAI 兼容接口(中转站 / 自建的语音服务)。设置 → AI 接口、生图与语音 → 语音服务商里选它,填接口地址、密钥、模型和音色就能朗读',
+    ] },
     { v: 39, date: '2026-12-12', items: [
       '设置重新整理成 7 个大类:外观和自定义美化放在一起,人设 / 多人卡和日期时间放在一起,AI 接口、生图、语音放在一起,聊天模式和通知铃声放在一起;里面的选项一个没少',
       '去掉了"全部展开"',
@@ -3634,7 +3668,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 39) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 40) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

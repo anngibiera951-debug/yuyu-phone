@@ -1,0 +1,64 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c40', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+const ttsReq = [];
+window.fetch = (u, o) => {
+  u = String(u);
+  if (/audio\/speech/.test(u)) { ttsReq.push({ u, auth: (o.headers || {}).Authorization, b: JSON.parse(o.body) }); return Promise.resolve({ ok: true, blob: async () => new Blob(['x'], { type: 'audio/mpeg' }) }); }
+  if (/\/models$/.test(u)) return Promise.resolve({ ok: true, json: async () => ({ data: [{ id: 'tts-1' }, { id: 'my-voice-model' }] }) });
+  return Promise.reject(new TypeError('blocked'));
+};
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const set = (k, v) => { const e = q('[data-set="' + k + '"]'); if (!e) return log('NO FIELD ' + k); if (e.type === 'checkbox') { e.checked = v; } else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    click('.ic[data-app=set]'); await sleep(100);
+    log('HOME rows=' + qa('[data-act=setsec]').length + ' all=' + !!q('[data-act=setsec][data-s=all]'));
+    click('[data-act=setsec][data-s=ai]'); await sleep(100);
+    log('PAGE h3=' + qa('.form h3.sh').map((e) => e.textContent).join('|'));
+    set('ttsOn', true); await sleep(60);
+    set('ttsProv', 'openai'); await sleep(200);
+    log('FIELDS oaHost=' + !!q('[data-set=oaHost]') + ' oaVoice=' + !!q('[data-set=oaVoice]') + ' mmHost=' + !!q('[data-set=ttsHost]') + ' elKey=' + !!q('[data-set=elKey]'));
+    click('[data-act=ttstest]'); await sleep(400);
+    log('NOHOST req=' + ttsReq.length);
+    set('oaHost', 'https://tts.test/v1/audio/speech'); set('oaKey', 'sk-abc'); set('oaModel', 'my-voice-model'); set('oaVoice', 'nova'); set('ttsSpeed', '1.5'); await sleep(200);
+    click('[data-act=ttstest]'); await sleep(600);
+    const r = ttsReq[0] || {};
+    log('REQ n=' + ttsReq.length + ' url=' + r.u + ' auth=' + r.auth + ' body=' + JSON.stringify(r.b));
+    set('oaHost', 'https://tts.test'); await sleep(100);
+    click('[data-act=getmodels][data-k=tts]'); await sleep(600);
+    log('MODELS picks=' + qa('[data-act=pickit]').length);
+    click('[data-act=pickit]'); await sleep(200);
+    set('oaVoice', 'onyx'); await sleep(100);
+    click('[data-act=ttstest]'); await sleep(600);
+    const r2 = ttsReq[1] || {};
+    log('REQ2 url=' + r2.u + ' body=' + JSON.stringify(r2.b));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

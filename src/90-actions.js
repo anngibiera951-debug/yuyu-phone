@@ -139,7 +139,7 @@
 /* ---------- 字体(整台手机) ---------- */
 /* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
 `;
-  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'apiUrl', 'naiKey'];
+  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
   const A = {
@@ -228,7 +228,7 @@
       const put = (id, v) => { const e = view.querySelector(id); if (e && v) e.value = v; };
       put('#pt', String(j.title || '')); put('#pb', String(j.content || j.text || '')); put('#pg', (Array.isArray(j.tags) ? j.tags : []).map((t) => String(t).replace(/^#|#$/g, '')).join(' '));
     },
-    setvoice: () => { const n = cname(contact(top().cid)), el = isEl(), map = el ? 'elVoices' : 'voices'; sheet = null; ask(`${esc(n)} 的 ${el ? 'ElevenLabs' : 'MiniMax'} 音色`, [`voice_id(当前:${(S[map] || {})[n] || '默认 ' + ((el ? S.elVoice : S.ttsVoice) || '未设置')})`], (v) => { S[map] = S[map] || {}; if (v) S[map][n] = v; else delete S[map][n]; saveS(); toast(v ? '已设置' : '已恢复默认音色'); }); },
+    setvoice: () => { const n = cname(contact(top().cid)), tc = ttsCfg(), map = tc.map; sheet = null; ask(`${esc(n)} 的 ${tc.n} 音色`, [`音色(当前:${(S[map] || {})[n] || '默认 ' + (S[tc.voice] || '未设置')})`], (v) => { S[map] = S[map] || {}; if (v) S[map][n] = v; else delete S[map][n]; saveS(); toast(v ? '已设置' : '已恢复默认音色'); }); },
     elpick: async (d) => {
       if (!S.elKey) return toast('先填 ElevenLabs API Key');
       toast('正在拉取音色…');
@@ -400,13 +400,13 @@
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
       if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
-      const img = d.k === 'img', tts = d.k === 'tts', base = img ? S.imgUrl : tts ? (isEl() ? S.elHost : S.ttsHost) : S.apiUrl;
+      const img = d.k === 'img', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : tts ? S[tc.host] : S.apiUrl;
       if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = tts ? await fetchModels(base, isEl() ? S.elKey : S.ttsKey, tts) : await fetchModels(base, img ? S.imgKey : S.apiKey);
-        const cur = tts ? (isEl() ? S.elModel : S.ttsModel) : (img ? S.imgModel : S.apiModel);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? (isEl() ? 'elModel' : 'ttsModel') : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : S.apiKey);
+        const cur = tts ? S[tc.model] : (img ? S.imgModel : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
