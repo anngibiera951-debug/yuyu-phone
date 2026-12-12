@@ -225,7 +225,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     return `<div class="app ply">${nb('')}<div class="body">${top2}<div class="vinyl ${playing ? 'on' : ''}"><span>${t.pic ? `<img src="${esc(t.pic)}" onerror="this.remove()">` : ''}♪</span></div><h3>${esc(t.name)}</h3><p>${esc(t.artist)}</p><div class="lyr">${lyrHtml()}</div>${say}<div class="pg" data-act="seek"><i></i></div>
 <div class="ctl"><a data-act="fav" data-src="cur">${isFav(t) ? '♥' : '♡'}</a><a data-act="mprev">${ico('backward-end-fill')}</a><a class="pp" data-act="mtoggle">${ico(playing ? 'pause-fill' : 'play-fill')}</a><a data-act="mnext">${ico('forward-end-fill')}</a><a data-act="mshare">↗</a></div>${btn}</div></div>`;
   };
-  // 设置: 首页是分类列表, 点进去才是各项设置("全部展开"= 以前的长页面)
+  // 设置: 首页是分类列表, 几个大类, 点进去是这一类下面的各个小节(GRP 把 SEC 里的小节并成大类)
   P.set = (o) => {
     // 上传按钮放在输入框的 <label> 外面、单独一整行: 之前是标签里一个很小的右浮动链接, 点偏一点就变成聚焦输入框
     const f = (k, lb, ph, type) => `<label>${lb}<input data-set="${k}" ${type === 'n' ? 'type="number" step="any"' : type === 'pw' ? 'type="password"' : ''} value="${esc(S[k] == null ? '' : S[k])}" placeholder="${esc(ph || '')}"></label>${type === 'up' ? `<a class="upbtn" data-act="up" data-k="${k}">${ico('photo')} 上传图片</a>` : ''}`;
@@ -262,12 +262,24 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['data', 'tray-full-fill #636366', '数据与诊断', '多端同步、导入导出、密钥保存位置、清空', `<p class="tip">多端同步:聊天里的手机数据跟着聊天存在酒馆;设置(人设、歌单、表情、音色、各 API 密钥等)也会自动存到酒馆服务器,换设备登录同一个酒馆、刷新页面就能读到。手机位置和大小、阅读里的小说、上传的铃声只留在本机。</p>${tg('keyLocal', 'API 密钥和独立接口地址只存在本机(不同步到酒馆服务器;换设备要重新填)')}<button data-act="stor" style="background:#8e8e93">查看本机存储占用 / 清理</button><button data-act="expd" style="background:#34c759">导出手机数据(本聊天 + 设置)</button><button data-act="impd" style="background:#ff9f0a">导入手机数据</button><p class="tip">导出文件不含各种 API 密钥;导入会覆盖本聊天的手机数据。阅读里的小说存在本机,不随数据导出。</p>
 <button data-act="rebuild" style="background:#5e5ce6">从正文重建手机消息(消息丢了、对不上时用)</button><p class="tip">每次保存都会在这台设备的浏览器里留一份备份;酒馆重启导致没存上时,下次打开聊天会自动恢复。换了设备或清了浏览器数据时,可以用上面的按钮按正文重新导入。</p><button data-act="diag" style="background:#007aff">诊断正文气泡(结果可发给作者)</button><button class="danger" data-act="wipe">清空本聊天的手机数据</button>`],
     ];
+    // 大类: [id, 图标, 标题, 副标题, 包含的小节 id]; 大类 id 沿用第一个小节的 id
+    const GRP = [
+      ['me', 'person-crop-circle-fill #007aff', '个人资料', '昵称、头像、零钱余额', ['me']],
+      ['look', 'paintbrush-fill #ff2d55', '外观与美化', '壁纸、挂饰、气泡颜色、手机大小、自定义 CSS', ['look', 'css']],
+      ['role', 'person-2-fill #af52de', '角色与时间', '补充人设、多人卡名单、剧情里的日期时间', ['role', 'time']],
+      ['chat', 'chat-bubble-2-fill #34c759', '聊天与通知', '小手机 / 正文气泡模式、自动回复、提示音、来电', ['chat', 'noti']],
+      ['ai', 'wand-stars #5856d6', 'AI 接口、生图与语音', '聊天用的 API、生图接口、朗读语音的接口', ['ai', 'img', 'tts']],
+      ['soc', 'globe #32ade6', '社交与其他功能', '朋友圈、小红书、微博、X、购物、听歌、日记', ['soc', 'other']],
+      ['data', 'tray-full-fill #636366', '数据与诊断', '多端同步、导入导出、密钥保存位置、清空', ['data']],
+    ];
     const foot = `<p class="wm2">© ${WM} · 原创脚本,禁止抄袭、盗用与倒卖</p>`;
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${SEC.map((s) => row(s[0], s[1], s[2], s[3])).join('')}${row('all', 'list-bullet #aeaeb2', '全部展开', '在一页里显示所有设置')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
-    const one = SEC.find((s) => s[0] === o.id);
-    return `<div class="app set${gls}">${nb(one ? one[2] : '全部设置')}<div class="body form">${one ? one[4] : SEC.map((s) => `<h4>${s[2]}</h4>${s[4]}`).join('')}${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${GRP.map((s) => row(s[0], s[1], s[2], s[3])).join('')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
+    // 旧的小节 id(css / time / img …)也认: 落到包含它的大类
+    const g = GRP.find((x) => x[0] === o.id) || GRP.find((x) => x[4].includes(o.id));
+    const secs = g ? g[4].map((id) => SEC.find((s) => s[0] === id)) : SEC;
+    return `<div class="app set${gls}">${nb(g ? g[2] : '全部设置')}<div class="body form">${secs.length > 1 ? secs.map((s) => `<h3 class="sh">${s[2]}</h3>${s[4]}`).join('') : secs[0][4]}${foot}</div></div>`;
   };
 
