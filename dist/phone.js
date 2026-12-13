@@ -1498,8 +1498,8 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   P.tchat = (o) => {
     const t = D.tchats[o.k]; if (!t) return P.wx({ tab: 'ta' });
     const ch = charName(); let last = 0;
-    const html = t.msgs.map((m) => { const tm = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; const me = m.who === ch; const c = me ? contact('main') : { name: m.who, avatar: nameAv(m.who) }; return tm + bubble(Object.assign({}, m, { from: me ? 'me' : 'them', who: t.name.includes('、') && !me ? m.who : '' }), c, me ? cavatar(contact('main')) : null, me ? ch : null); }).join('');
-    return `<div class="app chat">${nb(esc(ch) + ' ↔ ' + esc(t.name))}<div class="body msgs" id="msgs">${html || '<p class="emp">还没有消息</p>'}</div><div class="tcbar"><a data-act="tcmore">${loading === 'tc' ? '偷看中…' : ico('eye-fill') + ' 看他们继续聊'}</a><a data-act="tcav">换头像</a><a data-act="tcdel">删除这段</a></div></div>`;
+    const html = t.msgs.map((m) => { const tm = m.ts - last > 300000 ? `<div class="sysm t">${hm(m.ts)}</div>` : ''; last = m.ts; const me = m.who === ch; const c = me ? contact('main') : { name: m.who, avatar: nameAv(m.who) }; return tm + bubble(Object.assign({}, m, { from: me ? 'me' : 'them', who: (t.grp || t.name.includes('、')) && !me ? m.who : '' }), c, me ? cavatar(contact('main')) : null, me ? ch : null); }).join('');
+    return `<div class="app chat">${nb(t.grp ? esc(t.name) + '(' + (((D.tgrp || {})[t.name] || []).length || new Set(t.msgs.map((m) => m.who)).size) + ')' : t.name.includes('、') ? '群聊(' + (t.name.split('、').length + (new Set(t.msgs.map((m) => m.who)).has(ch) ? 1 : 0)) + ')' : esc(ch) + ' ↔ ' + esc(t.name))}<div class="body msgs" id="msgs">${html || '<p class="emp">还没有消息</p>'}</div><div class="tcbar"><a data-act="tcmore">${loading === 'tc' ? '偷看中…' : ico('eye-fill') + ' 看他们继续聊'}</a><a data-act="tcav">换头像</a><a data-act="tcdel">删除这段</a></div></div>`;
   };
   P.addc = () => `<div class="app">${nb('添加联系人')}<div class="body form"><label>名字<input id="cn" placeholder="例如:妈妈 / 闺蜜小林"></label><label>人物设定(可选)<textarea id="cnote" placeholder="性格、与你的关系等,AI 会按这个扮演"></textarea></label><label>头像图片链接(可选)<input id="cav"></label><label>群成员(用逗号分隔;填了就是群聊,不用写自己)<input id="cmem" placeholder="例如:小林,阿哲,班长"></label><button data-act="savec">添加</button></div></div>`;
   const sk = (d) => `<svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
@@ -2570,10 +2570,20 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
   // 多人卡/群聊: 示例里用第一个角色的名字; 有群聊时告诉正文的 AI 群消息怎么写
   const egName = () => cast()[0] || charName();
   const groupHint = () => {
-    const gs = D ? D.contacts.filter((c) => c.group && (c.members || []).length) : [], cs = cast();
+    const cs = cast();
+    const gl = D ? D.contacts.filter((c) => c.group && (c.members || []).length).map((g) => `「${cname(g)}」(成员:${g.members.join('、')}、${userName()})`).concat(Object.keys(D.tgrp || {}).map((k) => `「${k}」(成员:${D.tgrp[k].join('、')};${userName()}不在群里)`)) : [];
     return (cs.length > 1 ? `\n这里有多个角色:${cs.join('、')}。他们各自用自己的名字发消息,不要用"${charName()}"当发送人。\n` : '')
-      + `\n微信群里的消息用【群聊】,名字写成"发言人→群名";同一个群的消息一行一条连着写(会显示成一张群聊卡片),群名前后保持一致:\n【群聊】${egName()}→群名:内容\n【群聊】${userName()}→群名:内容\n`
-      + (gs.length ? `现有群聊:${gs.map((g) => `「${cname(g)}」(成员:${g.members.join('、')}、${userName()})`).join(';')}\n` : '');
+      + `
+## 微信群
+三个人以上在同一个聊天里说话就是微信群,群里的消息必须用【群聊】,名字写成"发言人→群名",同一个群的消息一行一条连着写(会显示成一张群聊卡片)。
+- 群名按人设和剧情自己起,要像真实的微信群名;同一个群前后必须用同一个群名。
+- 一个群第一次出现时,先想清楚群里一共有哪些人、${userName()}在不在群里,在群名后面用括号写出全部成员:
+【群聊】${egName()}→群名(${egName()}、成员B、成员C、${userName()}):内容
+【群聊】成员B→群名:内容
+- 之后再写群聊,先对照下面"现有群聊":是已有的群就用原来的群名,不用再写成员;有新人进群,在群名后面的括号里写上新成员;确实是另一个群才起新群名。
+- ${userName()}不在群里的群(比如${egName()}和同事、朋友的群),成员里不要写${userName()}。
+`
+      + (gl.length ? `现有群聊:${gl.join(';')}\n` : '');
   };
   const inlinePrompt = () => `<手机聊天格式>
 ## 消息聊天
@@ -2618,7 +2628,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
 `}${userName()}发送的消息,需要在输出的正文使用正确格式复述一次。消息发送人或接收人如为${userName()},应直接使用姓名,而非用"你"字代称。
 </手机聊天格式>`;
   const APPS = { 微信: 'wx', 短信: 'wx', 电话: 'wx', 通话: 'wx', 朋友圈: 'pyq', 小红书: 'xhs', 微博: 'weibo', x: 'x', 推特: 'x', twitter: 'x' };
-  const LINE = /(?:[\[【<(（]|&lt;)\s*(群聊(?:\s*[·•\-—|｜\/]\s*[^\]】\n<]{1,30})?|微信群|群消息|微信|短信|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*(?:[\]】>)）]|&gt;)\s*([^:：<\n，。！？!?、；“”"…]{1,40}?)\s*[:：]\s*((?:(?![\[【]\s*(?:群聊[^\]】\n<]{0,32}|微信群|群消息|微信|短信|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*[\]】])[^<\n]|<(?!\/?(?:br|p|div)\b)[^>]*>)+)/gi;
+  const LINE = /(?:[\[【<(（]|&lt;)\s*(群聊(?:\s*[·•\-—|｜\/]\s*[^\]】\n<]{1,30})?|微信群|群消息|微信|短信|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*(?:[\]】>)）]|&gt;)\s*((?:[（(][^）)<\n:：]{0,90}[）)]|[^:：<\n，。！？!?、；“”"…]){1,40}?)\s*[:：]\s*((?:(?![\[【]\s*(?:群聊[^\]】\n<]{0,32}|微信群|群消息|微信|短信|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*[\]】])[^<\n]|<(?!\/?(?:br|p|div)\b)[^>]*>)+)/gi;
   const MSG = /(?:&lt;|<)msg(?:&gt;|>)\s*([^|<&]+?)\|([^|<&]+?)\|([\s\S]+?)\|([^|<&]*?)\s*(?:&lt;|<)\/msg(?:&gt;|>)/gi;
   const RED = /(?:&lt;|<)rednote(?:&gt;|>)([\s\S]+?)(?:&lt;|<)\/rednote(?:&gt;|>)/gi;
   /* 用户在酒馆输入框里用普通文字写"发微信": 认"发/回 + 微信/消息/信息/短信/语音"、"发给X/发过去"、"打字"、"回他/回她",
@@ -2633,7 +2643,13 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       // 【群聊】发言人→群名 / 【群聊·群名】发言人: 一律是微信群里的消息
       let grp = false, gto = ''; const gm = /^(?:群聊|微信群|群消息)\s*[·•\-—|｜\/]?\s*(.*)$/.exec(h2t(app));
       if (gm) { grp = true; app = '微信'; gto = gm[1] || ''; }
-      name = h2t(name); text = h2t(String(text).replace(/<\/?(?:em|i)\b[^>]*>/gi, '*')); const sw2 = splitWho(name); name = sw2[0]; if (sw2[1]) to = sw2[1];
+      name = h2t(name); text = h2t(String(text).replace(/<\/?(?:em|i)\b[^>]*>/gi, '*'));
+      // 群名后面括号里的成员名单: "A→群名(A、B、C)"; 括号里只是人数("148人")时只去掉括号
+      let mem = null;
+      const cut = (t) => { const pm = /^(.*?)\s*[（(]([^）)]*)[）)]\s*$/.exec(t); if (!pm) return t; const l = pm[2].split(/[、,，\/\s]+/).map((x) => x.replace(/^(?:成员|群成员)[:：]?/, '').trim()).filter((x) => x && !/^\d+人?$/.test(x)); if (l.length) mem = (mem || []).concat(l.map((x) => (/^\{\{user\}\}$/i.test(x) ? userName() : x))); return pm[1].trim(); };
+      if (grp || new RegExp(ARROW).test(name)) { name = cut(name); if (gto) gto = cut(gto); }
+      if (mem && !grp && mem.length < 2) mem = null;
+      const sw2 = splitWho(name); name = sw2[0]; if (sw2[1]) to = sw2[1];
       // 冒号前面是一句叙述而不是名字(例:【微信】提示音响了,她看了一眼:是他) → 这是旁白, 不做成气泡、不进小手机
       const known = isMe(name) || name === charName() || (D && D.contacts.some((x) => cname(x) === name));
       if (!known && (/[,，。]/.test(name) || /^(?:[他她它]|TA)./.test(name) || (name.match(/[一-鿿]/g) || []).length > 8)) return null;
@@ -2647,7 +2663,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       if (APPS[app.toLowerCase()] === 'wx') { const cm = cleanMsg(text); text = cm[0]; tail = cm[1]; }
       text = text.replace(/\*([^*\n]+)\*/g, '$1');   // 消息里剩下的 *强调* 去掉星号
       if (!text) return null;
-      return { app, key: APPS[app.toLowerCase()], name, text, to, tail, grp, drop: !isMe(name) && !au('stkTa') && /^\s*[\[【]表情[\]】]/.test(text) };
+      return { app, key: APPS[app.toLowerCase()], name, text, to, tail, grp, mem, drop: !isMe(name) && !au('stkTa') && /^\s*[\[【]表情[\]】]/.test(text) };
     };
     const add = (app, name, text, to) => {
       const p = prep(app, name, text, to); if (!p) return null;
@@ -2668,7 +2684,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       const isPerson = (n) => isMe(n) || n === charName() || cast().includes(n) || (D && D.contacts.some((x) => !x.group && cname(x) === n));
       const senders = new Set(wxl.map((p) => p.name)), toSet = {};
       wxl.forEach((p) => { if (p.to && !p.grp) (toSet[p.to] = toSet[p.to] || new Set()).add(p.name); });
-      wxl.forEach((p) => { if (p.grp || !p.to) return; if (grpFind(p.to) || (!isPerson(p.to) && !senders.has(p.to) && (/群|小组|项目组|工作室|小队|一家人|家族|同学会|[0-9一二三四五六七八九十]班$|.{2,}[班组部]$/.test(p.to) || toSet[p.to].size >= 3 || (toSet[p.to].size >= 2 && p.to.length >= 4)))) p.grp = true; });
+      wxl.forEach((p) => { if (p.grp || !p.to) return; if (p.mem || grpFind(p.to) || (D && (D.tgrp || {})[p.to]) || (!isPerson(p.to) && !senders.has(p.to) && (/群|小组|项目组|工作室|小队|一家人|家族|同学会|[0-9一二三四五六七八九十]班$|.{2,}[班组部]$/.test(p.to) || toSet[p.to].size >= 3 || (toSet[p.to].size >= 2 && p.to.length >= 4)))) p.grp = true; });
       // 【群聊】没写群名: 沿用这一楼前面出现过的群名; 没有就用唯一的那个群, 再没有就叫"群聊"
       let lastG = '';
       wxl.forEach((p) => { if (!p.grp) return; if (p.to) lastG = p.to; else { const gs = D ? D.contacts.filter((x) => x.group) : []; p.to = lastG || (gs.length === 1 ? cname(gs[0]) : '群聊'); } });
@@ -2683,9 +2699,9 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
           const list = [m]; let j = k + 1;
           for (; j < lines.length; j++) { const q = lines[j].p; if (!q || q.key !== 'wx' || !q.grp || q.to !== p.to || !GAP.test(s.slice(lines[j - 1].e, lines[j].i))) break; list.push(lines[j]); }
           const rows = [];
-          list.forEach((x) => { const q = x.p, h = rowHtml(q.app, q.name, q.text, q.to); if (h) { rows.push(h.replace('<!--mp-->', '')); if (items) items.push({ app: 'wx', name: q.name, text: q.text, to: q.to, grp: true }); } });
+          list.forEach((x) => { const q = x.p, h = rowHtml(q.app, q.name, q.text, q.to); if (h) { rows.push(h.replace('<!--mp-->', '')); if (items) items.push({ app: 'wx', name: q.name, text: q.text, to: q.to, grp: true, mem: q.mem }); } });
           if (!rows.length) { out += m.all; continue; }
-          out += grpCard(p.to, list.map((x) => x.p.name), rows) + list.map((x) => x.p.tail).filter(Boolean).map((t) => esc(t)).join(' ');
+          out += grpCard(p.to, list.map((x) => x.p.name), rows, [].concat(...list.map((x) => x.p.mem || []))) + list.map((x) => x.p.tail).filter(Boolean).map((t) => esc(t)).join(' ');
           pos = list[list.length - 1].e; k = j - 1; continue;
         }
         if (p.key === 'wx') { const h = rowHtml(p.app, p.name, p.text, p.to); if (h) { if (items) items.push({ app: 'wx', name: p.name, text: p.text, to: p.to }); out += h + (p.tail ? esc(p.tail) : ''); } else out += m.all; continue; }
@@ -2709,10 +2725,12 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   }
   // 按名字找群(群名前面带"群聊:"也认)
   const grpFind = (n) => { if (!D || !n) return null; const k = String(n).replace(/^群聊?[:：]\s*/, ''); return D.contacts.find((x) => x.group && (cname(x) === n || cname(x) === k)) || null; };
-  function grpCard(gname, names, rows) {
-    const g = grpFind(gname), set = new Set((g && g.members) || []);
-    names.forEach((n) => { if (!isMe(n)) set.add(n); });
-    return `<div class="mp-gc" data-g="${esc(gname)}" style="display:block!important;visibility:visible!important;opacity:1!important"><div class="mp-gh"><i>‹</i><b>${esc(g ? dname(g) : gname)}(${set.size + 1})</b><i>···</i></div><div class="mp-gb">${rows.join('')}</div></div><!--mp-->`;
+  function grpCard(gname, names, rows, mem) {
+    const g = grpFind(gname), tg = !g && D && (D.tgrp || {})[gname], set = new Set((g && g.members) || tg || []);
+    names.concat(mem || []).forEach((n) => { if (!isMe(n)) set.add(n); });
+    // 我在不在这个群: 手机里已有这个群 / 我在群里说了话 / 成员名单里有我 → 在; 名单里没有我、或者已经记成"TA 的群" → 不在; 没写名单的新群按"在"算
+    const inMe = !!g || names.concat(mem || []).some(isMe) || (!tg && !(mem && mem.length));
+    return `<div class="mp-gc" data-g="${esc(gname)}" style="display:block!important;visibility:visible!important;opacity:1!important"><div class="mp-gh"><i>‹</i><b>${esc(g ? dname(g) : gname)}(${set.size + (inMe ? 1 : 0)})</b><i>···</i></div><div class="mp-gb">${rows.join('')}</div></div><!--mp-->`;
   }
   const isMe = (n) => !!n && (n === (ctx().name1 || '') || n === userName() || /^(我|user|\{\{user\}\})$/i.test(n));
   const dec = doc.createElement('textarea');
@@ -2902,7 +2920,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     inBusy.delete(k);
   }
   // 正文自动建的群, 消息被清光(重 roll / 删楼)后不留空群
-  const dropEmptyGroups = () => { if (D) D.contacts = D.contacts.filter((c) => !(c.auto && c.group && !(D.chats[c.id] || []).length)); };
+  const dropEmptyGroups = () => { if (!D) return; D.contacts = D.contacts.filter((c) => !(c.auto && c.group && !(D.chats[c.id] || []).length)); Object.keys(D.tgrp || {}).forEach((k) => { const t = (D.tchats || {})['群·' + k]; if (!t || !t.msgs.length) { delete D.tgrp[k]; if (t) delete D.tchats['群·' + k]; } }); };
   const afterPurge = () => { dropEmptyGroups(); saveD(); badge(); if (shown) render(); };
   /* 导入小手机用的正文: 必须和用户在楼层里看到的一致。
      原始文本里常带思维链/写作计划(被预设的正则或折叠块藏起来了), 里面提到的"【微信】某某:…"不是真的消息, 不能进手机。
@@ -3061,16 +3079,32 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     let actNo = 0;
     // 发到群里的消息("发言人→群名"): 直接进对应的群聊, 不参与下面的一对一分段
     const grpOf = (it) => { if (!it.to) return null; const k = it.to.replace(/^群(?:聊)?[:：]?\s*/, ''); let g = D.contacts.find((x) => x.group && (cname(x) === it.to || cname(x) === k)) || null; if (!g && it.grp) { g = { id: uid(), name: it.to, note: '', avatar: '', group: true, members: [], auto: 1 }; D.contacts.push(g); } return g; };
-    items.filter((it) => it.app === 'wx' && grpOf(it)).forEach((it) => {
-      const g = grpOf(it), msg = parseReply(it.text, it.name)[0], me = isMe(it.name);
+    /* 我在不在群里: 成员名单里有我 / 我在这个群里说了话 / 没写名单 → 在, 进我的微信;
+       名单里没有我 → 这是 TA 和别人的群, 进"TA 的聊天"(D.tgrp 记着这些群的成员), 之后我在里面说话了再转成我的群 */
+    D.tgrp = D.tgrp || {};
+    const meIn = new Set(items.filter((it) => it.app === 'wx' && it.grp && (isMe(it.name) || (it.mem || []).some(isMe))).map((it) => it.to));
+    const others = (l) => (l || []).filter((n) => n && !isMe(n));
+    items.filter((it) => it.app === 'wx' && it.grp && it.to && !D.contacts.some((x) => x.group && cname(x) === it.to)).forEach((it) => {
+      const known = D.tgrp[it.to];
+      if (meIn.has(it.to)) { if (known) { D.contacts.push({ id: uid(), name: it.to, note: '', avatar: '', group: true, members: known.slice(), auto: 1 }); delete D.tgrp[it.to]; } return; }
+      if (!known && !(it.mem && it.mem.length)) return;
+      const l = known || (D.tgrp[it.to] = []);
+      others([it.name].concat(it.mem || [])).forEach((n) => { if (!l.includes(n)) l.push(n); });
+      const msg = parseReply(it.text, it.name)[0];
+      it.done = 1;
       if (!msg || msg.act || msg.type === 'freq') return;
-      // 正文里在这个群说过话的人, 自动算作群成员
-      if (!me && !(g.members = g.members || []).includes(it.name)) g.members.push(it.name);
+      const k = '群·' + it.to; stamp(tpush(k, it.to, Object.assign({ from: 'them', who: it.name, src: id }, msg))); D.tchats[k].grp = 1;
+    });
+    items.filter((it) => it.app === 'wx' && !it.done && grpOf(it)).forEach((it) => {
+      const g = grpOf(it), msg = parseReply(it.text, it.name)[0], me = isMe(it.name);
+      // 正文里在这个群说过话的人、名单里写到的人, 自动算作群成员
+      g.members = g.members || []; others([it.name].concat(it.mem || [])).forEach((n) => { if (!g.members.includes(n)) g.members.push(n); });
+      if (!msg || msg.act || msg.type === 'freq') return;
       if (me && chatOf(g.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, g) === line(Object.assign({ from: 'me' }, msg), g))) return;
       stamp(push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg)));
       if (!me && !quiet) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
     });
-    runSplit(items.filter((it) => it.app === 'wx' && !grpOf(it)), (it) => it.name, (it) => it.to).forEach((run) => {
+    runSplit(items.filter((it) => it.app === 'wx' && !it.done && !grpOf(it)), (it) => it.name, (it) => it.to).forEach((run) => {
       const own = runOwner(run.set);
       const other = [...run.set].find((n) => !isMe(n));
       run.items.forEach((it) => {

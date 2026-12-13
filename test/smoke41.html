@@ -83,6 +83,19 @@ window.fetch = (u, o) => {
     log('MASTER OFF freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()) + ' dim=' + !!q('.form div[style*=opacity]'));
     set('autoOn', true); await sleep(1200);
     log('MASTER ON freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()));
+    // 成员名单: 我不在的群进 TA 的聊天; 我在的群进我的微信; 之后补新成员; 我说话了就转成我的群
+    const h1 = addFloor(['【群聊】阿哲→糖藕三人组(阿哲、程或时、陆晚晚):谁吃了我的糖藕', '【群聊】程或时→糖藕三人组:我可以作证,是他自己吃的']); await sleep(6000);
+    const tk = D().tchats['群·糖藕三人组'];
+    log('TGRP head=' + (h1.querySelector('.mp-gh b') || {}).textContent + ' tgrp=' + JSON.stringify((D().tgrp || {})['糖藕三人组']) + ' tchat=' + (tk ? tk.msgs.length + '/' + tk.grp : '-') + ' contact=' + D().contacts.some((c) => c.name === '糖藕三人组'));
+    const h2 = addFloor(['【群聊】周芸→剧组核心群(周芸、陆晚晚、王导、小鱼):欢迎各位']); await sleep(6000);
+    const cg = () => D().contacts.find((c) => c.name === '剧组核心群') || {};
+    log('MYGRP head=' + (h2.querySelector('.mp-gh b') || {}).textContent + ' members=' + (cg().members || []).join(',') + ' msgs=' + ((D().chats[cg().id] || []).length));
+    const h3 = addFloor(['【群聊】周芸→剧组核心群(李制片):欢迎李制片进群', '【群聊】李制片→剧组核心群:大家好']); await sleep(6000);
+    log('ADDMEM head=' + (h3.querySelector('.mp-gh b') || {}).textContent + ' members=' + (cg().members || []).join(','));
+    log('PROMPT2 list=' + /现有群聊:.*剧组核心群.*糖藕三人组.*不在群里/.test(P()) + ' rule=' + /第一次出现时/.test(P()));
+    const h4 = addFloor(['【群聊】小鱼→糖藕三人组:我也要吃']); await sleep(6000);
+    const c3 = D().contacts.find((c) => c.name === '糖藕三人组') || {};
+    log('JOIN head=' + (h4.querySelector('.mp-gh b') || {}).textContent + ' contact=' + !!c3.id + ' members=' + (c3.members || []).join(',') + ' tgrpLeft=' + !!(D().tgrp || {})['糖藕三人组']);
     // 8) NovelAI V5
     click('[data-act=back]') || click('.nb a'); await sleep(100);
     if (!q('[data-act=setsec][data-s=ai]')) { click('.ic[data-app=set]'); await sleep(100); }
