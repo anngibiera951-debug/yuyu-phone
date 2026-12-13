@@ -69,6 +69,16 @@ window.fetch = (u, o) => {
     log('STK OFF prompt=' + /\[表情\]开心/.test(P()) + ' ban=' + /不发表情包/.test(P()));
     const n0 = (D().chats.main || []).length; addFloor(['【微信】阿哲:[表情]开心', '【微信】阿哲:在吗']); await sleep(6000);
     log('STK OFF new=' + (D().chats.main || []).slice(n0).map((m) => m.type + ':' + (m.text || m.cap || '')).join(' | '));
+    log('STK OFF raw=' + /表情/.test(document.getElementById('chat').lastElementChild.textContent));
+    // 群里的转账: 点卡片应该找到群里那一笔; 单个人的称呼不算群; 重 roll 后空群删掉
+    const f7 = addFloor(['【群聊】周芸→' + G + ':[转账]88|辛苦费']); await sleep(6000);
+    const tf = f7.querySelector('.mp-gc .mp-tf'); if (tf) tf.click(); await sleep(300);
+    const act = f7.querySelector('.mp-act'); log('GTF act=' + !!act + ' cidIsGroup=' + (act ? act.dataset.cid === g.id : '-'));
+    const f8 = addFloor(['【微信】小明→老班:作业交了', '【微信】小红→老班:我也交了']); await sleep(6000);
+    log('LAOBAN card=' + f8.querySelectorAll('.mp-gc').length + ' group=' + D().contacts.some((c) => c.group && c.name === '老班'));
+    const f8b = addFloor(['【群聊】甲→临时群:在吗']); await sleep(6000); const had = D().contacts.some((c) => c.name === '临时群');
+    chat[chat.length - 1].mes = '他放下了手机。'; f8b.querySelector('.mes_text').innerHTML = '<p>他放下了手机。</p>'; fire('message_edited', chat.length - 1); await sleep(6000);
+    log('EMPTYGRP before=' + had + ' after=' + D().contacts.some((c) => c.name === '临时群'));
     set('stkTa', true); await sleep(300); set('autoOn', false); await sleep(1200);
     log('MASTER OFF freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()) + ' dim=' + !!q('.form div[style*=opacity]'));
     set('autoOn', true); await sleep(1200);

@@ -80,7 +80,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       if (APPS[app.toLowerCase()] === 'wx') { const cm = cleanMsg(text); text = cm[0]; tail = cm[1]; }
       text = text.replace(/\*([^*\n]+)\*/g, '$1');   // 消息里剩下的 *强调* 去掉星号
       if (!text) return null;
-      return { app, key: APPS[app.toLowerCase()], name, text, to, tail, grp };
+      return { app, key: APPS[app.toLowerCase()], name, text, to, tail, grp, drop: !isMe(name) && !au('stkTa') && /^\s*[\[【]表情[\]】]/.test(text) };
     };
     const add = (app, name, text, to) => {
       const p = prep(app, name, text, to); if (!p) return null;
@@ -96,12 +96,12 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     while ((lm = LINE.exec(s))) lines.push({ i: lm.index, e: lm.index + lm[0].length, all: lm[0], p: prep(lm[1], lm[2], lm[3]) });
     LINE.lastIndex = 0;
     if (lines.length) {
-      /* 哪些微信行是"群里的消息": 用了【群聊】的; 收件人是已有的群; 或者收件人不是任何一个人、名字像群名 / 这一楼有两个以上的人都在往它那儿发 */
+      /* 哪些微信行是"群里的消息": 用了【群聊】的; 收件人是已有的群; 或者收件人不是任何一个人、名字像群名 / 这一楼有好几个人都在往它那儿发(3 人以上, 或 2 人且名字不短于 4 个字 —— 两个人给同一个陌生人发消息不算群) */
       const wxl = lines.map((l) => l.p).filter((p) => p && p.key === 'wx');
       const isPerson = (n) => isMe(n) || n === charName() || cast().includes(n) || (D && D.contacts.some((x) => !x.group && cname(x) === n));
       const senders = new Set(wxl.map((p) => p.name)), toSet = {};
       wxl.forEach((p) => { if (p.to && !p.grp) (toSet[p.to] = toSet[p.to] || new Set()).add(p.name); });
-      wxl.forEach((p) => { if (p.grp || !p.to) return; if (grpFind(p.to) || (!isPerson(p.to) && !senders.has(p.to) && (/群|小组|项目组|工作室|小队|一家人|家族|同学会|班$|组$|部$/.test(p.to) || toSet[p.to].size >= 2))) p.grp = true; });
+      wxl.forEach((p) => { if (p.grp || !p.to) return; if (grpFind(p.to) || (!isPerson(p.to) && !senders.has(p.to) && (/群|小组|项目组|工作室|小队|一家人|家族|同学会|[0-9一二三四五六七八九十]班$|.{2,}[班组部]$/.test(p.to) || toSet[p.to].size >= 3 || (toSet[p.to].size >= 2 && p.to.length >= 4)))) p.grp = true; });
       // 【群聊】没写群名: 沿用这一楼前面出现过的群名; 没有就用唯一的那个群, 再没有就叫"群聊"
       let lastG = '';
       wxl.forEach((p) => { if (!p.grp) return; if (p.to) lastG = p.to; else { const gs = D ? D.contacts.filter((x) => x.group) : []; p.to = lastG || (gs.length === 1 ? cname(gs[0]) : '群聊'); } });
@@ -110,6 +110,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
         const m = lines[k], p = m.p;
         out += s.slice(pos, m.i); pos = m.e;
         if (!p) { out += m.all; continue; }
+        if (p.drop) continue;
         if (p.key === 'wx' && p.grp) {
           // 同一个群连着的几条消息 → 一张群聊卡片(像真的微信群: 群名(人数)、头像、名字、气泡)
           const list = [m]; let j = k + 1;
@@ -333,7 +334,9 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     } catch (e) { toast(e.message || String(e)); }
     inBusy.delete(k);
   }
-  const afterPurge = () => { saveD(); badge(); if (shown) render(); };
+  // 正文自动建的群, 消息被清光(重 roll / 删楼)后不留空群
+  const dropEmptyGroups = () => { if (D) D.contacts = D.contacts.filter((c) => !(c.auto && c.group && !(D.chats[c.id] || []).length)); };
+  const afterPurge = () => { dropEmptyGroups(); saveD(); badge(); if (shown) render(); };
   /* 导入小手机用的正文: 必须和用户在楼层里看到的一致。
      原始文本里常带思维链/写作计划(被预设的正则或折叠块藏起来了), 里面提到的"【微信】某某:…"不是真的消息, 不能进手机。
      所以: 先去掉 <think>/<thinking> 等标签块, 再让酒馆按显示规则(含正则脚本)排一遍版, 最后去掉折叠块 */
@@ -541,6 +544,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     });
     // 旧楼层重新导入: 消息按时间排回原来的位置, 不堆在聊天末尾
     if (prevTs) Object.values(D.chats).concat(Object.values(D.tchats || {}).map((t) => t.msgs)).forEach((a) => { if (a.some((m) => m.src === id)) a.sort((x, y) => (x.ts || 0) - (y.ts || 0)); });
+    dropEmptyGroups();
     saveD(); badge(); if (shown) render();
   }
   const istyle = doc.createElement('style');
@@ -629,8 +633,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       const nx = card.nextElementSibling;
       if (nx && nx.classList.contains('mp-act')) return nx.remove();
       if (nx && nx.classList.contains('mp-done')) return;
-      const od = card.classList.contains('mp-od'), c = D.contacts.find((x) => cname(x) === card.dataset.n);
-      const t = c && [...chatOf(c.id)].reverse().find((x) => x.from === 'them' && x.status === 'pending' && (od ? x.type === 'order' && x.kind === 'ask' : x.type === 'transfer'));
+      const gcEl = card.closest('.mp-gc'), od = card.classList.contains('mp-od'), c = gcEl ? grpFind(gcEl.dataset.g) : D.contacts.find((x) => cname(x) === card.dataset.n);
+      const t = c && [...chatOf(c.id)].reverse().find((x) => x.from === 'them' && x.status === 'pending' && (!gcEl || x.who === card.dataset.n) && (od ? x.type === 'order' && x.kind === 'ask' : x.type === 'transfer'));
       if (!t) return toast('这笔已经处理过了,或者还没同步到手机里');
       card.insertAdjacentHTML('afterend', `<div class="mp-act" data-t="${od ? 'od' : 'tf'}" data-cid="${esc(c.id)}" data-id="${esc(t.id)}"><a data-k="ok">${od ? '付款 ¥' + money(t.price) : t.hb ? '领取' : '收款'}</a><a data-k="no">${od ? '拒绝' : '退回'}</a></div>`);
     }
