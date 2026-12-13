@@ -1,0 +1,94 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c41', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+const naiReq = [];
+const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+window.fetch = (u, o) => {
+  u = String(u);
+  if (/image\.novelai\.net/.test(u)) { naiReq.push(JSON.parse(o.body)); const b = Uint8Array.from(atob(PNG1), (c) => c.charCodeAt(0)); return Promise.resolve({ ok: true, arrayBuffer: async () => b.buffer }); }
+  return Promise.reject(new TypeError('blocked'));
+};
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const set = (k, v) => { const e = q('[data-set="' + k + '"]'); if (!e) return log('NO FIELD ' + k); if (e.type === 'checkbox') { e.checked = v; } else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    const D = () => vars.myphone, P = () => String(inj.myphone_inline || '');
+    // 1) 截图里的那种写法: 长群名 + 书名号
+    const G = '《天地缓缓》项目面签及启动筹备';
+    const f1 = addFloor(['【群聊】周芸→' + G + ':欢迎我们的原著作者进群。', '【群聊】陆晚晚→' + G + ':大家好,明天见。', '【群聊】小鱼→' + G + ':收到']); await sleep(6000);
+    const gc = f1.querySelectorAll('.mp-gc');
+    log('CARD n=' + gc.length + ' head=' + (gc[0] ? gc[0].querySelector('.mp-gh b').textContent : '-') + ' rows=' + (gc[0] ? gc[0].querySelectorAll('.mp-r').length : 0) + ' me=' + (gc[0] ? gc[0].querySelectorAll('.mp-me').length : 0) + ' names=' + (gc[0] ? [...gc[0].querySelectorAll('.mp-r:not(.mp-me) em')].map((e) => e.textContent).join(',') : ''));
+    const g = D().contacts.find((c) => c.group && c.name === G);
+    log('GROUP made=' + !!g + ' members=' + (g ? g.members.join(',') : '') + ' msgs=' + (g ? (D().chats[g.id] || []).map((m) => (m.from === 'me' ? '我' : m.who) + ':' + m.text).join(' | ') : '') + ' tchats=' + Object.keys(D().tchats || {}).length);
+    // 2) 没用【群聊】, 但两个人都往同一个不是人的名字那儿发 → 也是群
+    const f2 = addFloor(['【微信】妈妈→相亲相爱一家人:吃饭了', '【微信】爸爸→相亲相爱一家人:来了']); await sleep(6000);
+    const g2 = D().contacts.find((c) => c.group && c.name === '相亲相爱一家人');
+    log('INFER card=' + f2.querySelectorAll('.mp-gc').length + ' group=' + !!g2 + ' members=' + (g2 ? g2.members.join(',') : ''));
+    // 3) 人对人的仍然是 TA 的聊天, 不是群
+    const f3 = addFloor(['【微信】王总→阿哲:明天还来吗', '【微信】阿哲→王总:看情况']); await sleep(6000);
+    log('P2P card=' + f3.querySelectorAll('.mp-gc').length + ' rows=' + f3.querySelectorAll('.mp-r').length + ' groups=' + D().contacts.filter((c) => c.group).length + ' tchats=' + Object.keys(D().tchats || {}).length);
+    // 4) 【群聊·群名】写法 + 同一个群第二次出现(人数按成员算)
+    const f4 = addFloor(['【群聊·' + G + '】周芸:明天十点', '他看了一眼手机。', '【群聊】陆晚晚:好的']); await sleep(6000);
+    log('FORM2 cards=' + f4.querySelectorAll('.mp-gc').length + ' heads=' + [...f4.querySelectorAll('.mp-gh b')].map((e) => e.textContent).join(' / ') + ' msgs=' + (D().chats[g.id] || []).length);
+    // 5) 提示词
+    log('PROMPT grp=' + /【群聊】/.test(P()) + ' freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()));
+    // 6) 剧情里的人主动加微信
+    addFloor(['【微信】林夕:[好友申请]我是今天酒会上的林夕']); await sleep(6000);
+    log('FREQ ' + JSON.stringify((D().freq || []).map((x) => x.name + '/' + x.st + '/' + x.msg)));
+    // 7) 设置: 角色自主行为
+    click('.ic[data-app=set]'); await sleep(100);
+    log('SET rows=' + qa('[data-act=setsec]').map((e) => e.dataset.s).join(','));
+    click('[data-act=setsec][data-s=auto]'); await sleep(100);
+    log('AUTO toggles=' + qa('.form input[type=checkbox]').map((e) => e.dataset.set + (e.checked ? '+' : '-')).join(' '));
+    set('stkTa', false); await sleep(1200);
+    log('STK OFF prompt=' + /\[表情\]开心/.test(P()) + ' ban=' + /不发表情包/.test(P()));
+    const n0 = (D().chats.main || []).length; addFloor(['【微信】阿哲:[表情]开心', '【微信】阿哲:在吗']); await sleep(6000);
+    log('STK OFF new=' + (D().chats.main || []).slice(n0).map((m) => m.type + ':' + (m.text || m.cap || '')).join(' | '));
+    set('stkTa', true); await sleep(300); set('autoOn', false); await sleep(1200);
+    log('MASTER OFF freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()) + ' dim=' + !!q('.form div[style*=opacity]'));
+    set('autoOn', true); await sleep(1200);
+    log('MASTER ON freq=' + /\[好友申请\]/.test(P()) + ' stk=' + /\[表情\]开心/.test(P()));
+    // 8) NovelAI V5
+    click('[data-act=back]') || click('.nb a'); await sleep(100);
+    if (!q('[data-act=setsec][data-s=ai]')) { click('.ic[data-app=set]'); await sleep(100); }
+    click('[data-act=setsec][data-s=ai]'); await sleep(100);
+    set('imgProv', 'nai'); await sleep(200); set('naiKey', 'pst-test'); set('naiModel', 'nai-diffusion-5-full'); await sleep(200);
+    gen = (t) => 'snow outside the window';
+    const f9 = addFloor(['【微信】阿哲:[图片]窗外的雪']); await sleep(5000);
+    const em = f9.querySelector('.mp-img em'); if (em) em.click(); await sleep(15000);
+    const r = naiReq[0] || {}, pm = r.parameters || {};
+    log('NAI n=' + naiReq.length + ' model=' + r.model + ' pv=' + pm.params_version + ' uc=' + ('ucPreset' in pm) + ' sm=' + ('sm' in pm) + ' v4=' + !!(pm.v4_prompt && pm.v4_prompt.caption.base_caption) + ' neg=' + /child, loli, shota$/.test(pm.negative_prompt || '') + ' shown=' + !!f9.querySelector('.mp-pic img'));
+    set('naiModel', 'nai-diffusion-4-5-full'); await sleep(200);
+    const f10 = addFloor(['【微信】阿哲:[图片]楼下的猫']); await sleep(5000);
+    const em2 = f10.querySelector('.mp-img em'); if (em2) em2.click(); await sleep(15000);
+    const r2 = naiReq[1] || {}, pm2 = r2.parameters || {};
+    log('NAI45 model=' + r2.model + ' pv=' + pm2.params_version + ' uc=' + ('ucPreset' in pm2) + ' shown=' + !!f10.querySelector('.mp-pic img'));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

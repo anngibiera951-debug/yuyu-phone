@@ -32,7 +32,7 @@ const vars = { myphone: { memos: [], balance: 5200, bills: [], v: 25,
 const chat = [
   { mes: '电梯门合上的时候,他才想起来还没回消息。\n【微信】阿哲:刚出公司,在等电梯\n【微信】阿哲:[位置]静安路88号梧桐苑3栋|上海市静安区\n【微信】阿哲:[转账]52|奶茶钱\n他把手机塞回口袋,往地铁口走。', name: '阿哲', is_user: false },
   { mes: '晚上十一点,楼道里的灯还亮着。\n【朋友圈】阿哲:加班到现在,还好有人给我留了灯。\n【朋友圈】林晚→阿哲:又撒狗粮', name: '阿哲', is_user: false },
-].concat(GO === 'blk' ? [{ mes: '消息前面多了一个红色的感叹号。他盯着屏幕看了很久。\n【微信】阿哲:你把我拉黑了?\n【微信】阿哲:[好友申请]是我不对,别不理我好不好\n窗外开始下雨了。', name: '阿哲', is_user: false }] : []);
+].concat(Q.has('grp') ? [{ mes: '手机震了几下,是项目群。\n【群聊】周芸→《天地缓缓》项目面签及启动筹备:欢迎我们的原著作者兼总编剧宿羽弥老师进群。\n【群聊】陆晚晚→《天地缓缓》项目面签及启动筹备:羽弥老师好,明天上午十点见。\n【群聊】阿哲→《天地缓缓》项目面签及启动筹备:[表情]开心\n【群聊】小鱼→《天地缓缓》项目面签及启动筹备:收到,明天见\n她把手机扣在桌上。', name: '阿哲', is_user: false }] : []).concat(GO === 'blk' ? [{ mes: '消息前面多了一个红色的感叹号。他盯着屏幕看了很久。\n【微信】阿哲:你把我拉黑了?\n【微信】阿哲:[好友申请]是我不对,别不理我好不好\n窗外开始下雨了。', name: '阿哲', is_user: false }] : []);
 if (INL) document.getElementById('chat').innerHTML = chat.map((c, i) => `<div class="mes" mesid="${i}" is_user="false"><div class="mes_text">${c.mes.split('\n').map((l) => '<p>' + l + '</p>').join('')}</div></div>`).join('');
 window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat: INL ? chat : [], characters: [], characterId: 0, getCurrentChatId: () => 'pv', getRequestHeaders: () => ({}), setExtensionPrompt() {}, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => String(r).split('\n').map((l) => '<p>' + l + '</p>').join(''), eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
 window.getVariables = () => vars; window.updateVariablesWith = async (f) => { f(JSON.parse(JSON.stringify(vars))); };

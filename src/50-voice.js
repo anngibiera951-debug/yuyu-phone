@@ -1,4 +1,6 @@
   /* ---------- 语音(MiniMax / ElevenLabs / OpenAI 兼容接口) ---------- */
+  // 角色自主行为: 总开关(S.autoOn)关着时, 里面的小开关不管开没开都不生效
+  function au(k) { return S.autoOn !== false && !!S[k]; }
   const ttsCache = new Map();
   let ttsAudio = null;
   const isEl = () => S.ttsProv === 'eleven';

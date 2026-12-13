@@ -159,7 +159,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
       if (dv.getUint32(p, true) !== 0x02014b50) break;
       const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
       const name = new win.TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
-      if (name.toLowerCase().endsWith(ext)) {
+      if (name.toLowerCase().endsWith(ext) || /\.(?:png|webp|jpe?g)$/i.test(name)) {
         const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u.subarray(ds, ds + csize);
         if (method === 0) return raw;
         if (method !== 8) throw new Error('压缩包格式不支持');
@@ -170,7 +170,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     }
     throw new Error('NovelAI 返回的压缩包里没有图片');
   }
-  const NAIM = ['nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-4-full', 'nai-diffusion-4-curated-preview', 'nai-diffusion-3', 'nai-diffusion-furry-3'];
+  const NAIM = ['nai-diffusion-5-full', 'nai-diffusion-5-curated', 'nai-diffusion-5-full-medium', 'nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-4-full', 'nai-diffusion-4-curated-preview', 'nai-diffusion-3', 'nai-diffusion-furry-3'];
   async function genNai(prompt) {
     const [w, h] = String(S.naiSize || '832x1216').split(/[x×*]/i).map((x) => parseInt(x, 10) || 0);
     const o = {
@@ -187,17 +187,23 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
       if (b64.length < 80) throw new Error('NovelAI 没有返回图片');
       return keepImg('data:image/png;base64,' + b64);
     }
+    // V5 及以后(nai-diffusion-5-* …): params_version 4, 不再带 ucPreset / qualityToggle / sm / sm_dyn / uncond_scale; 仍然用 v4_prompt(没有 v5_prompt)
+    const v5 = /^nai-diffusion-(?:[5-9]|\d\d)/i.test(o.model);
     const body = { action: 'generate', input: o.prompt, model: o.model, parameters: {
-      params_version: 3, prefer_brownian: true, negative_prompt: o.negative_prompt, height: o.height, width: o.width, scale: o.scale, seed: o.seed, sampler: o.sampler, noise_schedule: o.scheduler, steps: o.steps, n_samples: 1,
+      params_version: v5 ? 4 : 3, prompt: o.prompt, cfg_rescale: 0, prefer_brownian: true, negative_prompt: o.negative_prompt, height: o.height, width: o.width, scale: o.scale, seed: o.seed, sampler: o.sampler, noise_schedule: o.scheduler, steps: o.steps, n_samples: 1,
       ucPreset: 0, qualityToggle: false, add_original_image: false, controlnet_strength: 1, deliberate_euler_ancestral_bug: false, dynamic_thresholding: false, legacy: false, legacy_v3_extend: false, sm: false, sm_dyn: false, uncond_scale: 1, skip_cfg_above_sigma: null,
       use_coords: false, characterPrompts: [], reference_image_multiple: [], reference_information_extracted_multiple: [], reference_strength_multiple: [],
       v4_negative_prompt: { caption: { base_caption: o.negative_prompt, char_captions: [] } },
       v4_prompt: { caption: { base_caption: o.prompt, char_captions: [] }, use_coords: false, use_order: true },
     } };
+    if (v5) ['ucPreset', 'qualityToggle', 'sm', 'sm_dyn', 'uncond_scale'].forEach((k) => delete body.parameters[k]);
     const r = await xfetch('https://image.novelai.net/ai/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`NovelAI 生图失败 ${r.status}${r.status === 401 ? '(Token 不对或已失效)' : r.status === 402 ? '(需要订阅或点数不足)' : ''} ${(await r.text().catch(() => '')).slice(0, 120)}`);
-    const png = await unzipFirst(await r.arrayBuffer(), '.png');
-    const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: 'image/png' })); });
+    // 返回的一般是 zip(里面一张图); 新模型也可能直接返回 png / webp / jpeg
+    const mimeOf = (u) => (u[0] === 0x89 && u[1] === 0x50 ? 'image/png' : u[0] === 0xff && u[1] === 0xd8 ? 'image/jpeg' : u[0] === 0x52 && u[1] === 0x49 && u[8] === 0x57 ? 'image/webp' : '');
+    const raw = new Uint8Array(await r.arrayBuffer());
+    const png = mimeOf(raw) ? raw : await unzipFirst(raw.buffer, '.png');
+    const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: mimeOf(png) || 'image/png' })); });
     return keepImg(data);
   }
   async function genImage(prompt) {

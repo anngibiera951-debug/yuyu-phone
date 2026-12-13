@@ -54,7 +54,7 @@
       c.blocked = Date.now(); c.blockAt = n; c.unread = 0; delete c.bjNo;
       notes = notes.filter((x) => x.cid !== c.id);
       push(c.id, { from: 'sys', type: 'text', text: `你已将"${name}"加入黑名单,不会再收到对方的消息` });
-      if (!isMain() && S.api) blockJudge(c);
+      if (!isMain() && S.api && au('freqOn')) blockJudge(c);
     } else {
       if (!c.blocked) return;
       if (n > (c.blockAt || 0)) c.rejR = (c.rejR || []).concat([[c.blockAt || 0, n]]).slice(-10);
@@ -72,7 +72,7 @@
       if (c) setBlock(c, false, 'ok');
       else { c = { id: uid(), name: f.name, note: '' }; D.contacts.push(c); push(c.id, { from: 'sys', type: 'text', text: `你已添加了${f.name},现在可以开始聊天了` }); }
       f.st = 'ok';
-    } else { f.st = 'no'; if (c && c.blocked && !isMain() && S.api) blockJudge(c, true); }
+    } else { f.st = 'no'; if (c && c.blocked && !isMain() && S.api && au('freqOn')) blockJudge(c, true); }
     saveD(); syncInject(); badge(); if (shown) render();
     return true;
   }

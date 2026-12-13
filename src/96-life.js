@@ -59,7 +59,7 @@
   function wxDaily() {
     try {
       const w = wxNow();
-      if (!w || S.wPush === false || S.wTell === false || !S.api || isMain() || !D || busy || focusOn() || Object.values(typing).some(Boolean) || doc.body.dataset.generating) return;
+      if (!w || S.autoOn === false || S.wPush === false || S.wTell === false || !S.api || isMain() || !D || busy || focusOn() || Object.values(typing).some(Boolean) || doc.body.dataset.generating) return;
       if (new Date().getHours() < 6 || Date.now() - w.ts > 2 * 3600000) return;
       S.wDay = S.wDay || {}; const who = cardName(); if (S.wDay[who] === dayKey()) return;
       S.wDay[who] = dayKey(); saveS();
@@ -160,7 +160,7 @@
   }
   function remText() {
     try {
-      if (!D || S.remTalk === false) return '';
+      if (!D || !au('remTalk')) return '';
       const now = Date.now(), l = (D.rems || []).filter((r) => !r.done && r.at - now < 48 * 3600000).sort((a, b) => a.at - b.at).slice(0, 5);
       if (!l.length) return '';
       return `〔${userName()}手机里的提醒事项(${userName()}跟${charName()}提过,${charName()}记得;快到时间时可以自然地提一句,不用每次都说)〕\n${l.map((r) => `- ${remFmt(r.at)} ${r.text}`).join('\n')}`;
@@ -176,7 +176,7 @@
       saveD(); syncInject();
       ping(true); toast('⏰ 提醒:' + due.map((r) => r.text).join('、')); notify('提醒: ' + due[0].text, '', null, 'memo'); render();
       const fresh = due.filter((r) => now - r.at < 3 * 3600000);   // 过了很久才补响的(比如一直没开酒馆), 就不让 TA 再来说了
-      if (!fresh.length || S.remTalk === false) return;
+      if (!fresh.length || !au('remTalk')) return;
       const what = fresh.map((r) => `"${r.text}"`).join('、');
       if (isMain()) nudge('main', `${userName()}手机上设的提醒到点了:${what}。${charName()}知道这件事,可以在接下来的正文里自然地提醒或催一下`);
       else if (S.api && !busy && !Object.values(typing).some(Boolean) && !doc.body.dataset.generating) reply(soloId(), 0, null, `【提醒】${userName()}之前在手机里设了提醒:${what},现在时间到了。请主动给${userName()}发一两条微信提醒或催一下这件事,语气符合人设和你们现在的关系,不要像闹钟播报。`);

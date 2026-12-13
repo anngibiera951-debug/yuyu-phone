@@ -52,7 +52,7 @@
       txt.split(/\r?\n/).forEach((l) => { const s2 = l.replace(/\[[^\]]*\]/g, '').trim(); if (!s2) return; [...l.matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?\]/g)].forEach((m) => M.lrc.push({ t: +m[1] * 60 + +m[2] + (m[3] ? parseFloat('0.' + m[3]) : 0), s: s2 })); });
       M.lrc.sort((x, y) => x.t - y.t);
     }).catch(() => {});
-    if (M.tog) { const pk = M.tog.pick; M.tog.pick = null; M.tog.songs.push(t.name); M.tog.say = ''; addShared(t, pk != null ? 'ta' : 'me', pk || ''); if (S.listenTalk) setTimeout(() => { if (M.cur === t && M.tog && !M.tog.say) togTalk(); }, 12000); }
+    if (M.tog) { const pk = M.tog.pick; M.tog.pick = null; M.tog.songs.push(t.name); M.tog.say = ''; addShared(t, pk != null ? 'ta' : 'me', pk || ''); if (au('listenTalk')) setTimeout(() => { if (M.cur === t && M.tog && !M.tog.say) togTalk(); }, 12000); }
     render(); island();
   }
   function mtick() {
@@ -79,7 +79,7 @@
     M.tog = { t0: Date.now(), songs: [], say: '' };
     if (M.cur) { M.tog.songs.push(M.cur.name); addShared(M.cur, 'me'); }
     push('main', { from: 'sys', type: 'text', text: `${userName()}邀请${charName()}一起听歌${M.cur ? ':《' + M.cur.name + '》' : ''}` });
-    render(); if (M.cur && S.listenTalk) togTalk();
+    render(); if (M.cur && au('listenTalk')) togTalk();
   }
   function togEnd() {
     if (!M.tog) return;

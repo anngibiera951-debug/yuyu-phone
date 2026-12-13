@@ -100,7 +100,7 @@
   /* 随机让 TA 写日记: 15% 概率, 最多 30 分钟触发一次 */
   let diaryT = 0;
   function tryDiary() {
-    if (!S.diaryOn || !S.api || Date.now() - diaryT < 1800000) return;
+    if (!au('diaryOn') || !S.api || Date.now() - diaryT < 1800000) return;
     if (Math.random() > 0.15) return;
     diaryT = Date.now();
     // 多人卡: 随机挑一个角色写, 记在那个角色的手机里
