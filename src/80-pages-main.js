@@ -287,7 +287,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${GRP.map((s) => row(s[0], s[1], s[2], s[3])).join('')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${GRP.map((s) => row(s[0], s[1], s[2], s[3])).join('')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}${upd ? row('upd', 'arrow-clockwise #ff3b30', '立即更新到 V' + ver(upd.b), '不用刷新页面,点一下就换成新版本') : row('upd', 'arrow-clockwise #8e8e93', '检查更新', '当前 V' + ver(BUILD) + ';有新版本时可以不刷新页面直接更新')}</div>${foot}</div></div>`;
     // 旧的小节 id(css / time / img …)也认: 落到包含它的大类
     const g = GRP.find((x) => x[0] === o.id) || GRP.find((x) => x[4].includes(o.id));
     const secs = g ? g[4].map((id) => SEC.find((s) => s[0] === id)) : SEC;

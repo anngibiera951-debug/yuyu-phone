@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:42 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:43 yuyu-stamp:e16e1fab6b (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -1767,7 +1767,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const row = (id, ic, t, sub) => `<div class="row srow" data-act="setsec" data-s="${id}"><i style="background:${ic.split(' ')[1]}">${ico(ic.split(' ')[0])}</i><div><b>${t}</b><p>${sub}</p></div><small>›</small></div>`;
     // 和主屏统一: 开着毛玻璃风格时, 设置页也是透出壁纸的磨砂玻璃
     const gls = S.iconGlass !== false ? ' gls' : '';
-    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${GRP.map((s) => row(s[0], s[1], s[2], s[3])).join('')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}</div>${foot}</div></div>`;
+    if (!o.id) return `<div class="app set${gls}">${nb('设置')}<div class="body"><div class="sgrp">${GRP.map((s) => row(s[0], s[1], s[2], s[3])).join('')}</div><div class="sgrp" style="margin-top:14px">${row('news', 'sparkles #ff9500', '本次更新', 'V' + ver(NEWS[0].v) + ' 更新了什么,以及之前的更新')}${upd ? row('upd', 'arrow-clockwise #ff3b30', '立即更新到 V' + ver(upd.b), '不用刷新页面,点一下就换成新版本') : row('upd', 'arrow-clockwise #8e8e93', '检查更新', '当前 V' + ver(BUILD) + ';有新版本时可以不刷新页面直接更新')}</div>${foot}</div></div>`;
     // 旧的小节 id(css / time / img …)也认: 落到包含它的大类
     const g = GRP.find((x) => x[0] === o.id) || GRP.find((x) => x[4].includes(o.id));
     const secs = g ? g[4].map((id) => SEC.find((s) => s[0] === id)) : SEC;
@@ -2215,7 +2215,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     clkreal: () => { delete D.clk; saveD(); tick(); render(); },
     clkcus: () => { if (!D.clk) { D.clk = { off: 0 }; saveD(); } render(); },
     clkset: () => { const e = view.querySelector('#clkv'), fz = view.querySelector('#clkfz'), t = e && e.value ? new Date(e.value).getTime() : NaN; if (isNaN(t)) return toast('先选一个日期和时间'); D.clk = fz && fz.checked ? { fix: t } : { off: t - Date.now() }; saveD(); tick(); render(); toast('手机时间已设置'); },
-    setsec: (d) => (d.s === 'news' ? showNews(true) : go({ p: 'set', id: d.s })),
+    setsec: (d) => (d.s === 'news' ? showNews(true) : d.s === 'upd' ? upGo() : go({ p: 'set', id: d.s })),
     rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
     rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
     fmg: () => go({ p: 'fmg', app: top().app || 'pyq', sel: {}, open: '' }),
@@ -3213,7 +3213,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #42', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #43', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3632,13 +3632,18 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'42' || 0;
+  const BUILD = +'43' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 43, date: '2026-12-15', items: [
+      '以后更新不用刷新页面了:有新版本时会提示,到 设置 → 立即更新 点一下,小手机当场换成新版本(聊天和数据都在)。也可以随时点"检查更新"',
+      '不会自己偷偷更新,什么时候换由你决定;正在生成回复时会让你等这条回完',
+      '刷新页面的老办法照样能用',
+    ] },
     { v: 42, date: '2026-12-15', items: [
       '外语消息可以翻译了:小手机里,外语气泡右下角有一个蓝色的"翻译",点一下译文出现在气泡下面;正文气泡直接点一下气泡。再点一下收起',
       '开关和"翻译成什么语言"在 设置 → 聊天与通知 → 聊天模式 里(默认开,默认翻成简体中文;每条翻译调用一次 API,翻过的会记住)',
@@ -3770,6 +3775,69 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     card.appendChild(head); card.appendChild(body); card.appendChild(foot); d.appendChild(card); $('.scr').appendChild(d);
   }
   function newsCheck() { if (!newsPending || !shown) return; newsPending = false; showNews(false); }
+  /* ---------- 不刷新页面更新 ----------
+     发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
+     再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
+  const STAMP = 'e16e1fab6b';
+  let dead = false, upd = null, upBusy = false;
+  const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
+  const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
+  const upOk = (t) => typeof t === 'string' && t.length > 50000 && t.includes('myphone-host');
+  const upBuild = (t) => { const m = /yuyu-build:(\d+)/.exec(String(t).slice(0, 800)); return m ? +m[1] : 0; };
+  const upStamp = (t) => { const m = /yuyu-stamp:([0-9a-f]{6,})/.exec(String(t).slice(0, 800)); return m ? m[1] : ''; };
+  async function upGet(u) {
+    const ac = new win.AbortController(), tm = setTimeout(() => ac.abort(), 15000);
+    try { const r = await win.fetch(u, { cache: 'no-cache', credentials: 'omit', signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } finally { clearTimeout(tm); }
+  }
+  // 返回: 1 = 有新版本, 0 = 已经是最新, -1 = 连不上
+  async function upCheck() {
+    if (upBusy) return 0; upBusy = true;
+    try {
+      let got = false;
+      for (let i = 0; i < UP_SRC.length; i++) {
+        let t = ''; try { t = await upGet(UP_SRC[i]); } catch (e) { continue; }
+        if (!upOk(t)) continue;
+        got = true;
+        const b = upBuild(t), st = upStamp(t);
+        // 版本号更大; 或者版本号一样但内容不同(悄悄修过的; 只信 GitHub 直连, 镜像可能还是旧内容)
+        if (b > BUILD || (b === BUILD && i === 0 && st && st !== STAMP)) { upd = { code: t, b }; return 1; }
+        if (b >= BUILD) return 0;   // 这个来源比本地还旧(镜像没跟上): 换下一个
+      }
+      return got ? 0 : -1;
+    } finally { upBusy = false; }
+  }
+  const upSave = (code) => Promise.race([new Promise((res) => {
+    try {
+      const r = win.indexedDB.open('yuyu-phone-loader', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = () => res(false);
+      r.onsuccess = () => { try { const db = r.result, tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(code, 'code'); tx.oncomplete = () => { db.close(); res(true); }; tx.onerror = tx.onabort = () => { db.close(); res(false); }; } catch (e) { res(false); } };
+    } catch (e) { res(false); }
+  }), new Promise((res) => setTimeout(() => res(false), 3000))]);
+  async function upApply() {
+    if (!upd || dead) return;
+    if (busy || Object.values(typing).some(Boolean) || doc.body.dataset.generating) return toast('正在生成回复,等这一条回完再更新');
+    const code = upd.code, v = ver(upd.b);
+    toast(WM + ' 正在更新到 V' + v + ' …');
+    await upSave(code);
+    dead = true;
+    try { window.dispatchEvent(new Event('pagehide')); } catch (e) { console.warn('[小手机] 收尾出错', e); }
+    try { const ca = fn('eventClearAll'); if (ca) ca(); } catch (e) { /* */ }
+    try { const h = doc.getElementById(HOST_ID); if (h) h.remove(); } catch (e) { /* */ }
+    try { (0, eval)(code + '\n//# sourceURL=yuyu-phone.js'); } catch (e) { console.error('[小手机] 更新失败', e); try { win.toastr && win.toastr.error('鱼鱼小手机更新失败,请刷新页面', '', { timeOut: 6000 }); } catch (e2) { /* */ } }
+  }
+  async function upGo() {
+    if (upd) return upApply();
+    toast('正在检查更新…');
+    const r = await upCheck();
+    if (dead) return;
+    if (r === 1) { toast(`${WM} 有新版本 V${ver(upd.b)},再点一下"立即更新"`); if (shown) render(); }
+    else toast(r < 0 ? '连不上代码仓库,稍后再试' : `已经是最新版本 V${ver(BUILD)}`);
+  }
+  // 自动检查: 启动半分钟后一次, 之后每小时一次(页面在后台时不查); 只提示, 不会自己更新
+  const upAuto = async () => { if (dead || upd || doc.visibilityState === 'hidden' || win.location.protocol === 'file:') return; if ((await upCheck()) === 1 && !dead) { toast(`${WM} 有新版本 V${ver(upd.b)}:设置 → 立即更新(不用刷新页面)`); if (shown) render(); } };
+  const upT = setTimeout(upAuto, 30000), upIv = setInterval(upAuto, 3600000);
+  window.addEventListener('pagehide', () => { clearTimeout(upT); clearInterval(upIv); });
   /* ---------- 启动 ---------- */
   function boot() { pendMain = []; nosig = {}; loadD(); nav = [{ p: 'home' }]; panel = ''; sheet = null; layout(); render(); island(); syncInject(); scanInline(); afterLoad(); }
   /* 加载完以后: ① 本机备份比聊天文件里的新(上次没存上) → 恢复; ② 手机是空的但正文里有手机消息 → 按正文找回;
@@ -3786,7 +3854,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       fixFeedOrder(); fixV32();
     } catch (e) { console.warn('[小手机] 对账出错', e); }
   }
-  const on = fn('eventOn');
+  const on0 = fn('eventOn'), on = on0 && ((n, f) => on0(n, (...a) => (dead ? undefined : f(...a))));
   try {
     if (on) {
       const gb = fn('getButtonEvent');
@@ -3820,7 +3888,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 42) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 43) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

@@ -14,7 +14,7 @@
       fixFeedOrder(); fixV32();
     } catch (e) { console.warn('[小手机] 对账出错', e); }
   }
-  const on = fn('eventOn');
+  const on0 = fn('eventOn'), on = on0 && ((n, f) => on0(n, (...a) => (dead ? undefined : f(...a))));
   try {
     if (on) {
       const gb = fn('getButtonEvent');

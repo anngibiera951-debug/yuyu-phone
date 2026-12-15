@@ -165,7 +165,7 @@
     clkreal: () => { delete D.clk; saveD(); tick(); render(); },
     clkcus: () => { if (!D.clk) { D.clk = { off: 0 }; saveD(); } render(); },
     clkset: () => { const e = view.querySelector('#clkv'), fz = view.querySelector('#clkfz'), t = e && e.value ? new Date(e.value).getTime() : NaN; if (isNaN(t)) return toast('先选一个日期和时间'); D.clk = fz && fz.checked ? { fix: t } : { off: t - Date.now() }; saveD(); tick(); render(); toast('手机时间已设置'); },
-    setsec: (d) => (d.s === 'news' ? showNews(true) : go({ p: 'set', id: d.s })),
+    setsec: (d) => (d.s === 'news' ? showNews(true) : d.s === 'upd' ? upGo() : go({ p: 'set', id: d.s })),
     rebuild: () => { sheet = `<h3>按正文重新导入手机消息?</h3><p class="tip" style="padding:0 6px 12px">会把正文里的微信、朋友圈等重新导入一遍(来自正文的内容先清掉再导,转账等状态会回到未处理);只在手机里发的内容不受影响。</p><div><a data-act="closesheet">取消</a><a class="ok" data-act="rebuildok">重建</a></div>`; render(); },
     rebuildok: async () => { sheet = null; render(); if (!inlineOn()) return toast('需要先在 设置 → 聊天模式 里打开正文气泡'); const k = await rebuildAll(true); toast(`${WM} 已按正文导入 ${k} 条手机内容`); },
     fmg: () => go({ p: 'fmg', app: top().app || 'pyq', sel: {}, open: '' }),

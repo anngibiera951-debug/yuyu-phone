@@ -24,6 +24,9 @@ $m = [regex]::Match($code.Substring(0, [Math]::Min(800, $code.Length)), 'yuyu-bu
 if (-not $m.Success) { throw 'yuyu-build:N marker not found at the top of src/00-core.js' }
 $n = $m.Groups[1].Value
 $code = $code.Replace('__BUILD__', $n)
+$sha = [Security.Cryptography.SHA1]::Create()
+$stamp = (-join ($sha.ComputeHash($enc.GetBytes($code)) | ForEach-Object { $_.ToString('x2') })).Substring(0, 10)
+$code = $code.Replace('__STAMP__', $stamp)
 [IO.File]::WriteAllText((Join-Path $dist 'phone.js'), $code, $enc)
 
 $metaPath = Join-Path $root 'meta.json'
