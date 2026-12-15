@@ -287,6 +287,15 @@
     rpsopen: () => go({ p: 'grps', w: 0, l: 0, t: 0 }),
     rps: (d) => { const o = top(), me = +d.k, ta = Math.floor(Math.random() * 3), r = (me - ta + 3) % 3; o.me = me; o.ta = ta; o.r = r; if (r === 1) o.w++; else if (r === 2) o.l++; else o.t++; render(); },
     exp: (d, el) => el.classList.toggle('op'),
+    tr: async (d) => {
+      const m = findMsg(d.id); if (!m) return;
+      if (trOpen.has(m.id) && (m.tr || trBusy.has(m.id))) { trOpen.delete(m.id); return render(); }
+      trOpen.add(m.id);
+      if (m.tr || trBusy.has(m.id)) return render();
+      trBusy.add(m.id); render();
+      try { const t = await trText(m.text); const m2 = findMsg(d.id); if (m2) { m2.tr = t; saveD(); } } catch (e) { toast(e.message || String(e)); }
+      trBusy.delete(m.id); render();
+    },
     'p-hbm': () => askTf(true),
     diag: () => diag(),
     addbook: () => pickFile('.txt,text/plain', async (f) => {
@@ -515,7 +524,7 @@
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
     if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
-    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
+    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn', 'trOn'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
     const was = inlineOn();

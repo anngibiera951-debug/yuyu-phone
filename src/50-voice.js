@@ -1,6 +1,25 @@
   /* ---------- 语音(MiniMax / ElevenLabs / OpenAI 兼容接口) ---------- */
   // 角色自主行为: 总开关(S.autoOn)关着时, 里面的小开关不管开没开都不生效
   function au(k) { return S.autoOn !== false && !!S[k]; }
+  /* ---------- 翻译 ---------- */
+  // 这段文字是不是外语(汉字以外的字母占了相当一部分): 是才显示"翻译"
+  function isForeign(t) {
+    const s = String(t || '').replace(/[\s\d\p{P}\p{S}\p{M}\u200d\ufe0f]/gu, '');
+    const n = s.replace(/[\u3400-\u9fff]/g, '').length;
+    return n >= 4 && n / s.length >= 0.4;
+  }
+  const trOn = () => S.trOn !== false;
+  const trCache = new Map(), trOpen = new Set(), trBusy = new Set();
+  const TRFOOT = '<small><i>✓</i>由微信提供翻译支持</small>';
+  async function trText(text) {
+    text = String(text).trim(); const lang = String(S.trLang || '').trim() || '简体中文', k = lang + '|' + text;
+    if (trCache.has(k)) return trCache.get(k);
+    const out = String(await ai(`【翻译任务】现在不是角色扮演,也不是写小说。把用户给出的这条聊天消息翻译成${lang}:语气自然口语,保留原来的语气、称呼和 emoji。只输出译文本身,不要解释、不要引号、不要加任何前后缀。`, text, true) || '').replace(/<[^>]+>/g, '').replace(/^\s*(?:译文|翻译)\s*[:：]\s*/, '').replace(/^["“「]+|["”」]+$/g, '').trim();
+    if (!out) throw new Error('翻译没有返回内容');
+    trCache.set(k, out);
+    return out;
+  }
+  const findMsg = (id) => { if (!D || !id) return null; const ls = Object.values(D.chats || {}).concat(Object.values(D.tchats || {}).map((t) => t.msgs)); for (const l of ls) { const m = l.find((x) => x.id === id); if (m) return m; } return null; };
   const ttsCache = new Map();
   let ttsAudio = null;
   const isEl = () => S.ttsProv === 'eleven';
