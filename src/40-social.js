@@ -206,7 +206,30 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: mimeOf(png) || 'image/png' })); });
     return keepImg(data);
   }
+  /* 柏宝绘联动(ST-BaiBai-Image / 它的二创 R3, 公开接口 API v1: globalThis.STBaiBaiImage)。
+     出图交给柏宝绘: 用它配好的后端(NAI / ComfyUI)、当前出图方案(模型、画师串、质量词、负面词)、并发闸门和限流重试; 小手机只负责显示。
+     Key 和地址都在柏宝绘里, 小手机拿不到也不需要 */
+  const bbiApi = () => { try { const a = win.STBaiBaiImage || window.STBaiBaiImage; return a && typeof a.generate === 'function' ? a : null; } catch (e) { return null; } };
+  const bbiStatus = () => { const a = bbiApi(); if (!a) return null; try { return a.getBackendStatus(); } catch (e) { return null; } };
+  // 柏宝绘角色库里这个名字的外貌 tag(没有就是空串)
+  const bbiLook = (name) => { const a = S.imgProv === 'bbi' && bbiApi(); if (!a || !name) return ''; try { const c = ((a.getCharacters() || {}).characters || []).find((x) => x && x.name === name); return c ? String(c.tag || '').trim() : ''; } catch (e) { return ''; } };
+  async function genBbi(prompt) {
+    const a = bbiApi();
+    if (!a) throw new Error('没检测到柏宝绘插件:先在酒馆的扩展里安装并启用 柏宝绘(ST-BaiBai-Image),再刷新页面');
+    const st = bbiStatus();
+    if (st && !st.configured) throw new Error('柏宝绘还没配置好:' + (st.reason || '请到柏宝绘里配置出图后端'));
+    let r;
+    // 负面词只对 ComfyUI 生效(NAI 的负面词用柏宝绘当前出图方案里的); 固定带上排除未成年形象的词
+    try { r = await a.generate({ prompt, negative: 'child, loli, shota', size: 'portrait', save: S.bbiSave !== false, character: charName() }); } catch (e) {
+      const c = e && e.code;
+      throw new Error(c === 'not_configured' ? '柏宝绘还没配置好:' + (e.message || '') : c === 'rate_limited' ? '柏宝绘:被限流了,稍后再试' : c === 'aborted' ? '已取消' : '柏宝绘出图失败:' + ((e && e.message) || e));
+    }
+    if (!r || !(r.path || r.dataUrl)) throw new Error('柏宝绘没有返回图片');
+    // 已经存进柏宝绘图库的: 直接用图库里的地址(聊天文件里只留一个路径); 没存的照旧压缩后存
+    return r.path || keepImg(r.dataUrl);
+  }
   async function genImage(prompt) {
+    if (S.imgProv === 'bbi') return genBbi(prompt);
     if (S.imgProv === 'nai') return genNai(prompt);
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');
     let url = S.imgUrl.trim().replace(/\/+$/, '');
@@ -220,7 +243,8 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   }
   // 外貌: "我的外貌"(S.myLook)和按角色卡存的"TA 的外貌"(S.look[卡名]); 让 AI 写生图提示词时带上
   const myLook = () => String(S.myLook || '').trim();
-  const taLook = () => String((S.look || {})[cardName()] || '').trim();
+  // 小手机里没填 TA 的外貌、而且用的是柏宝绘联动时, 用柏宝绘角色库里同名角色的外貌
+  const taLook = () => String((S.look || {})[cardName()] || '').trim() || bbiLook(charName());
   const lookHint = (noMe) => { const a = taLook(), b = noMe ? '' : myLook(); return (a ? `;画面里有「${charName()}」时外貌按:${a}` : '') + (b ? `;画面里有${userName()}时外貌按:${b}` : ''); };
   /* 画面描述(多半是中文) → 一行英文生图提示词(NovelAI 这类只认英文 tag)。me = 画的是我自己, 前面固定带上"我的外貌";
      who = 这张图是谁发的。API 关着或转不了就原样用 */

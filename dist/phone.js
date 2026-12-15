@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:44 yuyu-stamp:42d816c7a2 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:45 yuyu-stamp:7e24b6d8e2 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -57,7 +57,7 @@
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
     imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, myLook: '', iconGlass: true, css: '', cssInline: '', cssOn: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
-    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', trApi: false, stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', trApi: false, bbiSave: true, stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
   /* 本机的大图(没传上酒馆的头像/壁纸/表情, 以 data: 开头的整张图)不放 localStorage —— 浏览器给每个网站只有约 5MB, 很容易被撑满。
@@ -112,7 +112,7 @@
   // 打开"密钥只存本机"后, 这些键不会同步到酒馆服务器的 settings.json
   const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
   // 生图是否可用: NovelAI(可以直接用酒馆里保存的密钥)或填了 OpenAI 兼容接口
-  const imgOn = () => S.imgProv === 'nai' || !!S.imgUrl;
+  const imgOn = () => S.imgProv === 'nai' || S.imgProv === 'bbi' || !!S.imgUrl;
   let srvT = 0;
   // 写到酒馆服务器(settings.json 的 extensionSettings.myphone)。没传上服务器的大图(data: 开头)不同步, 免得把设置文件撑大
   const pushS = () => {
@@ -952,7 +952,30 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     const data = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(new win.Blob([png], { type: mimeOf(png) || 'image/png' })); });
     return keepImg(data);
   }
+  /* 柏宝绘联动(ST-BaiBai-Image / 它的二创 R3, 公开接口 API v1: globalThis.STBaiBaiImage)。
+     出图交给柏宝绘: 用它配好的后端(NAI / ComfyUI)、当前出图方案(模型、画师串、质量词、负面词)、并发闸门和限流重试; 小手机只负责显示。
+     Key 和地址都在柏宝绘里, 小手机拿不到也不需要 */
+  const bbiApi = () => { try { const a = win.STBaiBaiImage || window.STBaiBaiImage; return a && typeof a.generate === 'function' ? a : null; } catch (e) { return null; } };
+  const bbiStatus = () => { const a = bbiApi(); if (!a) return null; try { return a.getBackendStatus(); } catch (e) { return null; } };
+  // 柏宝绘角色库里这个名字的外貌 tag(没有就是空串)
+  const bbiLook = (name) => { const a = S.imgProv === 'bbi' && bbiApi(); if (!a || !name) return ''; try { const c = ((a.getCharacters() || {}).characters || []).find((x) => x && x.name === name); return c ? String(c.tag || '').trim() : ''; } catch (e) { return ''; } };
+  async function genBbi(prompt) {
+    const a = bbiApi();
+    if (!a) throw new Error('没检测到柏宝绘插件:先在酒馆的扩展里安装并启用 柏宝绘(ST-BaiBai-Image),再刷新页面');
+    const st = bbiStatus();
+    if (st && !st.configured) throw new Error('柏宝绘还没配置好:' + (st.reason || '请到柏宝绘里配置出图后端'));
+    let r;
+    // 负面词只对 ComfyUI 生效(NAI 的负面词用柏宝绘当前出图方案里的); 固定带上排除未成年形象的词
+    try { r = await a.generate({ prompt, negative: 'child, loli, shota', size: 'portrait', save: S.bbiSave !== false, character: charName() }); } catch (e) {
+      const c = e && e.code;
+      throw new Error(c === 'not_configured' ? '柏宝绘还没配置好:' + (e.message || '') : c === 'rate_limited' ? '柏宝绘:被限流了,稍后再试' : c === 'aborted' ? '已取消' : '柏宝绘出图失败:' + ((e && e.message) || e));
+    }
+    if (!r || !(r.path || r.dataUrl)) throw new Error('柏宝绘没有返回图片');
+    // 已经存进柏宝绘图库的: 直接用图库里的地址(聊天文件里只留一个路径); 没存的照旧压缩后存
+    return r.path || keepImg(r.dataUrl);
+  }
   async function genImage(prompt) {
+    if (S.imgProv === 'bbi') return genBbi(prompt);
     if (S.imgProv === 'nai') return genNai(prompt);
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');
     let url = S.imgUrl.trim().replace(/\/+$/, '');
@@ -966,7 +989,8 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   }
   // 外貌: "我的外貌"(S.myLook)和按角色卡存的"TA 的外貌"(S.look[卡名]); 让 AI 写生图提示词时带上
   const myLook = () => String(S.myLook || '').trim();
-  const taLook = () => String((S.look || {})[cardName()] || '').trim();
+  // 小手机里没填 TA 的外貌、而且用的是柏宝绘联动时, 用柏宝绘角色库里同名角色的外貌
+  const taLook = () => String((S.look || {})[cardName()] || '').trim() || bbiLook(charName());
   const lookHint = (noMe) => { const a = taLook(), b = noMe ? '' : myLook(); return (a ? `;画面里有「${charName()}」时外貌按:${a}` : '') + (b ? `;画面里有${userName()}时外貌按:${b}` : ''); };
   /* 画面描述(多半是中文) → 一行英文生图提示词(NovelAI 这类只认英文 tag)。me = 画的是我自己, 前面固定带上"我的外貌";
      who = 这张图是谁发的。API 关着或转不了就原样用 */
@@ -1724,7 +1748,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const f = (k, lb, ph, type) => `<label>${lb}<input data-set="${k}" ${type === 'n' ? 'type="number" step="any"' : type === 'pw' ? 'type="password"' : ''} value="${esc(S[k] == null ? '' : S[k])}" placeholder="${esc(ph || '')}"></label>${type === 'up' ? `<a class="upbtn" data-act="up" data-k="${k}">${ico('photo')} 上传图片</a>` : ''}`;
     const tg = (k, lb) => `<label class="tg">${lb}<input type="checkbox" data-set="${k}" ${S[k] ? 'checked' : ''}><i></i></label>`;
     const aud = (k, lb) => f(k, lb, '留空用默认声音;也可以填音频链接(mp3 等)') + `<a class="upbtn" data-act="upaud" data-k="${k}">${ico('tray-arrow-up-fill')} 上传音频(只保存在这台设备)</a><a class="upbtn" data-act="tonetest" data-k="${k}">${ico('play-fill')} 试听</a>`;
-    const el = isEl(), oa = isOa(), nai = S.imgProv === 'nai';
+    const el = isEl(), oa = isOa(), nai = S.imgProv === 'nai', bbi = S.imgProv === 'bbi', bst = bbi ? bbiStatus() : null;
     const ttsRows = `<label>语音服务商<select data-set="ttsProv"><option value="minimax" ${el || oa ? '' : 'selected'}>MiniMax</option><option value="openai" ${oa ? 'selected' : ''}>OpenAI 兼容接口(中转站 / 自建)</option><option value="eleven" ${el ? 'selected' : ''}>ElevenLabs (11Labs)</option></select></label>` + (oa
       ? f('oaHost', '接口地址', 'https://xxx/v1 或完整的 /v1/audio/speech') + f('oaKey', '密钥(接口不需要可留空)', 'sk-...', 'pw') + f('oaModel', '模型', 'tts-1 / gpt-4o-mini-tts / 中转站给的模型名') + '<a class="upbtn" data-act="getmodels" data-k="tts">' + ico('arrow-clockwise') + ' 拉取模型列表</a>' + f('oaVoice', 'TA 的默认音色', 'alloy / nova / onyx … 或接口给的音色名') + f('oaUserVoice', '我的音色', '可留空') + '<p class="tip">适用于"兼容 OpenAI 格式"的语音接口:请求发到 接口地址/audio/speech。音色名以接口提供方的说明为准。</p>'
       : el
@@ -1736,7 +1760,9 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       : '手机自己向 AI 请求回复,聊天留在手机里,不占正文楼层,也不会掉格式。'}</p>${main
       ? ''
       : tg('autoReply', '发消息后自动让对方回复(关掉后点 ↑ 或"让TA说话"才回)') + tg('sync', '把微信记录同步给主线剧情') + tg('inline', '正文里出现手机内容时,也渲染成气泡')}`;
-    const imgRows = `<label>生图服务<select data-set="imgProv"><option value="openai" ${nai ? '' : 'selected'}>OpenAI 兼容接口</option><option value="nai" ${nai ? 'selected' : ''}>NovelAI (NAI)</option></select></label>` + (nai
+    const imgRows = `<label>生图服务<select data-set="imgProv"><option value="openai" ${nai || bbi ? '' : 'selected'}>OpenAI 兼容接口</option><option value="nai" ${nai ? 'selected' : ''}>NovelAI (NAI)</option><option value="bbi" ${bbi ? 'selected' : ''}>柏宝绘联动(用柏宝绘的后端和画师串)</option></select></label>` + (bbi
+      ? `<p class="tip" style="text-align:left">${!bbiApi() ? '⚠ 没检测到柏宝绘插件。先在酒馆的"扩展"里安装并启用 柏宝绘(ST-BaiBai-Image)或它的二创版(R3),需要带公开接口的新版本;装好后刷新页面。' : bst && bst.configured ? '✓ 已连接柏宝绘:' + esc((bst.backend === 'nai' ? 'NovelAI' : 'ComfyUI') + ' · ' + (bst.model || '')) : '⚠ 已检测到柏宝绘,但它还没配置好:' + esc((bst && bst.reason) || '请到柏宝绘里配置出图后端')}</p>${tg('bbiSave', '生成的图同时存进柏宝绘的图库(关掉则只在小手机里)')}<p class="tip">出图用的是柏宝绘里当前的出图方案:模型、画师串、质量词、负面词、尺寸都在柏宝绘里改,小手机这边不用填 Key。下面"TA 的外貌"留空时,会用柏宝绘角色库里同名角色的外貌。</p>`
+      : nai
       ? f('naiKey', 'NovelAI Token(留空 = 使用酒馆里已经保存的 NovelAI 密钥)', 'pst-...', 'pw') + f('naiModel', '模型(可以手填:官方出了新型号,直接填它的名字就能用)', 'nai-diffusion-5-full(V5) / nai-diffusion-4-5-full') + '<a class="upbtn" data-act="getmodels" data-k="img">选择模型</a>' + f('naiSize', '尺寸(宽x高)', '832x1216 竖图 / 1216x832 横图 / 1024x1024 方图') + f('naiSteps', '步数(超过 28 会额外消耗点数)', '28', 'n') + f('naiScale', '提示词相关度(Scale)', '5', 'n') + f('naiSampler', '采样器', 'k_euler_ancestral') + f('naiNeg', '负面提示词(留空用默认)', 'lowres, bad anatomy, bad hands, worst quality …') + f('imgStyle', '固定画风 / 质量词前缀(英文 tag,可选)', 'masterpiece, best quality, very aesthetic') + '<p class="tip">需要 NovelAI 订阅账号。Token 在 NovelAI 网站的 设置 → Account → Get Persistent API Token 里获取;已经在酒馆里连接过 NovelAI 的可以留空。用最新的 V5 模型(nai-diffusion-5-full)时建议在这里填 Token:留空走的是酒馆自带的 NovelAI 接口,酒馆版本旧的话不认新模型。</p>'
       : f('imgUrl', '接口地址', 'https://xxx/v1 或完整的 /v1/images/generations') + f('imgKey', '密钥', 'sk-...', 'pw') + f('imgModel', '模型', 'dall-e-3 / flux / gpt-image-1 …') + '<a class="upbtn" data-act="getmodels" data-k="img">' + ico('arrow-clockwise') + ' 拉取模型列表</a>' + f('imgSize', '尺寸', '1024x1024') + f('imgStyle', '固定画风前缀(英文,可选)', 'photo, iphone snapshot, natural light')) + f('imgMax', '每条帖子最多几张配图(1~9;每张图调用一次生图接口)', '3', 'n') + tg('imgAuto', '自动生成配图(刷新帖子时前 3 条;TA 的手机相册;购物搜索结果前 4 件)') + `<label>TA 的外貌(当前角色卡:${esc(cardName())};画到 TA 的时候带上,NovelAI 写英文 tag)<input data-look value="${esc(taLook())}" placeholder="1boy, short black hair, tall, black suit"></label>` + f('myLook', '我的外貌(画到"我"的时候带上:聊天里的"拍照"、我发帖的 AI 配图、TA 拍到我的照片;NovelAI 写英文 tag)', '1girl, long black hair, brown eyes, white dress');
     const ck = D.clk, pn = pnow(), p2 = (n) => String(n).padStart(2, '0');
@@ -3221,7 +3247,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #44', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #45', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3641,13 +3667,17 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'44' || 0;
+  const BUILD = +'45' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 45, date: '2026-12-15', items: [
+      '生图可以和 柏宝绘(ST-BaiBai-Image,包括二创版 R3)联动:设置 → 生图 → 生图服务 选"柏宝绘联动",小手机里所有生图都交给柏宝绘来画,用的是你在柏宝绘里配好的后端、出图方案和画师串,这边不用再填 Key',
+      '联动时生成的图可以同时存进柏宝绘的图库;小手机里没填"TA 的外貌"时,会用柏宝绘角色库里同名角色的外貌',
+    ] },
     { v: 44, date: '2026-12-15', items: [
       '翻译不再额外调用 API:开着"外语消息带翻译"时,AI 写外语消息会顺手把译文附在后面(和 X 帖子一样),点"翻译"直接显示。不需要时把开关关掉,AI 就不写译文',
       '以前的消息、自己发的外语消息没有自带译文;想翻这些,可以在 设置 → 聊天模式 里另外打开"用 API 翻译"(默认关)',
@@ -3791,7 +3821,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = '42d816c7a2';
+  const STAMP = '7e24b6d8e2';
   let dead = false, upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
@@ -3901,7 +3931,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 44) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 45) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }
