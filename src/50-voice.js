@@ -9,10 +9,13 @@
     return n >= 4 && n / s.length >= 0.4;
   }
   const trOn = () => S.trOn !== false;
+  const trLang = () => String(S.trLang || '').trim() || '简体中文';
+  // 这条消息能不能翻译: AI 写的时候已经附了译文(不花 API); 或者开了"用 API 翻译"而且是外语
+  const trCan = (m) => trOn() && !!(m.tr || (S.trApi && isForeign(m.text)));
   const trCache = new Map(), trOpen = new Set(), trBusy = new Set();
   const TRFOOT = '<small><i>✓</i>由微信提供翻译支持</small>';
   async function trText(text) {
-    text = String(text).trim(); const lang = String(S.trLang || '').trim() || '简体中文', k = lang + '|' + text;
+    text = String(text).trim(); const lang = trLang(), k = lang + '|' + text;
     if (trCache.has(k)) return trCache.get(k);
     const out = String(await ai(`【翻译任务】现在不是角色扮演,也不是写小说。把用户给出的这条聊天消息翻译成${lang}:语气自然口语,保留原来的语气、称呼和 emoji。只输出译文本身,不要解释、不要引号、不要加任何前后缀。`, text, true) || '').replace(/<[^>]+>/g, '').replace(/^\s*(?:译文|翻译)\s*[:：]\s*/, '').replace(/^["“「]+|["”」]+$/g, '').trim();
     if (!out) throw new Error('翻译没有返回内容');

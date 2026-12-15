@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:43 yuyu-stamp:e16e1fab6b (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:44 yuyu-stamp:42d816c7a2 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -57,7 +57,7 @@
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
     imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, myLook: '', iconGlass: true, css: '', cssInline: '', cssOn: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
-    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', trApi: false, stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
   /* 本机的大图(没传上酒馆的头像/壁纸/表情, 以 data: 开头的整张图)不放 localStorage —— 浏览器给每个网站只有约 5MB, 很容易被撑满。
@@ -597,8 +597,11 @@
       if (m) { tag = m[1]; v = m[2].trim(); }
       else v = s.replace(nameRe, '');
       v = v.replace(/^["“「]+|["”」]+$/g, '');
+      // 外语消息后面自带的译文: "原文 || 译文"(和 X 的写法一样), 拆出来放进 tr
+      let tr = '';
+      if (tag === '文字' || tag === '语音' || tag === '引用') { const k = v.split(/\s*(?:\|\||｜｜)\s*/); if (k.length > 1 && k[0].trim()) { v = k[0].trim(); tr = k.slice(1).join(' ').trim(); } }
       const [a, b, c3] = v.split(/[|｜]/).map((x) => (x || '').trim());
-      const add = (x) => { x._t = m ? 1 : 0; out.push(x); };
+      const add = (x) => { x._t = m ? 1 : 0; if (tr && (x.type === 'text' || x.type === 'voice')) x.tr = tr; out.push(x); };
       if (tag === '好友申请') add({ type: 'freq', text: v || '请求添加你为朋友' });
       else if (tag === '收款' || tag === '退回') add({ act: tag });
       else if (tag === '代付' && !a) add({ act: tag });
@@ -646,7 +649,7 @@ ${au('stkTa') ? `[表情] 表情含义(如:开心、哭、生气、抱抱、亲�
 [外卖] 商品名|价格|备注 (给对方点外卖,对方会收到订单卡片) / [购物] 商品名|价格|备注 (给对方网购下单)${S.shopAdult ? '(双方都是成年人时,可以是情趣内衣、成人用品等暧昧的礼物)' : ''}
 [代付] 商品名|价格 (请对方帮你付款) / 单独一行 [代付] 表示替对方付掉TA发来的代付请求
 [引用] 被引用的那句原话|你的回复 (针对对方某一句话回复时用,偶尔用即可)
-[收款](收下对方的转账) / [退回](退回对方的转账)${!c.group && au('callIn') ? '\n[来电] 接通后说的第一句话 (直接给对方打语音电话;[视频来电] 是打视频。只有按人设和剧情此刻真的会打电话时才用,平时很少用;一次回复最多一个,放在最后一行)' : ''}
+[收款](收下对方的转账) / [退回](退回对方的转账)${!c.group && au('callIn') ? '\n[来电] 接通后说的第一句话 (直接给对方打语音电话;[视频来电] 是打视频。只有按人设和剧情此刻真的会打电话时才用,平时很少用;一次回复最多一个,放在最后一行)' : ''}${trOn() ? `\n如果某条消息是用外语写的(不是${trLang()}),在这条消息同一行的末尾加 || 和${trLang()}翻译,例:[文字] Good night || 晚安。本来就是${trLang()}的消息不要加。` : ''}
 要求:像真人发微信,口语化、短句,一次回复 1~6 条;是否收款、代付、送东西都要符合人设和当下的关系;不要旁白、不要动作和心理描写、不要引号、不要解释,更不要续写小说正文;除消息外不输出任何内容。`;
       const dref = D;
       // 之前自动总结出来的摘要也带上, 聊久了不会忘记早先的事
@@ -1037,10 +1040,13 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     return n >= 4 && n / s.length >= 0.4;
   }
   const trOn = () => S.trOn !== false;
+  const trLang = () => String(S.trLang || '').trim() || '简体中文';
+  // 这条消息能不能翻译: AI 写的时候已经附了译文(不花 API); 或者开了"用 API 翻译"而且是外语
+  const trCan = (m) => trOn() && !!(m.tr || (S.trApi && isForeign(m.text)));
   const trCache = new Map(), trOpen = new Set(), trBusy = new Set();
   const TRFOOT = '<small><i>✓</i>由微信提供翻译支持</small>';
   async function trText(text) {
-    text = String(text).trim(); const lang = String(S.trLang || '').trim() || '简体中文', k = lang + '|' + text;
+    text = String(text).trim(); const lang = trLang(), k = lang + '|' + text;
     if (trCache.has(k)) return trCache.get(k);
     const out = String(await ai(`【翻译任务】现在不是角色扮演,也不是写小说。把用户给出的这条聊天消息翻译成${lang}:语气自然口语,保留原来的语气、称呼和 emoji。只输出译文本身,不要解释、不要引号、不要加任何前后缀。`, text, true) || '').replace(/<[^>]+>/g, '').replace(/^\s*(?:译文|翻译)\s*[:：]\s*/, '').replace(/^["“「]+|["”」]+$/g, '').trim();
     if (!out) throw new Error('翻译没有返回内容');
@@ -1559,7 +1565,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     else {
       b = `<div class="bb">${m.quote ? `<q>${esc(m.quote.who)}: ${esc(m.quote.text)}</q>` : ''}${esc(m.text)}</div>`;
       // 外语消息: 气泡右下角一个小小的蓝色"翻译"; 点开后译文在气泡下面(再点译文收起)
-      if (trOn() && m.id && (!m.type || m.type === 'text') && isForeign(m.text)) {
+      if (m.id && (!m.type || m.type === 'text') && trCan(m)) {
         const op = trOpen.has(m.id);
         b = `<div class="bw">${b}${op ? `<div class="trb" data-act="tr" data-id="${m.id}">${m.tr ? esc(m.tr) + TRFOOT : trBusy.has(m.id) ? '<span>翻译中…</span>' : '<span>翻译失败,点一下重试</span>'}</div>` : `<a class="trl" data-act="tr" data-id="${m.id}">翻译</a>`}</div>`;
       }
@@ -1742,7 +1748,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['css', 'square-pencil #ff9500', '自定义美化', '用自己的 CSS 改主屏、聊天界面、正文气泡的样子', `${tg('cssOn', '启用自定义美化')}<label>手机界面 CSS(主屏、微信、聊天、各个 App;只影响小手机)<textarea data-set="css" rows="8" spellcheck="false" placeholder="/* 例:把我的聊天气泡改成粉色 */&#10;.msg.me .bb { background: #ffc0cb; }">${esc(S.css || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="css">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><label>正文气泡 CSS(正文里穿插的气泡;选择器请以 #chat .mp- 开头,否则会影响到酒馆页面)<textarea data-set="cssInline" rows="5" spellcheck="false" placeholder="#chat .mp-b { border-radius: 18px; }">${esc(S.cssInline || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="cssInline">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><button data-act="csstpl" style="background:#007aff">下载模板(带各个页面的选择器说明)</button><button data-act="cssexp" style="background:#34c759">导出我现在的美化(可以分享给别人)</button><button class="danger" data-act="cssclr">清空自定义美化</button><p class="tip">改完点一下输入框外面就生效。美化把界面改坏、点不到设置时:点酒馆助手里的「手机位置重置」按钮,会暂时关闭自定义美化。别人分享的 CSS 请确认来源可信再用。</p>`],
       ['role', 'person-2-fill #af52de', '人设与多人卡', '补充人设、说话风格、多人卡角色名单', `<p class="tip">当前角色:${esc(charName())}</p><label>补充人设 / 说话风格(只对这个角色生效,所有手机功能都会带上)<textarea data-persona rows="4" placeholder="例:说话冷淡简短,从不用表情包;叫我&quot;喂&quot;;不会主动转账;生气时只回句号">${esc(personaExtra())}</textarea></label>${stGroup() ? `<p class="wm2" style="text-align:left;margin:10px 0 0">当前是酒馆群聊,成员自动读取:${esc(cast().join('、'))}。主聊天就是群聊,每个成员也有单独的联系人。</p>` : `<label>多人卡:这张卡里的角色名(用逗号分隔;填 2 个以上,主聊天会变成群聊,每个角色另有单独的联系人)<input data-cast value="${esc(cast().join(','))}" placeholder="例如:沈砚,周屿,林晚"></label>`}`],
       ['auto', 'hand-raised-fill #ff9f0a', '角色自主行为', 'TA 主动找我、来电、发表情包、加好友、偷看手机、写日记', `${tg('autoOn', '允许角色自主行为(总开关:关掉后,下面的不管开没开都不生效)')}<div${S.autoOn === false ? ' style="opacity:.4"' : ''}>${tg('idleOn', '很久没动静时,TA 偶尔主动发微信找我(小手机模式)')}${S.idleOn ? f('idleMin', '多少分钟没动静算"很久"(最少 5)', '30', 'n') : ''}${tg('callIn', 'TA 可以主动给我打电话(小手机模式;可接听或拒绝)')}${tg('stkTa', 'TA 可以发表情包(关掉后 TA 不再发表情包,我自己照常能发)')}${tg('freqOn', '剧情里的角色可以主动加我微信(发好友申请;被我拉黑的人也可能重新申请)')}${tg('peekMe', '允许 TA 偷看我的手机(备忘录、我发过的照片,剧情里 TA 有机会时能看到)')}${tg('diaryOn', '随机让 TA 写日记(偶尔自己写一篇备忘录)')}${tg('listenTalk', '一起听歌时 TA 会对每首歌说句话(每首调用一次 API)')}${tg('remTalk', '提醒事项到点时,TA 也来提醒我')}</div><p class="tip">天气 App 里的"每天主动关心天气"也归这个总开关管。</p>`],
-      ['chat', 'chat-bubble-2-fill #34c759', '聊天模式', '小手机模式 / 正文气泡模式、自动回复、聊天总结', `${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}${tg('trOn', '外语消息显示"翻译"(小手机里点气泡右下角的"翻译";正文气泡直接点一下气泡。每条翻译调用一次 API)')}${S.trOn !== false ? f('trLang', '翻译成什么语言', '留空 = 简体中文') : ''}${tg('autoSum', '智能总结聊天记录(每20条总结一次,5次后二次总结)')}`],
+      ['chat', 'chat-bubble-2-fill #34c759', '聊天模式', '小手机模式 / 正文气泡模式、自动回复、聊天总结', `${modeBox}${inlineOn() ? tg('inlineStrong', '每一楼都强调手机格式(旧行为;开了容易每层楼都出气泡)') : ''}${tg('trOn', '外语消息带翻译(AI 写外语消息时顺手附上译文,不额外调用 API。小手机里点气泡右下角的"翻译",正文气泡点一下气泡)')}${S.trOn !== false ? f('trLang', '翻译成什么语言', '留空 = 简体中文') + tg('trApi', '没有自带译文的外语消息(以前的消息、我自己发的)也能点"翻译"(每条调用一次 API)') : ''}${tg('autoSum', '智能总结聊天记录(每20条总结一次,5次后二次总结)')}`],
       ['noti', 'bell-fill #ff3b30', '通知与铃声', '提示音、震动、来电铃声', `${tg('sound', '新消息提示音')}${aud('tone', '消息提示音')}${tg('vib', '新消息和来电时震动(安卓手机浏览器;iPhone 不支持)')}<a class="upbtn" data-act="tonetest" data-k="vib">${ico('waveform')} 试一下震动</a><h4>来电</h4>${aud('ring', '来电铃声(响到接听或挂断)')}`],
       ['ai', 'wand-stars #5856d6', 'AI 接口', '默认跟随酒馆当前 API;也可以单独指定接口', `${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${tg('aiStream', '手机请求使用流式(接口只支持流式时开启;遇到 not valid JSON 报错会自动开启)')}<label>自定义提示词 / 破限词(可选;手机的每一次请求都会放在最前面。只想用酒馆预设里的破限,开上面的"使用酒馆预设"就行)<textarea data-set="jb" rows="4" placeholder="留空则不加">${esc(S.jb || '')}</textarea></label>${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">${ico('arrow-clockwise')} 拉取模型列表</a>`],
       ['soc', 'globe #32ade6', '社交平台', '朋友圈、小红书、微博、X、购物', `${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / 微博 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}<label>小红书的自定义提示词(留空用默认;写你想要的内容方向和风格,刷新小红书时生效)<textarea data-set="pXhs" rows="3" placeholder="例:多发校园八卦和探店,语气夸张,少用 emoji">${esc(S.pXhs || '')}</textarea></label><label>微博的自定义提示词(留空用默认)<textarea data-set="pWb" rows="3" placeholder="例:以娱乐圈八卦和超话为主,热搜多一些明星相关">${esc(S.pWb || '')}</textarea></label><label>X 的自定义提示词(留空用默认)<textarea data-set="pX" rows="3" placeholder="例:以游戏圈和同人圈的讨论为主">${esc(S.pX || '')}</textarea></label>${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}`],
@@ -2574,7 +2580,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
     if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
-    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn', 'trOn'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
+    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn', 'trOn', 'trApi'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
     const was = inlineOn();
@@ -2645,7 +2651,9 @@ ${groupHint()}
 
 X 上的内容用英文写,并在同一行后面加 || 和中文翻译:
 【X】night_owl:what a day || 真是漫长的一天
-
+${trOn() ? `微信和群聊里的消息如果是用外语写的(不是${trLang()}),也在同一行后面加 || 和${trLang()}翻译;本来就是${trLang()}的消息不要加:
+【微信】${egName()}:Good night || 晚安
+` : ''}
 ## 特殊消息格式
 微信的内容还可以写成:
 ${au('stkTa') ? '[表情]开心、' : ''}[语音]内容、[转账]金额、[红包]金额|祝福、[位置]地点、[图片]描述、[外卖]商品|价格|备注、[购物]商品|价格|备注(${egName()}按人设可能主动给${userName()}点外卖/买东西${S.shopAdult ? ',成年人之间也可以是情趣用品等暧昧礼物' : ''})、[代付]商品|价格(请对方代付)、[收款] / [退回](收下或退回对方的转账)
@@ -2841,7 +2849,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       : m.type === 'image' && D && D.iimg && D.iimg[imgKey(m.text)] ? `<div class="mp-pic"><img src="${esc(D.iimg[imgKey(m.text)])}" title="${esc(m.text)}"></div>`
       : m.type === 'image' ? `<div class="mp-img" data-k="${imgKey(m.text)}" data-me="${me ? 1 : ''}" data-n="${esc(name)}" title="点击展开/收起"><svg viewBox="0 0 48 48" width="40" height="40"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="28" rx="4"/><path d="M7 32l10-9 7 6 5-4 12 9"/><circle cx="31" cy="19" r="2.5"/></g></svg><span>${esc(m.text)}</span>${imgOn() ? '<em>点击生成图片</em>' : ''}</div>`
       : m.type === 'voice' ? `<div class="mp-b mp-vo" data-n="${esc(name)}" style="min-width:${60 + sec(m.text) * 4}px" title="点击转文字">${me ? `<i>${sec(m.text)}″</i> ${WAVE}` : `${WAVE} <i>${sec(m.text)}″</i>`}<div class="mp-vt">${esc(m.text)}</div></div>`
-      : `<div class="mp-b"${trOn() && m.type !== 'music' && isForeign(m.text) ? ` data-tr="${esc(m.text)}" title="点一下翻译" style="cursor:pointer"` : ''}>${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
+      : `<div class="mp-b"${m.type !== 'music' && trCan(m) ? ` data-tr="${esc(m.text)}" data-trv="${esc(m.tr || '')}" title="点一下翻译" style="cursor:pointer"` : ''}>${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
     return `<div class="mp-r${me ? ' mp-me' : ''}" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}>${avh}<div><em>${esc(aname(name))}</em>${b}</div></div><!--mp-->`;
   }
   /* 正文里保持一条消息一个独立气泡(谁发给谁只在小手机里分类, 正文不显示); 只清掉 <p> 里塞 <div> 时浏览器拆出来的空段落, 免得气泡之间空一大截 */
@@ -3213,7 +3221,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #43', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #44', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3232,7 +3240,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
         const box = doc.createElement('div'); box.className = 'mp-trb'; bb.insertAdjacentElement('afterend', box);
         const txt = bb.dataset.tr, k = imgKey(txt), show = (t) => { box.innerHTML = esc(t) + TRFOOT; };
         D.itr = D.itr || {};
-        if (D.itr[k]) show(D.itr[k]);
+        if (bb.dataset.trv) show(bb.dataset.trv);
+        else if (D.itr[k]) show(D.itr[k]);
         else {
           box.innerHTML = '<span>翻译中…</span>';
           trText(txt).then((t) => { if (D) { D.itr = D.itr || {}; D.itr[k] = t; const ks = Object.keys(D.itr); if (ks.length > 300) ks.slice(0, 80).forEach((x) => delete D.itr[x]); saveD(); } show(t); }).catch((er) => { box.remove(); toast(er.message || String(er)); });
@@ -3632,13 +3641,17 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'43' || 0;
+  const BUILD = +'44' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 44, date: '2026-12-15', items: [
+      '翻译不再额外调用 API:开着"外语消息带翻译"时,AI 写外语消息会顺手把译文附在后面(和 X 帖子一样),点"翻译"直接显示。不需要时把开关关掉,AI 就不写译文',
+      '以前的消息、自己发的外语消息没有自带译文;想翻这些,可以在 设置 → 聊天模式 里另外打开"用 API 翻译"(默认关)',
+    ] },
     { v: 43, date: '2026-12-15', items: [
       '以后更新不用刷新页面了:有新版本时会提示,到 设置 → 立即更新 点一下,小手机当场换成新版本(聊天和数据都在)。也可以随时点"检查更新"',
       '不会自己偷偷更新,什么时候换由你决定;正在生成回复时会让你等这条回完',
@@ -3778,7 +3791,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = 'e16e1fab6b';
+  const STAMP = '42d816c7a2';
   let dead = false, upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
@@ -3888,7 +3901,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 43) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 44) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

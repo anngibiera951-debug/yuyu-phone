@@ -42,7 +42,9 @@ ${groupHint()}
 
 X 上的内容用英文写,并在同一行后面加 || 和中文翻译:
 【X】night_owl:what a day || 真是漫长的一天
-
+${trOn() ? `微信和群聊里的消息如果是用外语写的(不是${trLang()}),也在同一行后面加 || 和${trLang()}翻译;本来就是${trLang()}的消息不要加:
+【微信】${egName()}:Good night || 晚安
+` : ''}
 ## 特殊消息格式
 微信的内容还可以写成:
 ${au('stkTa') ? '[表情]开心、' : ''}[语音]内容、[转账]金额、[红包]金额|祝福、[位置]地点、[图片]描述、[外卖]商品|价格|备注、[购物]商品|价格|备注(${egName()}按人设可能主动给${userName()}点外卖/买东西${S.shopAdult ? ',成年人之间也可以是情趣用品等暧昧礼物' : ''})、[代付]商品|价格(请对方代付)、[收款] / [退回](收下或退回对方的转账)
@@ -238,7 +240,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       : m.type === 'image' && D && D.iimg && D.iimg[imgKey(m.text)] ? `<div class="mp-pic"><img src="${esc(D.iimg[imgKey(m.text)])}" title="${esc(m.text)}"></div>`
       : m.type === 'image' ? `<div class="mp-img" data-k="${imgKey(m.text)}" data-me="${me ? 1 : ''}" data-n="${esc(name)}" title="点击展开/收起"><svg viewBox="0 0 48 48" width="40" height="40"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="28" rx="4"/><path d="M7 32l10-9 7 6 5-4 12 9"/><circle cx="31" cy="19" r="2.5"/></g></svg><span>${esc(m.text)}</span>${imgOn() ? '<em>点击生成图片</em>' : ''}</div>`
       : m.type === 'voice' ? `<div class="mp-b mp-vo" data-n="${esc(name)}" style="min-width:${60 + sec(m.text) * 4}px" title="点击转文字">${me ? `<i>${sec(m.text)}″</i> ${WAVE}` : `${WAVE} <i>${sec(m.text)}″</i>`}<div class="mp-vt">${esc(m.text)}</div></div>`
-      : `<div class="mp-b"${trOn() && m.type !== 'music' && isForeign(m.text) ? ` data-tr="${esc(m.text)}" title="点一下翻译" style="cursor:pointer"` : ''}>${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
+      : `<div class="mp-b"${m.type !== 'music' && trCan(m) ? ` data-tr="${esc(m.text)}" data-trv="${esc(m.tr || '')}" title="点一下翻译" style="cursor:pointer"` : ''}>${m.quote ? `<q>${esc(m.quote.text)}</q>` : ''}${m.type === 'music' ? '🎵 ' : ''}${esc(m.type === 'music' ? m.name + ' ' + (m.artist || '') : m.text)}</div>`;
     return `<div class="mp-r${me ? ' mp-me' : ''}" data-app="wx" data-n="${esc(name)}" data-to="${esc(to || '')}" ${vis}>${avh}<div><em>${esc(aname(name))}</em>${b}</div></div><!--mp-->`;
   }
   /* 正文里保持一条消息一个独立气泡(谁发给谁只在小手机里分类, 正文不显示); 只清掉 <p> 里塞 <div> 时浏览器拆出来的空段落, 免得气泡之间空一大截 */
@@ -629,7 +631,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
         const box = doc.createElement('div'); box.className = 'mp-trb'; bb.insertAdjacentElement('afterend', box);
         const txt = bb.dataset.tr, k = imgKey(txt), show = (t) => { box.innerHTML = esc(t) + TRFOOT; };
         D.itr = D.itr || {};
-        if (D.itr[k]) show(D.itr[k]);
+        if (bb.dataset.trv) show(bb.dataset.trv);
+        else if (D.itr[k]) show(D.itr[k]);
         else {
           box.innerHTML = '<span>翻译中…</span>';
           trText(txt).then((t) => { if (D) { D.itr = D.itr || {}; D.itr[k] = t; const ks = Object.keys(D.itr); if (ks.length > 300) ks.slice(0, 80).forEach((x) => delete D.itr[x]); saveD(); } show(t); }).catch((er) => { box.remove(); toast(er.message || String(er)); });

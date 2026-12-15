@@ -29,27 +29,43 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
   try {
     await sleep(5000);
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
-    const D = () => vars.myphone; let calls = 0;
-    gen = (t) => { if (/翻译任务/.test(t)) { calls++; return '译文:检查新镇溪沿岸的两个泵站。'; } return '[文字] ok'; };
-    const f1 = addFloor(['【微信】阿哲:Check the two abandoned pumping stations along Newtown Creek.', '【微信】阿哲:到家了吗', '【微信】小鱼:Happy birthday!']); await sleep(6000);
+    const set = (k, v) => { const e = q('[data-set="' + k + '"]'); if (!e) return log('NO FIELD ' + k); if (e.type === 'checkbox') { e.checked = v; } else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    const D = () => vars.myphone, P = () => String(inj.myphone_inline || ''); let calls = 0, lastSys = '';
+    gen = (t) => { if (/翻译任务/.test(t)) { calls++; return '译文:生日快乐!'; } lastSys = t; return '[文字] See you tomorrow || 明天见\n[文字] 好的'; };
+    log('PROMPT on=' + /Good night \|\| 晚安/.test(P()));
+    const f1 = addFloor(['【微信】阿哲:Check the two pumping stations. || 去查一下那两座泵站。', '【微信】阿哲:到家了吗', '【微信】阿哲:No translation here at all.', '【群聊】周芸→项目群(周芸、阿哲、小鱼):Welcome aboard || 欢迎加入']); await sleep(6000);
     const bs = [...f1.querySelectorAll('.mp-b')];
+    log('INLINE text=' + bs.map((b) => b.textContent).join(' / '));
     log('INLINE marks=' + bs.map((b) => (b.dataset.tr ? 1 : 0)).join(''));
-    bs[0].click(); await sleep(3000);
+    bs[0].click(); await sleep(300);
     const box = f1.querySelector('.mp-trb');
-    log('INLINE box=' + !!box + ' text=' + (box ? box.textContent : '-') + ' calls=' + calls + ' saved=' + Object.keys(D().itr || {}).length);
+    log('INLINE box=' + (box ? box.textContent : '-') + ' calls=' + calls);
     box && box.click(); await sleep(200); log('INLINE closed=' + !f1.querySelector('.mp-trb'));
-    bs[0].click(); await sleep(500); log('INLINE reopen=' + !!f1.querySelector('.mp-trb') + ' calls=' + calls);
-    bs[1].click(); await sleep(500); log('INLINE zh boxes=' + f1.querySelectorAll('.mp-trb').length);
+    bs[3].click(); await sleep(300); log('GROUP box=' + ((f1.querySelector('.mp-gc .mp-trb') || {}).textContent || '-'));
+    const mm = D().chats.main || [];
+    log('STORED ' + mm.map((m) => m.text + (m.tr ? ' {' + m.tr + '}' : '')).join(' | '));
     // 小手机
     click('.ic[data-app=wx]'); await sleep(100); click('[data-act=chat][data-cid=main]'); await sleep(200);
-    log('PHONE links=' + qa('.trl').length + ' msgs=' + qa('.msg').length);
-    click('.trl'); await sleep(3000);
-    log('PHONE box=' + (q('.trb') ? q('.trb').textContent : '-') + ' links=' + qa('.trl').length + ' calls=' + calls + ' saved=' + (D().chats.main || []).filter((m) => m.tr).length);
-    click('.trb'); await sleep(200); log('PHONE closed=' + !q('.trb') + ' links=' + qa('.trl').length);
-    // 关掉开关
-    click('[data-act=back]'); click('[data-act=back]'); await sleep(100);
-    const st = JSON.parse(localStorage.getItem('myphone_settings_v1') || '{}');
-    log('DEFAULT trOn=' + st.trOn);
+    log('PHONE links=' + qa('.trl').length);
+    click('.trl'); await sleep(300);
+    log('PHONE box=' + (q('.trb') ? q('.trb').textContent : '-') + ' calls=' + calls);
+    click('.trb'); await sleep(200);
+    // 小手机模式的回复也带译文
+    q('#ci').value = 'ok'; click('[data-act=send]'); await sleep(9000);
+    const last2 = (D().chats.main || []).slice(-2);
+    log('REPLY ' + last2.map((m) => m.text + (m.tr ? ' {' + m.tr + '}' : '')).join(' | ') + ' sysHasRule=' + /\[文字\] Good night \|\| 晚安/.test(lastSys));
+    // 用 API 翻译(默认关): 打开后没有译文的外语消息也能翻
+    click('[data-act=back]'); click('[data-act=back]'); await sleep(100); click('[data-act=home]'); await sleep(100);
+    click('.ic[data-app=set]'); await sleep(100); click('[data-act=setsec][data-s=chat]'); await sleep(100);
+    log('SET trApi=' + (q('[data-set=trApi]') || {}).checked);
+    set('trApi', true); await sleep(1200);
+    const f2 = addFloor(['【微信】阿哲:Happy birthday to you my friend.']); await sleep(6000);
+    const b2 = f2.querySelector('.mp-b'); log('API mark=' + !!(b2 && b2.dataset.tr)); b2.click(); await sleep(3000);
+    log('API box=' + ((f2.querySelector('.mp-trb') || {}).textContent || '-') + ' calls=' + calls);
+    set('trOn', false); await sleep(1200);
+    log('OFF prompt=' + /Good night \|\| 晚安/.test(P()));
+    const f3 = addFloor(['【微信】阿哲:Still here || 还在']); await sleep(6000);
+    const b3 = f3.querySelector('.mp-b'); log('OFF text=' + b3.textContent + ' mark=' + !!b3.dataset.tr);
   } catch (e) { log('TEST ERR ' + (e.stack || e)); }
   log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
 })();
