@@ -46,6 +46,12 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     // 重 roll: 第一通电话那一楼改掉 → 通话记录跟着消失
     const k = sys().length; chat[0 + [...document.querySelectorAll('#chat .mes')].indexOf(f1)].mes = '他没有打电话。'; f1.querySelector('.mes_text').innerHTML = '<p>他没有打电话。</p>'; fire('message_edited', [...document.querySelectorAll('#chat .mes')].indexOf(f1)); await sleep(6000);
     log('REROLL sys ' + k + '→' + sys().length);
+    // 通话气泡朗读: MiniMax
+    { const tts = []; window.fetch = (u, o) => { if (/t2a_v2/.test(String(u))) { const b = JSON.parse(o.body); tts.push(b.voice_setting.voice_id + ':' + b.text); return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: { audio: '00ff' } }) }); } return Promise.reject(new TypeError('blocked')); };
+      const click = (s) => { const e = q(s); if (e) e.click(); return !!e; }, set = (k, v) => { const e = q('[data-set="' + k + '"]'); if (!e) return log('NO FIELD ' + k); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+      click('.ic[data-app=set]'); await sleep(100); click('[data-act=setsec][data-s=ai]'); await sleep(100); set('ttsOn', true); await sleep(100); set('ttsKey', 'k'); set('ttsVoice', 'ta-voice'); set('ttsUserVoice', 'my-voice'); await sleep(300);
+      const ft = addFloor(['【通话】阿哲:晚安 (轻声)', '【通话】小鱼:你也是']); await sleep(5000); const bb = ft.querySelectorAll('.mp-cb'); bb[0].click(); await sleep(1500); bb[1].click(); await sleep(1500);
+      log('TTS call=' + JSON.stringify(tts)); }
     // 通话跨楼: 后面的楼不重复记
     const k2 = sys().length; addFloor(['【通话】阿哲→小鱼:[语音通话]', '【通话】阿哲:在吗']); await sleep(5000); addFloor(['【通话】小鱼:在']); await sleep(5000); addFloor(['【通话】阿哲:那我挂了', '【通话】阿哲:[挂断]']); await sleep(5000);
     log('MULTI records +' + (sys().length - k2));

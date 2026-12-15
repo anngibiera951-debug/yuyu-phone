@@ -88,9 +88,9 @@
       if (m) { tag = m[1]; v = m[2].trim(); }
       else v = s.replace(nameRe, '');
       v = v.replace(/^["“「]+|["”」]+$/g, '');
-      // 外语消息后面自带的译文: "原文 || 译文"(和 X 的写法一样), 拆出来放进 tr
+      // 外语消息后面自带的译文: "原文 || 译文"(和 X 的写法一样), 拆出来放进 tr。原文不是外语的不拆(中文消息里正好写了 || 的, 后半句不能吞掉)
       let tr = '';
-      if (tag === '文字' || tag === '语音' || tag === '引用') { const k = v.split(/\s*(?:\|\||｜｜)\s*/); if (k.length > 1 && k[0].trim()) { v = k[0].trim(); tr = k.slice(1).join(' ').trim(); } }
+      if (tag === '文字' || tag === '语音' || tag === '引用') { const k = v.split(/\s*(?:\|\||｜｜)\s*/); if (k.length > 1 && k[0].trim() && (isForeign(k[0]) || String(S.trLang || '').trim())) { v = k[0].trim(); tr = k.slice(1).join(' ').trim(); } }
       const [a, b, c3] = v.split(/[|｜]/).map((x) => (x || '').trim());
       const add = (x) => { x._t = m ? 1 : 0; if (tr && (x.type === 'text' || x.type === 'voice')) x.tr = tr; out.push(x); };
       if (tag === '好友申请') add({ type: 'freq', text: v || '请求添加你为朋友' });

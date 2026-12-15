@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:46 yuyu-stamp:c82394d79d (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:46 yuyu-stamp:207ac21d24 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -597,9 +597,9 @@
       if (m) { tag = m[1]; v = m[2].trim(); }
       else v = s.replace(nameRe, '');
       v = v.replace(/^["“「]+|["”」]+$/g, '');
-      // 外语消息后面自带的译文: "原文 || 译文"(和 X 的写法一样), 拆出来放进 tr
+      // 外语消息后面自带的译文: "原文 || 译文"(和 X 的写法一样), 拆出来放进 tr。原文不是外语的不拆(中文消息里正好写了 || 的, 后半句不能吞掉)
       let tr = '';
-      if (tag === '文字' || tag === '语音' || tag === '引用') { const k = v.split(/\s*(?:\|\||｜｜)\s*/); if (k.length > 1 && k[0].trim()) { v = k[0].trim(); tr = k.slice(1).join(' ').trim(); } }
+      if (tag === '文字' || tag === '语音' || tag === '引用') { const k = v.split(/\s*(?:\|\||｜｜)\s*/); if (k.length > 1 && k[0].trim() && (isForeign(k[0]) || String(S.trLang || '').trim())) { v = k[0].trim(); tr = k.slice(1).join(' ').trim(); } }
       const [a, b, c3] = v.split(/[|｜]/).map((x) => (x || '').trim());
       const add = (x) => { x._t = m ? 1 : 0; if (tr && (x.type === 'text' || x.type === 'voice')) x.tr = tr; out.push(x); };
       if (tag === '好友申请') add({ type: 'freq', text: v || '请求添加你为朋友' });
@@ -2822,9 +2822,9 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const others = names.filter((n) => !isMe(n)), has = (k) => ps.some((p) => p.call.k === k);
     const says = ps.filter((p) => p.text && p.call.k !== 'miss' && p.call.k !== 'rej');
     return { video: ps.some((p) => p.call.video), dur: (ps.find((p) => p.call.dur) || { call: {} }).call.dur || '', st: says.length ? (has('end') ? 'end' : 'on') : has('rej') ? 'rej' : has('miss') ? 'miss' : has('end') ? 'end' : 'in',
-      peer: others[0] || '', names: others.slice(0, 2), mine: names.some(isMe) || others.length < 2, from: ps[0].name, log: says.map((p) => p.name + ': ' + p.text.split(/\s*(?:\|\||｜｜)\s*/)[0]).join(' / ').slice(0, 800), n: says.length };
+      peer: others[0] || '', mine: names.some(isMe) || others.length < 2, from: ps[0].name, log: says.map((p) => p.name + ': ' + p.text.split(/\s*(?:\|\||｜｜)\s*/)[0]).join(' / ').slice(0, 800) };
   }
-  const callLabel = (c, short) => { const k = c.video ? '视频通话' : '语音通话'; return c.st === 'miss' ? (short ? '未接听' : '未接来电') : c.st === 'rej' ? (short ? '已拒绝' : '已拒绝来电') : c.st === 'in' ? `邀请你${k}` : short ? (c.dur || (c.st === 'end' ? '通话结束' : '通话中')) : k + (c.dur ? ' ' + c.dur : ''); };
+  const callLabel = (c) => (c.st === 'miss' ? '未接来电' : c.st === 'rej' ? '已拒绝来电' : (c.video ? '视频通话' : '语音通话') + (c.dur ? ' ' + c.dur : ''));
   /* 正文里的通话: 每一行各自显示, 穿插在正文叙述中间。
      说的话 = "通话条"(语音条的样子, 带一个小电话标记, 文字直接显示; 开着语音时点一下朗读);
      打过来 / 挂断 / 未接 / 拒接 = 居中的一行小字 */
@@ -3890,7 +3890,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = 'c82394d79d';
+  const STAMP = '207ac21d24';
   let dead = false, upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));

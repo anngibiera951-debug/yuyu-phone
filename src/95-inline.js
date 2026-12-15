@@ -187,9 +187,9 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     const others = names.filter((n) => !isMe(n)), has = (k) => ps.some((p) => p.call.k === k);
     const says = ps.filter((p) => p.text && p.call.k !== 'miss' && p.call.k !== 'rej');
     return { video: ps.some((p) => p.call.video), dur: (ps.find((p) => p.call.dur) || { call: {} }).call.dur || '', st: says.length ? (has('end') ? 'end' : 'on') : has('rej') ? 'rej' : has('miss') ? 'miss' : has('end') ? 'end' : 'in',
-      peer: others[0] || '', names: others.slice(0, 2), mine: names.some(isMe) || others.length < 2, from: ps[0].name, log: says.map((p) => p.name + ': ' + p.text.split(/\s*(?:\|\||｜｜)\s*/)[0]).join(' / ').slice(0, 800), n: says.length };
+      peer: others[0] || '', mine: names.some(isMe) || others.length < 2, from: ps[0].name, log: says.map((p) => p.name + ': ' + p.text.split(/\s*(?:\|\||｜｜)\s*/)[0]).join(' / ').slice(0, 800) };
   }
-  const callLabel = (c, short) => { const k = c.video ? '视频通话' : '语音通话'; return c.st === 'miss' ? (short ? '未接听' : '未接来电') : c.st === 'rej' ? (short ? '已拒绝' : '已拒绝来电') : c.st === 'in' ? `邀请你${k}` : short ? (c.dur || (c.st === 'end' ? '通话结束' : '通话中')) : k + (c.dur ? ' ' + c.dur : ''); };
+  const callLabel = (c) => (c.st === 'miss' ? '未接来电' : c.st === 'rej' ? '已拒绝来电' : (c.video ? '视频通话' : '语音通话') + (c.dur ? ' ' + c.dur : ''));
   /* 正文里的通话: 每一行各自显示, 穿插在正文叙述中间。
      说的话 = "通话条"(语音条的样子, 带一个小电话标记, 文字直接显示; 开着语音时点一下朗读);
      打过来 / 挂断 / 未接 / 拒接 = 居中的一行小字 */
