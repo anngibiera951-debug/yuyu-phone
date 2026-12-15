@@ -1,0 +1,55 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c46', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s);
+    const D = () => vars.myphone, P = () => String(inj.myphone_inline || '');
+    const sys = () => (D().chats.main || []).filter((m) => m.from === 'sys').map((m) => m.text + (m.log ? ' {' + m.log + '}' : ''));
+    const card = (f) => { const c = f.querySelector('.mp-cc'); return c ? 'head=' + c.querySelector('.mp-cch b').textContent + '|' + c.querySelector('.mp-cch span').textContent + ' bars=' + c.querySelectorAll('.mp-vo').length + ' me=' + c.querySelectorAll('.mp-me').length : 'NO CARD'; };
+    log('CONTACTS0 ' + D().contacts.map((c) => c.name || c.id).join(','));
+    log('PROMPT call=' + /【通话】.*\[语音通话\]/.test(P()));
+    const n0 = (D().chats.main || []).length;
+    const f1 = addFloor(['他拨了过去。', '【通话】阿哲→小鱼:[语音通话]', '【通话】阿哲:喂,到家了吗', '【通话】小鱼:刚到', '【通话】阿哲:[挂断]', '他放下手机。']); await sleep(6000);
+    log('C1 cards=' + f1.querySelectorAll('.mp-cc').length + ' ' + card(f1) + ' raw=' + /通话】|挂断/.test(f1.textContent));
+    log('C1 phone new=' + ((D().chats.main || []).length - n0) + ' sys=' + JSON.stringify(sys()) + ' callPage=' + !!q('.app.call'));
+    const bar = f1.querySelector('.mp-vo'); bar.click(); await sleep(200); log('C1 open=' + bar.classList.contains('mp-open') + ' text=' + bar.querySelector('.mp-vt').textContent);
+    const forms = [['【语音通话】阿哲:在忙吗', '【语音通话】小鱼:不忙'], ['【视频通话】阿哲:看得到我吗'], ['【电话】阿哲:明天见'], ['【微信】阿哲:[打电话]在干嘛呢'], ['【微信】阿哲:[视频来电]'], ['【微信】阿哲:[来电]'], ['【通话】阿哲→小鱼:[语音通话]', '【通话】小鱼:[未接]'], ['【通话】阿哲→小鱼:[拒接]'], ['【通话】阿哲→小鱼:语音通话 03:12', '【通话】阿哲:Good night || 晚安']];
+    for (const l of forms) { const f = addFloor(l); await sleep(5000); log('F ' + l[0].slice(0, 16) + ' → ' + card(f)); }
+    log('SYS ' + JSON.stringify(sys().slice(1)));
+    const last = document.getElementById('chat').lastElementChild.querySelector('.mp-vt'); log('TR vt=' + last.textContent + ' speakText=' + last.dataset.t);
+    // 重 roll: 第一通电话那一楼改掉 → 通话记录跟着消失
+    const k = sys().length; chat[0 + [...document.querySelectorAll('#chat .mes')].indexOf(f1)].mes = '他没有打电话。'; f1.querySelector('.mes_text').innerHTML = '<p>他没有打电话。</p>'; fire('message_edited', [...document.querySelectorAll('#chat .mes')].indexOf(f1)); await sleep(6000);
+    log('REROLL sys ' + k + '→' + sys().length);
+    // 不影响别的: 普通微信、群聊、char 和别人的电话
+    const f2 = addFloor(['【微信】阿哲:到了说一声', '【群聊】周芸→项目群(周芸、阿哲、小鱼):开会', '【通话】阿哲→王总:[语音通话]', '【通话】王总:喂']); await sleep(6000);
+    log('MIX rows=' + f2.querySelectorAll(':scope .mes_text > .mp-r').length + ' grp=' + f2.querySelectorAll('.mp-gc').length + ' call=' + card(f2) + ' head2=' + f2.querySelector('.mp-cch span').textContent + ' contacts=' + D().contacts.map((c) => c.name || c.id).join(',') + ' last=' + (D().chats.main || []).slice(-1)[0].text);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>
