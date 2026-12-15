@@ -31,14 +31,14 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s);
     const D = () => vars.myphone, P = () => String(inj.myphone_inline || '');
     const sys = () => (D().chats.main || []).filter((m) => m.from === 'sys').map((m) => m.text + (m.log ? ' {' + m.log + '}' : ''));
-    const card = (f) => { const c = f.querySelector('.mp-cc'); return c ? 'head=' + c.querySelector('.mp-cch b').textContent + '|' + c.querySelector('.mp-cch span').textContent + ' bars=' + c.querySelectorAll('.mp-vo').length + ' me=' + c.querySelectorAll('.mp-me').length : 'NO CARD'; };
+    const card = (f) => 'bars=' + f.querySelectorAll('.mp-cb').length + ' me=' + f.querySelectorAll('.mp-me .mp-cb').length + ' notes=' + [...f.querySelectorAll('.mp-cs span')].map((e) => e.textContent).join('/') + ' cards=' + f.querySelectorAll('.mp-cc').length;
     log('CONTACTS0 ' + D().contacts.map((c) => c.name || c.id).join(','));
     log('PROMPT call=' + /【通话】.*\[语音通话\]/.test(P()));
     const n0 = (D().chats.main || []).length;
-    const f1 = addFloor(['他拨了过去。', '【通话】阿哲→小鱼:[语音通话]', '【通话】阿哲:喂,到家了吗', '【通话】小鱼:刚到', '【通话】阿哲:[挂断]', '他放下手机。']); await sleep(6000);
-    log('C1 cards=' + f1.querySelectorAll('.mp-cc').length + ' ' + card(f1) + ' raw=' + /通话】|挂断/.test(f1.textContent));
+    const f1 = addFloor(['他拨了过去。', '【通话】阿哲→小鱼:[语音通话]', '【通话】阿哲:喂,到家了吗', '窗外在下雨。', '【通话】小鱼:刚到', '他笑了一声。', '【通话】阿哲:[挂断]', '他放下手机。']); await sleep(6000);
+    log('C1 order=' + [...f1.querySelector('.mes_text').children].map((e) => (e.classList.contains('mp-cs') ? 'N' : e.querySelector('.mp-cb') ? 'B' : 'p')).join('') + ' ' + card(f1) + ' raw=' + /通话】|挂断/.test(f1.textContent));
     log('C1 phone new=' + ((D().chats.main || []).length - n0) + ' sys=' + JSON.stringify(sys()) + ' callPage=' + !!q('.app.call'));
-    const bar = f1.querySelector('.mp-vo'); bar.click(); await sleep(200); log('C1 open=' + bar.classList.contains('mp-open') + ' text=' + bar.querySelector('.mp-vt').textContent);
+    const bar = f1.querySelector('.mp-vo'); bar.click(); await sleep(200); log('C1 stillOpen=' + bar.classList.contains('mp-open') + ' text=' + bar.querySelector('.mp-vt').textContent);
     const forms = [['【语音通话】阿哲:在忙吗', '【语音通话】小鱼:不忙'], ['【视频通话】阿哲:看得到我吗'], ['【电话】阿哲:明天见'], ['【微信】阿哲:[打电话]在干嘛呢'], ['【微信】阿哲:[视频来电]'], ['【微信】阿哲:[来电]'], ['【通话】阿哲→小鱼:[语音通话]', '【通话】小鱼:[未接]'], ['【通话】阿哲→小鱼:[拒接]'], ['【通话】阿哲→小鱼:语音通话 03:12', '【通话】阿哲:Good night || 晚安']];
     for (const l of forms) { const f = addFloor(l); await sleep(5000); log('F ' + l[0].slice(0, 16) + ' → ' + card(f)); }
     log('SYS ' + JSON.stringify(sys().slice(1)));
@@ -46,9 +46,12 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     // 重 roll: 第一通电话那一楼改掉 → 通话记录跟着消失
     const k = sys().length; chat[0 + [...document.querySelectorAll('#chat .mes')].indexOf(f1)].mes = '他没有打电话。'; f1.querySelector('.mes_text').innerHTML = '<p>他没有打电话。</p>'; fire('message_edited', [...document.querySelectorAll('#chat .mes')].indexOf(f1)); await sleep(6000);
     log('REROLL sys ' + k + '→' + sys().length);
+    // 通话跨楼: 后面的楼不重复记
+    const k2 = sys().length; addFloor(['【通话】阿哲→小鱼:[语音通话]', '【通话】阿哲:在吗']); await sleep(5000); addFloor(['【通话】小鱼:在']); await sleep(5000); addFloor(['【通话】阿哲:那我挂了', '【通话】阿哲:[挂断]']); await sleep(5000);
+    log('MULTI records +' + (sys().length - k2));
     // 不影响别的: 普通微信、群聊、char 和别人的电话
     const f2 = addFloor(['【微信】阿哲:到了说一声', '【群聊】周芸→项目群(周芸、阿哲、小鱼):开会', '【通话】阿哲→王总:[语音通话]', '【通话】王总:喂']); await sleep(6000);
-    log('MIX rows=' + f2.querySelectorAll(':scope .mes_text > .mp-r').length + ' grp=' + f2.querySelectorAll('.mp-gc').length + ' call=' + card(f2) + ' head2=' + f2.querySelector('.mp-cch span').textContent + ' contacts=' + D().contacts.map((c) => c.name || c.id).join(',') + ' last=' + (D().chats.main || []).slice(-1)[0].text);
+    log('MIX rows=' + f2.querySelectorAll(':scope .mes_text > .mp-r').length + ' grp=' + f2.querySelectorAll('.mp-gc').length + ' call=' + card(f2) + ' contacts=' + D().contacts.map((c) => c.name || c.id).join(',') + ' last=' + (D().chats.main || []).slice(-1)[0].text);
   } catch (e) { log('TEST ERR ' + (e.stack || e)); }
   log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
 })();
