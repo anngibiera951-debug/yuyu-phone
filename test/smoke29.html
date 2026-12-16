@@ -34,14 +34,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     log('CARDS floor2 ' + JSON.stringify(cards(2)) + ' old=' + !!document.querySelectorAll('.mes')[2].querySelector('.mp-old'));
     log('TEXT kept=' + /他又切到另一个软件/.test(document.querySelectorAll('.mes_text')[1].textContent) + ' reply=' + /回复/.test(document.querySelectorAll('.mes')[1].querySelector('.mp-cms').textContent));
     // 自定义时间
-    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=time]'); await sleep(60);
+    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=role]'); await sleep(60);
     log('CLOCK page real=' + q('.mseg a.on').textContent + ' input=' + !!q('#clkv'));
     click('[data-act=clkcus]'); await sleep(60);
     q('#clkv').value = '2019-02-14T08:05'; click('[data-act=clkset]'); await sleep(700);
     log('CLOCK set: status=' + q('.clock').textContent + ' saved=' + JSON.stringify(Object.keys(vars.myphone.clk || {})) + ' inject=' + /2019年2月14日 星期四 8:05/.test(inj.myphone_sync || ''));
     await home();
     log('CLOCK home=' + q('.wd').textContent.replace(/\s+/g, ' ').slice(0, 24) + ' calIcon=' + q('[data-app=cal] b').textContent);
-    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=time]'); await sleep(60);
+    click('.ic[data-app=set]'); await sleep(60); click('[data-act=setsec][data-s=role]'); await sleep(60);
     q('#clkfz').checked = true; q('#clkv').value = '2031-07-01T23:30'; click('[data-act=clkset]'); await sleep(500);
     log('CLOCK frozen: status=' + q('.clock').textContent + ' fix=' + (vars.myphone.clk.fix != null));
     click('[data-act=clkreal]'); await sleep(500);

@@ -40,7 +40,7 @@
           S.aiStream = true; saveS(); console.info('[小手机] 接口只返回流式数据, 已自动改用流式请求');
         }
       }
-      if (D !== d0) throw CANCEL;   // 等回复的时候切了聊天/清空了数据: 结果作废, 不要写进新聊天
+      if (D !== d0 || dead) throw CANCEL;   // 等回复的时候切了聊天/清空了数据: 结果作废, 不要写进新聊天
       r = typeof r === 'string' ? r : (r && r.content) || '';
       return r.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/^[\s\S]*<\/think(?:ing)?>/i, '').trim();
     } finally { clearTimeout(guard); release(); }

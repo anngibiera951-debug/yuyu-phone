@@ -229,6 +229,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     return r.path || keepImg(r.dataUrl);
   }
   async function genImage(prompt) {
+    if (dead) throw CANCEL;
     if (S.imgProv === 'bbi') return genBbi(prompt);
     if (S.imgProv === 'nai') return genNai(prompt);
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');

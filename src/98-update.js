@@ -2,7 +2,7 @@
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
   const STAMP = '__STAMP__';
-  let dead = false, upd = null, upBusy = false;
+  let upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
   const upOk = (t) => typeof t === 'string' && t.length > 50000 && t.includes('myphone-host');

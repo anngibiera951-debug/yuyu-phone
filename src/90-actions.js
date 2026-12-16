@@ -77,12 +77,14 @@
   }
   // 一条消息的纯文字内容(不带发言人、不带它自己引用的那一层)
   const msgText = (m, c) => line(Object.assign({}, m, { quote: null }), c).replace(/^[^:]*: /, '');
+  // 截断到 n 个字符, 不把 emoji 切成半个(半个字符会让个别接口报 failed to read request body)
+  const clip = (s, n) => { const a = Array.from(String(s || '')); let r = a.slice(0, n).join(''); while (r && !r.isWellFormed()) r = r.slice(0, -1); return r; };
   // 长按(或右键)一条消息: 引用 / 复制 / 撤回 / 删除
   function msgMenu(mid) {
     const o = top(); if (o.p !== 'chat') return;
     const m = chatOf(o.cid).find((x) => x.id === mid); if (!m) return;
     const plain = m.type !== 'transfer' && m.type !== 'order';
-    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(msgText(m, contact(o.cid)).slice(0, 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
+    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
     render();
   }
   // 拍一拍: 双击对方头像。只留一行提示, 不调用 API
@@ -252,7 +254,7 @@
     od: (d) => { const cid = top().cid, m = cid && chatOf(cid).find((x) => x.id === d.id); if (!m || m.from === 'me' || m.kind !== 'ask' || m.status !== 'pending') return; sheet = `<h3>帮 ${esc(cname(contact(cid)))} 付款 ¥${money(m.price)}<br><small style="font-weight:400;color:#888">${esc(m.name)}</small></h3><div><a data-act="odno" data-id="${m.id}">拒绝</a><a class="ok" data-act="odpay" data-id="${m.id}">付款</a></div>`; render(); },
     odpay: (d) => { sheet = null; settleOd(top().cid, d.id, true); render(); },
     odno: (d) => { sheet = null; settleOd(top().cid, d.id, false); render(); },
-    mq: (d) => { const o = top(), c = contact(o.cid), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; if (m) o.quote = { who: m.from === 'me' ? userName() : m.who || cname(c), text: msgText(m, c).slice(0, 40) }; render(); const e = view.querySelector('#ci'); if (e) e.focus(); },
+    mq: (d) => { const o = top(), c = contact(o.cid), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; if (m) o.quote = { who: m.from === 'me' ? userName() : m.who || cname(c), text: clip(msgText(m, c), 40) }; render(); const e = view.querySelector('#ci'); if (e) e.focus(); },
     mcopy: (d) => { const o = top(), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; render(); if (!m) return; try { win.navigator.clipboard.writeText(msgText(m, contact(o.cid))).then(() => toast('已复制'), () => toast('复制失败,浏览器不允许')); } catch (e) { toast('复制失败,浏览器不允许'); } },
     qx: () => { top().quote = null; render(); },
     mrecall: (d) => {

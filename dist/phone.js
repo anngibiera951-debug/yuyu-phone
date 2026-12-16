@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:46 yuyu-stamp:207ac21d24 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:47 yuyu-stamp:9e7ae7f010 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -7,6 +7,7 @@
   const win = window.parent && window.parent !== window ? window.parent : window;
   const doc = win.document;
   const HOST_ID = 'myphone-host';
+  let dead = false;   // 被一键更新换下来的旧实例: 之后它的回复 / 保存 / 生图结果一律作废
   const WM = String.fromCharCode(0x9c7c, 0x9c7c, 0x5c0f, 0x624b, 0x673a);
   // 给玩家看的版本号: build 33 = V1.0, 之后每次发布小数位加 1, 满 9 进一位(build 43 = V2.0)。build 号本身(yuyu-build:N)照旧每次加 1, 加载器靠它判断新旧
   const ver = (b) => { const k = Math.max(0, (+b || 0) - 23); return Math.floor(k / 10) + '.' + (k % 10); };
@@ -130,6 +131,7 @@
   // 本机存储满了(多半是没传上图床的大图): 先清掉旧版加载器留在 localStorage 里的代码缓存再试一次, 还不行就提示(10 分钟最多提示一次)
   let quotaT = 0;
   const saveS = () => {
+    if (dead) return;
     S._ts = Date.now();
     // 写进 localStorage 的是去掉大图的版本, _big 记下哪些键里有大图
     const o = {}, big = [];
@@ -241,7 +243,7 @@
   // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
   async function flushD(now) {
     clearTimeout(saveT); saveT = 0;
-    if (!D || chatId() !== dChat) return;
+    if (dead || !D || chatId() !== dChat) return;
     if (dHold) { saveD(); return; }
     // 加载时是空白, 现在聊天变量里却已经有手机数据了(酒馆当时还没准备好): 不能用空白的盖上去, 改成重新读取
     if (dFresh) {
@@ -256,7 +258,7 @@
     bakPut(id, snap);
     syncInject();
   }
-  function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
+  function saveD() { if (dead) return; clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
   // 界面上显示的名字: 有备注名用备注名(只是显示; 提示词和正文里认人仍用真名 cname)
@@ -445,7 +447,7 @@
           S.aiStream = true; saveS(); console.info('[小手机] 接口只返回流式数据, 已自动改用流式请求');
         }
       }
-      if (D !== d0) throw CANCEL;   // 等回复的时候切了聊天/清空了数据: 结果作废, 不要写进新聊天
+      if (D !== d0 || dead) throw CANCEL;   // 等回复的时候切了聊天/清空了数据: 结果作废, 不要写进新聊天
       r = typeof r === 'string' ? r : (r && r.content) || '';
       return r.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/^[\s\S]*<\/think(?:ing)?>/i, '').trim();
     } finally { clearTimeout(guard); release(); }
@@ -693,7 +695,7 @@ ${au('stkTa') ? `[表情] 表情含义(如:开心、哭、生气、抱抱、亲�
       if (again) reply(cid);
     }
   }
-  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
+  function push(cid, m) { if (dead) return m; m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
     // 没有图的 [图片]: 正文里带进来的先看以前是不是画过; TA 新发来的, 开了"自动生成配图"就画出来(重建旧楼层时不画)
     if (m.type === 'order' && m.from === 'them' && m.name && !odUrl(m.name) && imgOn() && S.imgAuto && (m.src == null || m.src >= (ctx().chat || []).length - 1)) setTimeout(() => ordImg(m.name), 400);
     if (m.type === 'image' && !m.url) {
@@ -975,6 +977,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     return r.path || keepImg(r.dataUrl);
   }
   async function genImage(prompt) {
+    if (dead) throw CANCEL;
     if (S.imgProv === 'bbi') return genBbi(prompt);
     if (S.imgProv === 'nai') return genNai(prompt);
     if (!S.imgUrl) throw new Error('先在设置里填生图接口');
@@ -1101,6 +1104,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     return win.URL.createObjectURL(b);
   }
   async function tts(text, name) {
+    if (dead) throw CANCEL;
     const el = isEl();
     if (isOa()) {
       const voice = (S.oaVoices || {})[name] || (isMe(name) ? S.oaUserVoice : '') || S.oaVoice || 'alloy';
@@ -1170,7 +1174,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
       const u = await tts(text, name);
       if (!ttsAudio) ttsAudio = new win.Audio();
       ttsAudio.pause(); ttsAudio.src = u; await ttsAudio.play();
-    } catch (e) { toast(e.message || String(e)); }
+    } catch (e) { if (dead || e === CANCEL) return; toast(e.message || String(e)); }
   }
   /* ---------- 查找(定位) ---------- */
   const genLoc = (cid) => withLoad('loc', async () => {
@@ -2159,12 +2163,14 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
   }
   // 一条消息的纯文字内容(不带发言人、不带它自己引用的那一层)
   const msgText = (m, c) => line(Object.assign({}, m, { quote: null }), c).replace(/^[^:]*: /, '');
+  // 截断到 n 个字符, 不把 emoji 切成半个(半个字符会让个别接口报 failed to read request body)
+  const clip = (s, n) => { const a = Array.from(String(s || '')); let r = a.slice(0, n).join(''); while (r && !r.isWellFormed()) r = r.slice(0, -1); return r; };
   // 长按(或右键)一条消息: 引用 / 复制 / 撤回 / 删除
   function msgMenu(mid) {
     const o = top(); if (o.p !== 'chat') return;
     const m = chatOf(o.cid).find((x) => x.id === mid); if (!m) return;
     const plain = m.type !== 'transfer' && m.type !== 'order';
-    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(msgText(m, contact(o.cid)).slice(0, 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
+    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
     render();
   }
   // 拍一拍: 双击对方头像。只留一行提示, 不调用 API
@@ -2334,7 +2340,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     od: (d) => { const cid = top().cid, m = cid && chatOf(cid).find((x) => x.id === d.id); if (!m || m.from === 'me' || m.kind !== 'ask' || m.status !== 'pending') return; sheet = `<h3>帮 ${esc(cname(contact(cid)))} 付款 ¥${money(m.price)}<br><small style="font-weight:400;color:#888">${esc(m.name)}</small></h3><div><a data-act="odno" data-id="${m.id}">拒绝</a><a class="ok" data-act="odpay" data-id="${m.id}">付款</a></div>`; render(); },
     odpay: (d) => { sheet = null; settleOd(top().cid, d.id, true); render(); },
     odno: (d) => { sheet = null; settleOd(top().cid, d.id, false); render(); },
-    mq: (d) => { const o = top(), c = contact(o.cid), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; if (m) o.quote = { who: m.from === 'me' ? userName() : m.who || cname(c), text: msgText(m, c).slice(0, 40) }; render(); const e = view.querySelector('#ci'); if (e) e.focus(); },
+    mq: (d) => { const o = top(), c = contact(o.cid), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; if (m) o.quote = { who: m.from === 'me' ? userName() : m.who || cname(c), text: clip(msgText(m, c), 40) }; render(); const e = view.querySelector('#ci'); if (e) e.focus(); },
     mcopy: (d) => { const o = top(), m = chatOf(o.cid).find((x) => x.id === d.id); sheet = null; render(); if (!m) return; try { win.navigator.clipboard.writeText(msgText(m, contact(o.cid))).then(() => toast('已复制'), () => toast('复制失败,浏览器不允许')); } catch (e) { toast('复制失败,浏览器不允许'); } },
     qx: () => { top().quote = null; render(); },
     mrecall: (d) => {
@@ -2703,7 +2709,7 @@ ${userName()}在电话里说的话只按${userName()}实际输入的内容复述
 
 ## 注意
 ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正文即可。不要为了使用这个格式而特意安排角色看手机、发消息;面对面的交谈一律写成正文对白,完全没有手机内容时不要写这种行。
-`}${userName()}发送的消息,需要在输出的正文使用正确格式复述一次。消息发送人或接收人如为${userName()},应直接使用姓名,而非用"你"字代称。
+`}${userName()}发送的消息,需要在输出的正文使用正确格式复述一次;但已经写进正文里的消息不要在后面的回复里再写一遍,手机里的聊天记录只是给你参考。消息发送人或接收人如为${userName()},应直接使用姓名,而非用"你"字代称。
 </手机聊天格式>`;
   const APPS = { 微信: 'wx', 短信: 'wx', 电话: 'wx', 通话: 'wx', 语音通话: 'wx', 视频通话: 'wx', 语音电话: 'wx', 视频电话: 'wx', 来电: 'wx', 朋友圈: 'pyq', 小红书: 'xhs', 微博: 'weibo', x: 'x', 推特: 'x', twitter: 'x' };
   const LINE = /(?:[\[【<(（]|&lt;)\s*(群聊(?:\s*[·•\-—|｜\/]\s*[^\]】\n<]{1,30})?|微信群|群消息|微信|短信|语音通话|视频通话|语音电话|视频电话|来电|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*(?:[\]】>)）]|&gt;)\s*((?:[（(][^）)<\n:：]{0,90}[）)]|[^:：<\n，。！？!?、；“”"…]){1,40}?)\s*[:：]\s*((?:(?![\[【]\s*(?:群聊[^\]】\n<]{0,32}|微信群|群消息|微信|短信|朋友圈|小红书|微博|推特|twitter|x)\s*[\]】])(?![\[【]\s*(?:语音通话|视频通话|语音电话|视频电话|来电|电话|通话)\s*[\]】]\s*[^:：<\n\[\]【】]{1,40}[:：])[^<\n]|<(?!\/?(?:br|p|div)\b)[^>]*>)+)/gi;
@@ -3065,6 +3071,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   const sortFeed = (f) => { f.posts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); };
   // 在"管理"里手动删掉的、来自正文的帖子: 记下来, 这一楼被重新导入时不再冒出来
   const goneKey = (author, content) => hashS(author + '|' + content);
+  // 一条消息的"内容指纹"(不含发言人): 文字去掉空白和标点; 转账 / 订单带上金额; 没有内容的返回空(不参与比对)
+  const msgSig = (m) => { const t = String(m.text || m.cap || m.name || '').replace(/[\s\u200b-\u200d\ufe0f]/g, '').replace(/[，。！？、；：,.!?;:'"“”‘’（）()\[\]【】~～…—-]/g, ''); return t ? (m.type || 'text') + ':' + t + (m.amount != null ? '|' + m.amount : '') + (m.price != null ? '|' + m.price : '') : ''; };
+  // 手机里"我"发过的消息里有没有同样内容的一条(限有收件人的只看那个聊天, 没写的看所有聊天)。
+  // 只在正文 AI 写的楼层上用: 小手机模式下, 正文里"我"的消息都是把手机里的话又写了一遍;
+  // 正文气泡模式下手机里的记录本来就来自正文, 只认"手机里发出去的"那几条(正文 AI 复述它们时不再记一遍)
+  const mineHas = (m, id, toName) => { const sig = msgSig(m); if (!sig || !D) return false; const c = toName && D.contacts.find((x) => !x.group && cname(x) === toName); if (toName && !c) return false; const ls = c ? [chatOf(c.id)] : Object.values(D.chats); for (const l of ls) for (let i = l.length - 1, n = 0; i >= 0 && n < 300; i--, n++) { const x = l[i]; if (x.from !== 'me' || x.src === id || (isMain() && x.src != null) || msgSig(x) !== sig) continue; return true; } return false; };
+  // 手机里"这个人"发来的消息里有没有同样内容的一条(小手机模式下, 正文 AI 复述手机里的聊天时不记第二遍)
+  const theirsHas = (cid, who, m, id) => { const sig = msgSig(m); if (!sig) return false; const l = chatOf(cid); for (let i = l.length - 1, n = 0; i >= 0 && n < 300; i--, n++) { const x = l[i]; if (x.from !== 'them' || x.src === id || (x.who || cname(contact(cid))) !== who || msgSig(x) !== sig) continue; return true; } return false; };
   const markGone = (p) => { if (p.src == null) return; D.gone = D.gone || {}; D.gone[goneKey(p.author, p.content)] = 1; const ks = Object.keys(D.gone); if (ks.length > 300) ks.slice(0, 100).forEach((k) => delete D.gone[k]); };
   /* full = 检查所有导入过内容的楼层(启动、删楼、生成结束时); 否则只看最后 4 楼(每 1.5 秒一次, 很轻) */
   function reconcile(full, quiet) {
@@ -3235,6 +3249,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       g.members = g.members || []; others([it.name].concat(it.mem || [])).forEach((n) => { if (!g.members.includes(n)) g.members.push(n); });
       if (!msg || msg.act || msg.type === 'freq') return;
       if (me && chatOf(g.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, g) === line(Object.assign({ from: 'me' }, msg), g))) return;
+      if (byAi && !isMain() && theirsHas(g.id, it.name, msg, id)) return;
       stamp(push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg)));
       if (!me && !quiet) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
     });
@@ -3246,11 +3261,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
         if (!msg) return;
         // 好友申请: 进"新的朋友", 不进聊天
         if (msg.type === 'freq') { if (!isMe(it.name) && own.mine) addFreq(it.name, msg.text, id, quiet); return; }
-        if (!own.mine) { if (!msg.act) stamp(tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg))); return; }
+        if (!own.mine) { if (!msg.act && !(byAi && !isMain() && theirsHas(own.key, it.name, msg, id))) stamp(tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg))); return; }
         const me = isMe(it.name);
         const who = me ? (it.to && !isMe(it.to) ? it.to : other || ch) : it.name;
+        // 正文 AI 把我发过的话又写了一遍: 手机里已经有同样内容的一条就不再记(否则会重复, 没写收件人时还会记到这一段里刚出现的别人名下)
+        if (me && byAi && !msg.act && mineHas(msg, id, it.to && !isMe(it.to) ? it.to : '')) return;
         let c = D.contacts.find((x) => cname(x) === who);
         if (!me && c && isRej(c, id)) return;   // 拉黑期间对方发的: 被拒收, 手机里收不到
+        if (!me && byAi && !isMain() && c && theirsHas(c.id, it.name, msg, id)) return;   // 正文 AI 复述了手机里已有的消息
         if (msg.act) {
           // 正文里的 [收款]/[退回]/[代付]: 处理对方发来的、还没处理的那一笔。同一楼会被重复导入(编辑/重渲染), 记账只记一次
           if (!c) return;
@@ -3311,7 +3329,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #46', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #47', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3731,13 +3749,18 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'46' || 0;
+  const BUILD = +'47' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 47, date: '2026-12-16', items: [
+      '修复:正文里把手机里聊过的话又写了一遍时,手机里会多出重复的消息;没写收件人时还可能记到别人聊天里。现在正文 AI 复述已有的消息不再重复记',
+      '修复:引用消息时 emoji 被截成半个字符,个别接口会因此报 failed to read request body',
+      '修复:点立即更新时,正在进行的那次回复不会在更新后把旧数据写回来',
+    ] },
     { v: 46, date: '2026-12-15', items: [
       '正文里的语音 / 视频通话:电话里的每一句显示成一条通话气泡(和微信语音条一样穿插在正文中间,带一个小电话标记),打过来、挂断、未接是一行小字;开着语音时点一下气泡,会按说话人的音色读出来',
       '认的写法:【通话】【电话】【语音通话】【视频通话】开头的行,或者微信行里的 [来电] [打电话] [语音通话] [视频通话] [挂断] [未接] [拒接]',
@@ -3890,8 +3913,8 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = '207ac21d24';
-  let dead = false, upd = null, upBusy = false;
+  const STAMP = '9e7ae7f010';
+  let upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
   const upOk = (t) => typeof t === 'string' && t.length > 50000 && t.includes('myphone-host');
@@ -4000,7 +4023,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 46) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 47) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

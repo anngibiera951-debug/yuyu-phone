@@ -1,0 +1,68 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="false"><div class="mes_text"><p>他发来消息。</p><p>【微信】阿哲:在吗</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v34 冒烟测试: TA 相册生图(带"我的外貌") / TA 壁纸 / 聊天里拍照 / 淘宝式购物(瀑布流 + 详情 + 商品图) */
+const API = /api/.test(location.search);
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear(); localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, imgUrl: 'https://img.test/v1', imgKey: 'k', imgAuto: true, myLook: 'long black hair', inline: true, look: { '阿哲': 'short hair' }, _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+let gen = '', gens = [];
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c47', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } gens.push(s); return typeof gen === 'function' ? gen(s) : gen; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', imgReq = [];
+window.fetch = (u, o) => (/images\/generations/.test(String(u)) ? (imgReq.push(JSON.parse(o.body).prompt), Promise.resolve({ ok: true, json: async () => ({ data: [{ b64_json: PX + '#' + imgReq.length }] }) })) : Promise.reject(new TypeError('blocked')));
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fire = (n, ...a) => (H[n] || []).forEach((f) => f(...a));
+const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.join('\n'), name: '阿哲', is_user: false }); const d = document.createElement('div'); d.className = 'mes'; d.setAttribute('mesid', id); d.setAttribute('is_user', 'false'); d.innerHTML = '<div class="mes_text"><p>' + lines.join('<br>') + '</p></div>'; document.getElementById('chat').appendChild(d); fire('message_received', id); return d; };
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const D = () => vars.myphone, P = () => String(inj.myphone_inline || '');
+    const cidOf = (n) => { const c = D().contacts.find((x) => x.name === n); return c ? c.id : ''; };
+    const mine = (cid, t) => (D().chats[cid] || []).filter((m) => m.from === 'me' && m.text === t).length;
+    const txt = (cid) => (D().chats[cid] || []).map((m) => (m.from === 'me' ? '我' : m.from === 'sys' ? '系' : 'TA') + ':' + (m.text || m.cap || m.type)).join(' | ');
+    gen = () => '[文字] 好的';
+    click('.ic[data-app=wx]'); await sleep(100); click('[data-act=chat][data-cid=main]'); await sleep(200);
+    q('#ci').value = '在吗'; click('[data-act=send]'); await sleep(9000);
+    log('SENT main=' + mine('main', '在吗'));
+    // 正文 AI 把手机里聊过的话又写了一遍(提示词要求复述; 同步给正文的聊天记录里也有)
+    addFloor(['【微信】小鱼:在吗', '【微信】阿哲:在的']); await sleep(6000);
+    log('ECHO main=' + mine('main', '在吗') + ' [' + txt('main') + ']');
+    // 和 A 说的话, 正文里被写到 B 的名下
+    addFloor(['【微信】林明珠:你好呀']); await sleep(5000);
+    const a = cidOf('林明珠'), b = cidOf('林砚');
+    if (!q('[data-act=chat][data-cid=' + a + ']')) { click('[data-act=back]'); await sleep(100); }
+    click('[data-act=chat][data-cid=' + a + ']'); await sleep(200);
+    q('#ci').value = '晚安'; click('[data-act=send]'); await sleep(9000);
+    log('A sent=' + mine(a, '晚安') + ' [' + txt(a) + ']');
+    addFloor(['【微信】小鱼:晚安', '【微信】林砚:晚安呀']); await sleep(6000);
+    log('CROSS A=' + mine(a, '晚安') + ' B=' + (b ? mine(b, '晚安') : 'noB') + ' Bchat=[' + (b ? txt(b) : '') + ']');
+    // 正文里单独一行我的消息(没写发给谁): 以前会记到主角色名下
+    q('#ci').value = '我到了'; click('[data-act=send]'); await sleep(9000);
+    const mainBefore = mine('main', '我到了');
+    addFloor(['【微信】小鱼:我到了']); await sleep(6000);
+    log('SOLO main ' + mainBefore + '→' + mine('main', '我到了'));
+    // TA 回过的话被复述: 也不记第二遍; 正文里新的话照常进手机
+    const nA = (D().chats[a] || []).length;
+    addFloor(['【微信】林明珠:你好呀', '【微信】林明珠:明天见']); await sleep(6000);
+    log('THEIRS A +' + ((D().chats[a] || []).length - nA) + ' [' + txt(a) + ']');
+    // 重 roll 掉那一楼: 复述的那几楼删掉后, 手机里的原消息还在
+    const k = chat.length - 1; chat[k].mes = '什么也没发生。'; document.getElementById('chat').lastElementChild.querySelector('.mes_text').innerHTML = '<p>什么也没发生。</p>'; fire('message_edited', k); await sleep(6000);
+    log('REROLL A=' + mine(a, '晚安') + ' main=' + mine('main', '在吗') + ' A=[' + txt(a) + ']');
+    log('PROMPT guard=' + /不要在正文里重写/.test(P()) + ' contacts=' + /现有微信联系人/.test(P()));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

@@ -68,7 +68,7 @@ ${userName()}在电话里说的话只按${userName()}实际输入的内容复述
 
 ## 注意
 ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正文即可。不要为了使用这个格式而特意安排角色看手机、发消息;面对面的交谈一律写成正文对白,完全没有手机内容时不要写这种行。
-`}${userName()}发送的消息,需要在输出的正文使用正确格式复述一次。消息发送人或接收人如为${userName()},应直接使用姓名,而非用"你"字代称。
+`}${userName()}发送的消息,需要在输出的正文使用正确格式复述一次;但已经写进正文里的消息不要在后面的回复里再写一遍,手机里的聊天记录只是给你参考。消息发送人或接收人如为${userName()},应直接使用姓名,而非用"你"字代称。
 </手机聊天格式>`;
   const APPS = { 微信: 'wx', 短信: 'wx', 电话: 'wx', 通话: 'wx', 语音通话: 'wx', 视频通话: 'wx', 语音电话: 'wx', 视频电话: 'wx', 来电: 'wx', 朋友圈: 'pyq', 小红书: 'xhs', 微博: 'weibo', x: 'x', 推特: 'x', twitter: 'x' };
   const LINE = /(?:[\[【<(（]|&lt;)\s*(群聊(?:\s*[·•\-—|｜\/]\s*[^\]】\n<]{1,30})?|微信群|群消息|微信|短信|语音通话|视频通话|语音电话|视频电话|来电|电话|通话|朋友圈|小红书|微博|推特|twitter|x)\s*(?:[\]】>)）]|&gt;)\s*((?:[（(][^）)<\n:：]{0,90}[）)]|[^:：<\n，。！？!?、；“”"…]){1,40}?)\s*[:：]\s*((?:(?![\[【]\s*(?:群聊[^\]】\n<]{0,32}|微信群|群消息|微信|短信|朋友圈|小红书|微博|推特|twitter|x)\s*[\]】])(?![\[【]\s*(?:语音通话|视频通话|语音电话|视频电话|来电|电话|通话)\s*[\]】]\s*[^:：<\n\[\]【】]{1,40}[:：])[^<\n]|<(?!\/?(?:br|p|div)\b)[^>]*>)+)/gi;
@@ -430,6 +430,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   const sortFeed = (f) => { f.posts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); };
   // 在"管理"里手动删掉的、来自正文的帖子: 记下来, 这一楼被重新导入时不再冒出来
   const goneKey = (author, content) => hashS(author + '|' + content);
+  // 一条消息的"内容指纹"(不含发言人): 文字去掉空白和标点; 转账 / 订单带上金额; 没有内容的返回空(不参与比对)
+  const msgSig = (m) => { const t = String(m.text || m.cap || m.name || '').replace(/[\s\u200b-\u200d\ufe0f]/g, '').replace(/[，。！？、；：,.!?;:'"“”‘’（）()\[\]【】~～…—-]/g, ''); return t ? (m.type || 'text') + ':' + t + (m.amount != null ? '|' + m.amount : '') + (m.price != null ? '|' + m.price : '') : ''; };
+  // 手机里"我"发过的消息里有没有同样内容的一条(限有收件人的只看那个聊天, 没写的看所有聊天)。
+  // 只在正文 AI 写的楼层上用: 小手机模式下, 正文里"我"的消息都是把手机里的话又写了一遍;
+  // 正文气泡模式下手机里的记录本来就来自正文, 只认"手机里发出去的"那几条(正文 AI 复述它们时不再记一遍)
+  const mineHas = (m, id, toName) => { const sig = msgSig(m); if (!sig || !D) return false; const c = toName && D.contacts.find((x) => !x.group && cname(x) === toName); if (toName && !c) return false; const ls = c ? [chatOf(c.id)] : Object.values(D.chats); for (const l of ls) for (let i = l.length - 1, n = 0; i >= 0 && n < 300; i--, n++) { const x = l[i]; if (x.from !== 'me' || x.src === id || (isMain() && x.src != null) || msgSig(x) !== sig) continue; return true; } return false; };
+  // 手机里"这个人"发来的消息里有没有同样内容的一条(小手机模式下, 正文 AI 复述手机里的聊天时不记第二遍)
+  const theirsHas = (cid, who, m, id) => { const sig = msgSig(m); if (!sig) return false; const l = chatOf(cid); for (let i = l.length - 1, n = 0; i >= 0 && n < 300; i--, n++) { const x = l[i]; if (x.from !== 'them' || x.src === id || (x.who || cname(contact(cid))) !== who || msgSig(x) !== sig) continue; return true; } return false; };
   const markGone = (p) => { if (p.src == null) return; D.gone = D.gone || {}; D.gone[goneKey(p.author, p.content)] = 1; const ks = Object.keys(D.gone); if (ks.length > 300) ks.slice(0, 100).forEach((k) => delete D.gone[k]); };
   /* full = 检查所有导入过内容的楼层(启动、删楼、生成结束时); 否则只看最后 4 楼(每 1.5 秒一次, 很轻) */
   function reconcile(full, quiet) {
@@ -600,6 +608,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
       g.members = g.members || []; others([it.name].concat(it.mem || [])).forEach((n) => { if (!g.members.includes(n)) g.members.push(n); });
       if (!msg || msg.act || msg.type === 'freq') return;
       if (me && chatOf(g.id).some((x) => x.from === 'me' && x.src == null && Date.now() - x.ts < 20000 && line(x, g) === line(Object.assign({ from: 'me' }, msg), g))) return;
+      if (byAi && !isMain() && theirsHas(g.id, it.name, msg, id)) return;
       stamp(push(g.id, Object.assign({ from: me ? 'me' : 'them', src: id }, me ? {} : { who: it.name }, msg)));
       if (!me && !quiet) { g.unread = (g.unread || 0) + 1; notify(it.name + ': ' + it.text, g.id, id); }
     });
@@ -611,11 +620,14 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
         if (!msg) return;
         // 好友申请: 进"新的朋友", 不进聊天
         if (msg.type === 'freq') { if (!isMe(it.name) && own.mine) addFreq(it.name, msg.text, id, quiet); return; }
-        if (!own.mine) { if (!msg.act) stamp(tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg))); return; }
+        if (!own.mine) { if (!msg.act && !(byAi && !isMain() && theirsHas(own.key, it.name, msg, id))) stamp(tpush(own.key, own.key, Object.assign({ from: 'them', who: it.name, src: id }, msg))); return; }
         const me = isMe(it.name);
         const who = me ? (it.to && !isMe(it.to) ? it.to : other || ch) : it.name;
+        // 正文 AI 把我发过的话又写了一遍: 手机里已经有同样内容的一条就不再记(否则会重复, 没写收件人时还会记到这一段里刚出现的别人名下)
+        if (me && byAi && !msg.act && mineHas(msg, id, it.to && !isMe(it.to) ? it.to : '')) return;
         let c = D.contacts.find((x) => cname(x) === who);
         if (!me && c && isRej(c, id)) return;   // 拉黑期间对方发的: 被拒收, 手机里收不到
+        if (!me && byAi && !isMain() && c && theirsHas(c.id, it.name, msg, id)) return;   // 正文 AI 复述了手机里已有的消息
         if (msg.act) {
           // 正文里的 [收款]/[退回]/[代付]: 处理对方发来的、还没处理的那一笔。同一楼会被重复导入(编辑/重渲染), 记账只记一次
           if (!c) return;

@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:46 yuyu-stamp:__STAMP__ (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:47 yuyu-stamp:__STAMP__ (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -7,6 +7,7 @@
   const win = window.parent && window.parent !== window ? window.parent : window;
   const doc = win.document;
   const HOST_ID = 'myphone-host';
+  let dead = false;   // 被一键更新换下来的旧实例: 之后它的回复 / 保存 / 生图结果一律作废
   const WM = String.fromCharCode(0x9c7c, 0x9c7c, 0x5c0f, 0x624b, 0x673a);
   // 给玩家看的版本号: build 33 = V1.0, 之后每次发布小数位加 1, 满 9 进一位(build 43 = V2.0)。build 号本身(yuyu-build:N)照旧每次加 1, 加载器靠它判断新旧
   const ver = (b) => { const k = Math.max(0, (+b || 0) - 23); return Math.floor(k / 10) + '.' + (k % 10); };
@@ -130,6 +131,7 @@
   // 本机存储满了(多半是没传上图床的大图): 先清掉旧版加载器留在 localStorage 里的代码缓存再试一次, 还不行就提示(10 分钟最多提示一次)
   let quotaT = 0;
   const saveS = () => {
+    if (dead) return;
     S._ts = Date.now();
     // 写进 localStorage 的是去掉大图的版本, _big 记下哪些键里有大图
     const o = {}, big = [];
@@ -241,7 +243,7 @@
   // 真正写入: 只写回"加载时的那个聊天", 避免切聊天的瞬间把旧数据写进新聊天; 写完再让酒馆把聊天元数据落盘
   async function flushD(now) {
     clearTimeout(saveT); saveT = 0;
-    if (!D || chatId() !== dChat) return;
+    if (dead || !D || chatId() !== dChat) return;
     if (dHold) { saveD(); return; }
     // 加载时是空白, 现在聊天变量里却已经有手机数据了(酒馆当时还没准备好): 不能用空白的盖上去, 改成重新读取
     if (dFresh) {
@@ -256,7 +258,7 @@
     bakPut(id, snap);
     syncInject();
   }
-  function saveD() { clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
+  function saveD() { if (dead) return; clearTimeout(saveT); saveT = setTimeout(flushD, 400); }
   const contact = (id) => D.contacts.find((c) => c.id === id) || D.contacts[0];
   const cname = (c) => (c.id === 'main' ? charName() : c.name);
   // 界面上显示的名字: 有备注名用备注名(只是显示; 提示词和正文里认人仍用真名 cname)

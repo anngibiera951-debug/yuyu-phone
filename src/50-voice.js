@@ -46,6 +46,7 @@
     return win.URL.createObjectURL(b);
   }
   async function tts(text, name) {
+    if (dead) throw CANCEL;
     const el = isEl();
     if (isOa()) {
       const voice = (S.oaVoices || {})[name] || (isMe(name) ? S.oaUserVoice : '') || S.oaVoice || 'alloy';
@@ -115,5 +116,5 @@
       const u = await tts(text, name);
       if (!ttsAudio) ttsAudio = new win.Audio();
       ttsAudio.pause(); ttsAudio.src = u; await ttsAudio.play();
-    } catch (e) { toast(e.message || String(e)); }
+    } catch (e) { if (dead || e === CANCEL) return; toast(e.message || String(e)); }
   }

@@ -184,7 +184,7 @@ ${au('stkTa') ? `[表情] 表情含义(如:开心、哭、生气、抱抱、亲�
       if (again) reply(cid);
     }
   }
-  function push(cid, m) { m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
+  function push(cid, m) { if (dead) return m; m.id = uid(); m.ts = Date.now(); chatOf(cid).push(m);
     // 没有图的 [图片]: 正文里带进来的先看以前是不是画过; TA 新发来的, 开了"自动生成配图"就画出来(重建旧楼层时不画)
     if (m.type === 'order' && m.from === 'them' && m.name && !odUrl(m.name) && imgOn() && S.imgAuto && (m.src == null || m.src >= (ctx().chat || []).length - 1)) setTimeout(() => ordImg(m.name), 400);
     if (m.type === 'image' && !m.url) {
