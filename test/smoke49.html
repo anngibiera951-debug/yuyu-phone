@@ -1,0 +1,185 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v49 冒烟测试: 新游戏(俄罗斯方块/贪吃蛇/扫雷) / 自定义图标 / 通讯录+通过朋友验证 / 电子书新格式(md/html/epub/docx) / TA 手机壁纸铺满 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, inline: true, autoReply: false, api: false, iconGlass: false, _ts: 1 }));
+let vars = { myphone: { freq: [{ id: 'f1', name: '祁煜', msg: '我是祁煜', ts: Date.now(), st: 'new' }], pwall: { main: { u: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#c33"/></svg>') } } } };
+const H = {}, inj = {};
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c49', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async () => '[]';
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+// 无头浏览器的虚拟时间下真 IndexedDB 不会回调: 用一个内存版假 IndexedDB(只实现小手机用到的 open/transaction/put/get/delete/count/getAllKeys)
+const _st = {};
+window.indexedDB = { open(name) { const req = {}; setTimeout(() => { const db = { createObjectStore(sn) { (_st[name] = _st[name] || {})[sn] = _st[name][sn] || {}; }, transaction(sn, mode) { (_st[name] = _st[name] || {})[sn] = _st[name][sn] || {}; const tx = {}, st = { put(v, k) { _st[name][sn][k] = v; return {}; }, get(k) { return { result: _st[name][sn][k] }; }, delete(k) { delete _st[name][sn][k]; return {}; }, count() { return { result: Object.keys(_st[name][sn]).length }; }, getAllKeys() { return { result: Object.keys(_st[name][sn]) }; } }; tx.objectStore = () => st; setTimeout(() => tx.oncomplete && tx.oncomplete(), 0); return tx; } }; req.result = db; req.onupgradeneeded && req.onupgradeneeded(); req.onsuccess && req.onsuccess(); }, 0); return req; } };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+function crc32(u8) { let crc = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) { let c = (crc ^ u8[i]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xFFFFFFFF) >>> 0; }
+function zipBlob(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), c = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, c, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint32(16, c, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    cen.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cs = cen.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)]);
+}
+const EPUB = zipBlob([
+  { name: 'mimetype', data: 'application/epub+zip' },
+  { name: 'META-INF/container.xml', data: '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+  { name: 'OEBPS/content.opf', data: '<?xml version="1.0"?><package><manifest><item id="c1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>' },
+  { name: 'OEBPS/text/ch1.xhtml', data: '<html><head><title>t</title><style>p{}</style></head><body><h1>第一章 开端</h1><p>少年走进雨里。</p></body></html>' },
+  { name: 'OEBPS/text/ch2.xhtml', data: '<html><body><h2>第二章 重逢</h2><p>他在站台等到末班车。</p></body></html>' },
+]);
+const DOCX = zipBlob([
+  { name: '[Content_Types].xml', data: '<Types></Types>' },
+  { name: 'word/document.xml', data: '<?xml version="1.0"?><w:document><w:body><w:p><w:r><w:t>你好,这是 docx 的第一段</w:t></w:r></w:p><w:p><w:r><w:t>第二段 &amp; 结束</w:t></w:r></w:p></w:body></w:document>' },
+]);
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)];
+    const click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const D = () => vars.myphone, Ss = () => JSON.parse(localStorage.getItem('myphone_settings_v1') || '{}');
+    const waitFor = async (fn, n) => { for (let i = 0; i < (n || 150); i++) { try { if (fn()) return true; } catch (e) { /* */ } await sleep(30); } return false; };
+    const home = async () => { for (let i = 0; i < 12 && !q('.ic[data-app=set]'); i++) { if (q('.sheet [data-act=closesheet]')) click('.sheet [data-act=closesheet]'); else if (!click('[data-act=back]')) click('.hi[data-act=home]'); await sleep(160); } };
+    let finp = null; const oc = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (this.type === 'file') { finp = this; return; } return oc.call(this); };
+    const pickFile = async (name, blob) => {
+      if (!finp) throw new Error('没有弹出选文件框');
+      const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: blob.type || '' }));
+      finp.files = dt.files; finp.onchange && finp.onchange(); await sleep(50);
+    };
+
+    // ===== 1) 游戏 =====
+    click('.ic[data-app=game]'); await sleep(200);
+    log('GAME cards=' + ['tetopen', 'snopen', 'mnopen', 'g48new', 'mmnew', 'rpsopen', 'gnew', 'todopen'].map((k) => !!q('[data-act=' + k + ']')).join(','));
+    click('[data-act=tetopen]'); await sleep(200);
+    log('TET canvas=' + !!q('#tetcv') + ' score0=' + /分数 0/.test(root.textContent));
+    click('[data-act=tetkey][data-k=drop]'); await sleep(60);
+    click('[data-act=tetkey][data-k=drop]'); await sleep(60);
+    log('TET drop score=' + ((q('.gscore') || {}).textContent || '') + ' >0=' + !/分数 0 /.test((q('.gscore') || {}).textContent || ''));
+    for (let i = 0; i < 40; i++) { click('[data-act=tetkey][data-k=drop]'); await sleep(5); }
+    click('[data-act=tetkey][data-k=left]'); await sleep(30);
+    log('TET after drops score=' + ((q('.gscore') || {}).textContent || ''));
+    const cv = q('#tetcv'); cv && cv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await sleep(30);
+    click('[data-act=tetnew]'); await sleep(200);
+    log('TET new score=' + ((q('.gscore') || {}).textContent || '').slice(0, 6) + ' canvas=' + !!q('#tetcv'));
+    click('[data-act=back]'); await sleep(160);
+    click('[data-act=snopen]'); await sleep(200);
+    log('SN canvas=' + !!q('#sncv') + ' dpad=' + qa('.gpad.dpad a').length + ' score=' + ((q('.gscore') || {}).textContent || '').slice(0, 8));
+    const scv = q('#sncv'); scv && scv.focus(); scv && scv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); await sleep(30);
+    click('[data-act=snkey][data-k=left]'); await sleep(30);
+    click('[data-act=snnew]'); await sleep(120);
+    log('SN new=' + ((q('.gscore') || {}).textContent || '').slice(0, 4) + ' canvas=' + !!q('#sncv'));
+    click('[data-act=back]'); await sleep(160);
+    click('[data-act=mnopen]'); await sleep(200);
+    log('MINE cells=' + qa('.mng i').length + ' closed=' + qa('.mng i:not(.op):not(.flag)').length);
+    click('.mng i[data-i="27"]'); await sleep(80);
+    log('MINE first open safe=' + (!/踩到雷/.test(q('.gst').textContent)) + ' opened=' + qa('.mng i.op').length + ' nums=' + qa('.mng i.op.n1,.mng i.op.n2,.mng i.op.n3').length);
+    click('[data-act=mnflagmode]'); await sleep(80);
+    click('.mng i:not(.op):not(.flag)'); await sleep(80);
+    log('MINE flag mode flag=' + qa('.mng i.flag').length);
+    click('[data-act=mnflagmode]'); await sleep(80);
+    q('.mng i:not(.op):not(.flag)').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(80);
+    log('MINE right-click flag=' + qa('.mng i.flag').length);
+    for (let i = 0; i < 64; i++) { const c = q('.mng i[data-i="' + i + '"]'); if (c && !/op|flag/.test(c.className)) { c.click(); await sleep(4); } if (/踩到雷|全部排完/.test((q('.gst') || {}).textContent || '')) break; }
+    log('MINE end over=' + /踩到雷|全部排完/.test(q('.gst').textContent) + ' mines=' + qa('.mng i.mine').length);
+    click('[data-act=mnnew]'); await sleep(150);
+    log('MINE new closed=' + qa('.mng i:not(.op):not(.flag)').length);
+    await home();
+
+    // ===== 2) 自定义图标 =====
+    click('.ic[data-app=set]'); await sleep(200); click('[data-act=setsec][data-s=look]'); await sleep(200);
+    log('IC grid=' + qa('.icgrid .icopt').length + ' hasWx=' + !!q('.icopt[data-id=wx]') + ' svg=' + qa('.icgrid .icopt svg.ico').length + ' cus0=' + qa('.icgrid .icopt i.cus').length);
+    click('.icopt[data-id=wx]'); await sleep(120);
+    log('IC sheet=' + ['icup', 'ictx'].map((k) => !!q('.sheet [data-act=' + k + ']')).join(','));
+    click('.sheet [data-act=ictx]'); await sleep(120);
+    q('#sf0').value = '🐟'; q('#sf1').value = '#ff9500'; click('.sheet [data-act=sheetok]'); await sleep(200);
+    log('IC emoji saved=' + JSON.stringify(Ss().icons && Ss().icons.wx));
+    click('.icopt[data-id=find]'); await sleep(120); click('.sheet [data-act=icup]'); await sleep(60);
+    await pickFile('icon.png', new Blob([Uint8Array.from(atob(PX), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+    await waitFor(() => Ss().icons && typeof Ss().icons.find === 'string'); await sleep(200);
+    log('IC upload saved=' + String((Ss().icons || {}).find || '').slice(0, 16));
+    await home();
+    const wxi = q('.ic[data-app=wx] i'), fdi = q('.ic[data-app=find] i');
+    log('IC home wx=' + (wxi ? wxi.className + '|' + wxi.textContent.trim() + '|' + wxi.getAttribute('style') : 'none') + ' findCus=' + (fdi ? /cus/.test(fdi.className) + '|' + /--cu/.test(fdi.getAttribute('style') || '') : 'none'));
+    click('.ic[data-app=peek]'); await sleep(200);
+    const pk = q('.tah [data-k=memo] i'), pkW = q('.tah .dock .ic i.i-wx'), pkF = q('.tah .dock .i-find');
+    log('IC peek memoPlain=' + (pk ? !/cus/.test(pk.className) : 'none') + ' wxCus=' + (pkW ? /cus/.test(pkW.className) : 'none') + ' findCus=' + (pkF ? /cus/.test(pkF.className) : 'none'));
+    await home();
+    click('.ic[data-app=set]'); await sleep(200); click('[data-act=setsec][data-s=look]'); await sleep(200);
+    click('[data-act=icclr]'); await sleep(120); click('.sheet [data-act=icclrok]'); await sleep(200);
+    log('IC cleared=' + JSON.stringify(Ss().icons));
+    await home();
+
+    // ===== 3) 通讯录 / 新的朋友 / 通过朋友验证 =====
+    click('.ic[data-app=wx]'); await sleep(120);
+    log('WX tabs=' + qa('.wtab a').length + ' noFreqRow=' + !q('[data-act=freq]'));
+    click('.wtab [data-act=contacts]'); await sleep(200);
+    log('CS title=' + (q('.nb b') || {}).textContent + ' fix=' + ['freq', 'groups', 'blklist'].map((k) => !!q('.csfix [data-act=' + k + ']')).join(',') + ' sub=' + !!q('.csreq') + ' badge=' + ((q('.csfix [data-act=freq] em') || {}).textContent || '-') + ' rows=' + qa('.csgrp .row').length);
+    click('.csfix [data-act=freq]'); await sleep(150);
+    log('FREQ rows=' + qa('.row.fq').length + ' accept=' + !!q('.row.fq [data-act=fqok]') + ' black=' + !!q('[data-act=unblk]'));
+    click('.row.fq'); await sleep(150);
+    log('FQD title=' + (q('.nb b') || {}).textContent + ' msg=' + /我是祁煜/.test(root.textContent) + ' fields=' + ['note', 'phone', 'tag', 'memo'].map((k) => !!q('[data-act=fqset][data-k=' + k + ']')).join(',') + ' photo=' + !!q('[data-act=fqphoto]') + ' done=' + !!q('[data-act=fqdone]'));
+    click('[data-act=fqset][data-k=note]'); await sleep(120); q('#sf0').value = '小祁'; click('.sheet [data-act=sheetok]'); await sleep(150);
+    click('[data-act=fqset][data-k=tag]'); await sleep(120); q('#sf0').value = '同事'; click('.sheet [data-act=sheetok]'); await sleep(150);
+    click('[data-act=fqset][data-k=phone]'); await sleep(120); q('#sf0').value = '13800000000'; click('.sheet [data-act=sheetok]'); await sleep(150);
+    log('FQD filled note=' + /小祁/.test(root.textContent) + ' tag=' + /同事/.test(root.textContent) + ' phone=' + /13800000000/.test(root.textContent));
+    click('[data-act=fqdone]'); await sleep(1000);
+    const nc = D().contacts.find((c) => c.name === '祁煜') || {};
+    const nf = (D().freq || [])[0] || {};
+    log('FQD accepted alias=' + nc.alias + ' tags=' + JSON.stringify(nc.tags || []) + ' phone=' + nc.phone + ' st=' + nf.st + ' page=' + (q('.nb b') || {}).textContent + ' contacts=' + D().contacts.map((c) => (c.alias || c.name)).join('/'));
+    click('[data-act=back]'); await sleep(150);
+    log('CS listed=' + qa('.csgrp .row b').map((e) => e.textContent).join(','));
+    click('[data-act=groups]'); await sleep(150); log('GROUPS=' + (q('.nb b') || {}).textContent);
+    click('[data-act=back]'); await sleep(120); click('[data-act=blklist]'); await sleep(150); log('BLK page=' + (q('.nb b') || {}).textContent);
+    click('[data-act=back]'); await sleep(120); click('.wtab [data-act=discover]'); await sleep(150);
+    log('DISC rows=' + qa('.sgrp .srow').length + ' title=' + (q('.nb b') || {}).textContent);
+    await home();
+
+    // ===== 4) 电子书格式 =====
+    click('.ic[data-app=book]'); await sleep(200);
+    log('BOOK emptyTip=' + /epub/.test(root.textContent));
+    click('[data-act=addbook]'); await sleep(60);
+    await pickFile('笔记.md', new Blob(['# 标题一\n\n**加粗** 和 [链接](http://x)\n\n- 列表项'], { type: 'text/markdown' }));
+    await sleep(120); click('[data-act=addbook]'); await sleep(60);
+    await pickFile('网页.html', new Blob(['<html><head><title>T</title><style>.a{color:red}</style></head><body><h1>网页标题</h1><p>段落一</p><p>段落二</p></body></html>'], { type: 'text/html' }));
+    await sleep(120); click('[data-act=addbook]'); await sleep(60);
+    await pickFile('小说.epub', EPUB); await sleep(200);
+    click('[data-act=addbook]'); await sleep(60);
+    await pickFile('文档.docx', DOCX); await sleep(200);
+    await waitFor(() => (Ss().books || []).length >= 4, 600);
+    const books = Ss().books || []; log('BOOK toasts=' + JSON.stringify(toasts.slice(-5)));
+    log('BOOK n=' + books.length + ' titles=' + books.map((b) => b.title).join('|') + ' lens=' + books.map((b) => b.len > 0 ? 1 : 0).join(','));
+    const openTxt = async (i) => { click('[data-act=openbook][data-i="' + i + '"]'); await waitFor(() => !!q('.app.read')); await sleep(150); const t = q('.app.read .body') ? q('.app.read .body').textContent : ''; click('[data-act=back]'); await sleep(150); return t; };
+    const t0 = await openTxt(0), t1 = await openTxt(1), t2 = await openTxt(2), t3 = await openTxt(3);
+    log('MD text=' + JSON.stringify(t0.slice(0, 30)));
+    log('HTML text=' + JSON.stringify(t1.slice(0, 30)));
+    log('EPUB text=' + JSON.stringify(t2.slice(0, 60)));
+    log('DOCX text=' + JSON.stringify(t3.slice(0, 40)) + ' amp=' + (t3.indexOf('&') >= 0) + ' rawEnt=' + (t3.indexOf('&amp;') >= 0));
+    await home();
+
+    // ===== 5) TA 手机壁纸铺满 =====
+    click('.ic[data-app=peek]'); await sleep(250);
+    const tb = q('.tabg.ph'), ap = q('.app.tah');
+    if (tb && ap) { const a = tb.getBoundingClientRect(), b = ap.getBoundingClientRect(); log('WALL full=' + (Math.abs(a.width - b.width) < 2) + ',' + (Math.abs(a.height - (b.height + 48 * (b.width / 390))) < 3) + ' w=' + Math.round(a.width) + ' appW=' + Math.round(b.width) + ' h=' + Math.round(a.height) + ' appH=' + Math.round(b.height)); }
+    else log('WALL missing tabg.ph=' + !!tb);
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await sleep(5000);
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
-    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const home = async () => { for (let i = 0; i < 10 && !q('.ic[data-app=set]'); i++) { if (!click('[data-act=back]')) { if (!click('.hi[data-act=home]')) break; } await sleep(30); } };
     const d = vars.myphone, F = (k) => ((d.feeds[k] || {}).posts || []).map((p) => p.author + ':' + p.content + (p.zh ? '(' + p.zh + ')' : '') + ' [' + p.comments.map((c) => c.user + (c.to ? '>' + c.to : '') + ':' + c.text + (c.zh ? '(' + c.zh + ')' : '')).join(' | ') + ']');
     log('XHS ' + JSON.stringify(F('xhs')));
     log('X ' + JSON.stringify(F('x')));

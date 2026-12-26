@@ -72,14 +72,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     out.push('main chat: ' + JSON.stringify(((d.chats || {}).main || []).map((m) => m.from + ':' + m.text + '@' + m.src)));
     out.push('contacts: ' + JSON.stringify((d.contacts || []).map((c) => c.name || c.id)));
     // --- 4 朋友圈人名
-    await click('.home [data-app="wx"]'); await click('.tab [data-app="pyq"]');
+    await click('.home [data-app="wx"]'); await click('.wtab [data-act="discover"]'); await click('[data-app="pyq"]');
     const pn = q('.pqn');
     out.push('pyq name: ' + (pn ? pn.textContent + ' h=' + Math.round(pn.getBoundingClientRect().height) + ' cssH=' + getComputedStyle(pn).height : 'NONE'));
     await click('[data-act="home"]');
     // --- 5 上传按钮
-    await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="all"]');
+    await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="look"]');
     out.push('upload buttons: ' + R.querySelectorAll('.upbtn[data-act="up"]').length + ' insideLabel=' + R.querySelectorAll('label .upbtn').length + ' oldLinks=' + R.querySelectorAll('.upb').length + ' btnH=' + getComputedStyle(q('.upbtn')).paddingTop);
     // --- 6 拉取模型
+    await click('[data-act="home"]'); await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="ai"]');
     await click('[data-act="getmodels"][data-k="api"]');
     out.push('getmodels without url: ' + toasts[toasts.length - 1]);
     await setv('input[data-set="apiUrl"]', 'https://x.test'); await setv('input[data-set="apiKey"]', 'sk-1');
@@ -107,8 +108,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await new Promise((res) => { const s = document.createElement('script'); s.src = "../dist/phone.js"; s.onload = res; document.body.appendChild(s); });
     await sleep(400);
     R = document.getElementById('myphone-host').shadowRoot;
-    await click('.lock'); await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="all"]');
-    out.push('new device: persona=' + (q('textarea[data-persona]') || {}).value + ' prov=' + (q('select[data-set="ttsProv"]') || {}).value + ' apiModel=' + (q('input[data-set="apiModel"]') || {}).value);
+    await click('.lock'); await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="role"]');
+    const personaV = (q('textarea[data-persona]') || {}).value; await click('[data-act="home"]'); await click('.home [data-app="set"]'); await click('[data-act="setsec"][data-s="ai"]');
+    out.push('new device: persona=' + personaV + ' prov=' + (q('select[data-set="ttsProv"]') || {}).value + ' apiModel=' + (q('input[data-set="apiModel"]') || {}).value);
   } catch (e) { out.push('FAIL ' + (e.stack || e)); }
   document.getElementById('out').textContent = 'RESULT\n' + out.join('\n') + '\nERRORS(' + errs.length + ')\n' + errs.join('\n') + '\nEND';
 })();

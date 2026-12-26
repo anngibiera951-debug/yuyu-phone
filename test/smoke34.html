@@ -29,7 +29,7 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
   try {
     await sleep(5000);
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
-    const home = async () => { for (let i = 0; i < 8 && click('[data-act=back]'); i++) await sleep(30); };
+    const home = async () => { for (let i = 0; i < 10 && !q('.ic[data-app=set]'); i++) { if (!click('[data-act=back]')) { if (!click('.hi[data-act=home]')) break; } await sleep(30); } };
     const D = () => vars.myphone;
     // 1) TA 相册: 刷新后自动出图, 拍到我的那张带上"我的外貌"
     click('.ic[data-app=peek]'); await sleep(120); click('.tah [data-k=album]'); await sleep(120);
@@ -49,8 +49,8 @@ const addFloor = (lines) => { const id = chat.length; chat.push({ mes: lines.joi
     log('KEEP album n=' + alb().length + ' urls=' + alb().filter((x) => x.url).length + ' first=' + alb()[0].content + ' wallStillInAlbum=' + alb().some((x) => x.url === wu) + ' tiles=' + qa('.tag a').length);
     click('.tag [data-i="1"]'); await sleep(120);
     click('[data-act=back]'); await sleep(60); click('[data-act=back]'); await sleep(60);
-    log('HOME bg pic=' + !!q('.tabg.pic') + ' style=' + /url\(/.test(q('.tabg').getAttribute('style') || ''));
-    click('[data-act=whomenu]'); await sleep(60); log('WHO ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|')); click('.sheet [data-act=pwallx]'); await sleep(900); log('WALL reset=' + !(D().pwall || {}).main + ' pic=' + !!q('.tabg.pic'));
+    log('HOME bg pic=' + !!q('.tabg.ph') + ' style=' + /url\(/.test(q('.tabg').getAttribute('style') || ''));
+    click('[data-act=whomenu]'); await sleep(60); log('WHO ' + qa('.sheet .wrap a').map((e) => e.textContent).join('|')); click('.sheet [data-act=pwallx]'); await sleep(900); log('WALL reset=' + !(D().pwall || {}).main + ' pic=' + !!q('.tabg.ph'));
     // 2) 聊天里拍照
     await home(); click('.ic[data-app=wx]'); await sleep(80); click('[data-act=chat][data-cid=main]'); await sleep(80);
     click('[data-act=pn][data-pn=plus]'); await sleep(80); log('PLUS gen=' + !!q('[data-act="p-gen"]'));

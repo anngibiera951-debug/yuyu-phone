@@ -29,7 +29,7 @@ const addFloor = (lines, user) => { const id = chat.length; chat.push({ mes: lin
   try {
     await sleep(6000);
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
-    const home = async () => { for (let i = 0; i < 8 && click('[data-act=back]'); i++) await sleep(30); };
+    const home = async () => { for (let i = 0; i < 10 && !q('.ic[data-app=set]'); i++) { if (!click('[data-act=back]')) { if (!click('.hi[data-act=home]')) break; } await sleep(30); } };
     const D = () => vars.myphone, txt = (id) => (D().chats[id || 'main'] || []).map((m) => m.from + ':' + (m.type === 'transfer' ? '转账' + m.amount + '/' + m.status : m.text));
     const reroll = async (id, lines) => { chat[id].mes = lines.join('\n'); document.querySelector('.mes[mesid="' + id + '"] .mes_text').innerHTML = '<p>' + lines.join('<br>') + '</p>'; fire('message_swiped', id); fire('message_received', id); await sleep(4500); };
     // 1) 一次性修复: 微博旧帖搬家 + 卡住的转账

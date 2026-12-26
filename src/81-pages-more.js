@@ -139,11 +139,11 @@
     const re = `<a data-act="peekgo" class="${ld ? 'spin' : ''}">↻</a>`;
     if (!k) {
       const ps = D.contacts.filter((x) => !x.group), a = cavatar(c), pw = imgSrc(((D.pwall || {})[cid] || {}).u);
-      const icon = (act, attr, cls, g, lb) => `<div class="ic" data-act="${act}" ${attr}><i class="${cls}">${ico(g)}</i><span>${lb}</span></div>`;
-      return `<div class="app tah ${S.iconGlass !== false ? 'glass' : ''}"><div class="tabg${pw ? ' pic' : ''}"${pw || a ? ` style="background-image:url('${esc(pw || a)}')"` : ''}></div><div class="tatop"><a data-act="back">‹</a>${ps.length > 1 ? `<div class="ppl">${ps.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(dname(x))}</a>`).join('')}</div>` : ''}</div>
+      const icon = (act, attr, cls, g, lb, iid) => `<div class="ic" data-act="${act}" ${attr}>${icBox(iid, cls, ico(g))}<span>${lb}</span></div>`;
+      return `<div class="app tah ${S.iconGlass !== false ? 'glass' : ''}"><div class="tabg${pw ? ' ph' : ''}"${pw || a ? ` style="background-image:url('${esc(pw || a)}')"` : ''}></div><div class="tatop"><a data-act="back">‹</a>${ps.length > 1 ? `<div class="ppl">${ps.map((x) => `<a data-act="findc" data-cid="${x.id}" class="${x.id === cid ? 'on' : ''}">${esc(dname(x))}</a>`).join('')}</div>` : ''}</div>
 <div class="wd"><h1>${hm()}</h1><p>${dayStr(pnow())}</p><p class="taw" data-act="whomenu">${av(a, dname(c))}<span>${nm} 的 iPhone</span>${ico('square-pencil')}</p></div>
-<div class="grid">${Object.keys(PKA).map((x) => icon('peekk', `data-k="${x}"`, PKA[x][1], PKA[x][2], PKA[x][0])).join('')}</div>
-<div class="dock">${cid === 'main' ? icon('peekwx', '', 'i-wx', 'chat-bubble-2-fill', '') : ''}${icon('peekfind', '', 'i-find', 'location-fill', '')}</div></div>`;
+<div class="grid">${Object.keys(PKA).map((x) => icon('peekk', `data-k="${x}"`, PKA[x][1], PKA[x][2], PKA[x][0], x === 'memo' || x === 'album' ? x : 'pk_' + x)).join('')}</div>
+<div class="dock">${cid === 'main' ? icon('peekwx', '', 'i-wx', 'chat-bubble-2-fill', '', 'wx') : ''}${icon('peekfind', '', 'i-find', 'location-fill', '', 'find')}</div></div>`;
     }
     if (k === 'mom') {
       const ms = momsOf(cid);

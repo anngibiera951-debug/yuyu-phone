@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await sleep(800);
     const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)], click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
-    const home = async () => { for (let i = 0; i < 6 && click('[data-act=back]'); i++) await sleep(30); };
+    const home = async () => { for (let i = 0; i < 10 && !q('.ic[data-app=set]'); i++) { if (!click('[data-act=back]')) { if (!click('.hi[data-act=home]')) break; } await sleep(30); } };
     const D = () => vars.myphone || {};
     const last = () => calls[calls.length - 1] || '';
     // 1. 群聊 @ + 摘要

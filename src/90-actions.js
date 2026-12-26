@@ -289,6 +289,32 @@
     mm: (d) => { const o = top(), i = +d.i; if (o.lock || o.done[i] || o.open.includes(i)) return; o.open.push(i); if (o.open.length === 2) { o.moves++; const [a, b] = o.open; if (o.cards[a] === o.cards[b]) { o.done[a] = o.done[b] = 1; o.open = []; } else { o.lock = 1; setTimeout(() => { o.open = []; o.lock = 0; if (top() === o) render(); }, 700); } } render(); },
     rpsopen: () => go({ p: 'grps', w: 0, l: 0, t: 0 }),
     rps: (d) => { const o = top(), me = +d.k, ta = Math.floor(Math.random() * 3), r = (me - ta + 3) % 3; o.me = me; o.ta = ta; o.r = r; if (r === 1) o.w++; else if (r === 2) o.l++; else o.t++; render(); },
+    // 新游戏: 俄罗斯方块 / 贪吃蛇 / 扫雷(状态存在 nav 里的页面对象上, 不调用 API)
+    tetopen: () => { const o = { p: 'tet', b: new Array(TET_W * TET_H).fill(0), score: 0, lines: 0, lv: 1, drop: 650, over: 0, paused: 0, next: '' }; tetSpawn(o); go(o); },
+    tetnew: (d) => { const o = top(); if (o.p !== 'tet') return; const n = { p: 'tet', b: new Array(TET_W * TET_H).fill(0), score: 0, lines: 0, lv: 1, drop: 650, over: 0, paused: 0, next: '' }; tetSpawn(n); if (d.re) nav.pop(); go(n); },
+    tetkey: (d) => { const o = top(); if (o.p === 'tet') tetKey(o, d.k); },
+    snopen: () => { const o = { p: 'snake' }; snNew(o); go(o); },
+    snnew: (d) => { const o = top(); if (o.p !== 'snake') return; const n = { p: 'snake' }; snNew(n); if (d.re) nav.pop(); go(n); },
+    snkey: (d) => { const o = top(); if (o.p === 'snake') snKey(o, d.k); },
+    mnopen: () => { const o = { p: 'mine' }; mnNew(o); go(o); },
+    mnnew: (d) => { const o = top(); if (o.p !== 'mine') return; const n = { p: 'mine' }; mnNew(n); if (d.re) nav.pop(); go(n); },
+    mncell: (d) => { const o = top(); if (o.p !== 'mine' || o.over) return; const i = +d.i, c = o.cells[i]; if (o.flag) { if (c && !c.o) c.f = c.f ? 0 : 1; } else mnOpen(o, i); render(); },
+    mnflagmode: () => { const o = top(); if (o.p !== 'mine') return; o.flag = !o.flag; render(); },
+    mnflag: (d) => { const o = top(); if (o.p !== 'mine' || o.over) return; const c = o.cells[+d.i]; if (c && !c.o) { c.f = c.f ? 0 : 1; render(); } },
+    // 微信底部 tab: 微信 / 通讯录 / 发现 / 我
+    wxhome: () => { const o = top(); if (o.p === 'wx') { if (o.tab) { o.tab = ''; render(); } } else if (o.p === 'contacts' || o.p === 'discover') { nav[nav.length - 1] = { p: 'wx' }; render(); } else go({ p: 'wx' }); },
+    contacts: () => { const o = top(); if (o.p === 'contacts') return; if (o.p === 'wx' || o.p === 'discover') { nav[nav.length - 1] = { p: 'contacts' }; render(); } else go({ p: 'contacts' }); },
+    discover: () => { const o = top(); if (o.p === 'discover') return; if (o.p === 'wx' || o.p === 'contacts') { nav[nav.length - 1] = { p: 'discover' }; render(); } else go({ p: 'discover' }); },
+    groups: () => go({ p: 'groups' }),
+    blklist: () => go({ p: 'freq', blk: 1 }),
+    csidx: (d, el) => { const L = d.l; const t = view.querySelector('#csg_' + L); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
+    // 自定义图标(设置 → 外观与美化 → 主屏图标美化)
+    icset: (d) => { const id = d.id, nm = (APP_ICONS.find((x) => x[0] === id) || [id, id])[1], cur = cusIcon(id); sheet = `<h3>${esc(nm)} 的图标</h3><div class="wrap">${cur ? `<a data-act="icrst" data-id="${id}">恢复默认图标</a>` : ''}<a data-act="icup" data-id="${id}">上传图片</a><a data-act="ictx" data-id="${id}">用 emoji / 文字</a></div><div><a data-act="closesheet">取消</a></div>`; render(); },
+    icup: (d) => { sheet = null; pickImg(240, (u) => { S.icons = S.icons || {}; S.icons[d.id] = u; saveS(); toast('图标已换好'); render(); }); },
+    ictx: (d) => { sheet = null; const id = d.id, cur = (S.icons || {})[id]; ask('用 emoji 或 1~2 个字当图标', ['emoji 或文字,例如 🐱', '背景颜色,如 #ff9500(留空用灰色)'], (t, b) => { if (!t) return; S.icons = S.icons || {}; S.icons[id] = { t: Array.from(t).slice(0, 2).join(''), b: /^#[0-9a-fA-F]{3,8}$/.test(b || '') ? b : '#8e8e93' }; saveS(); render(); }, [cur && cur.t ? cur.t : '', cur && cur.b ? cur.b : '']); },
+    icrst: (d) => { sheet = null; if (S.icons) delete S.icons[d.id]; saveS(); render(); },
+    icclr: () => { sheet = '<h3>把所有图标恢复成默认?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="icclrok">恢复默认</a></div>'; render(); },
+    icclrok: () => { sheet = null; S.icons = {}; saveS(); render(); toast('已恢复默认图标'); },
     exp: (d, el) => el.classList.toggle('op'),
     tr: async (d) => {
       const m = findMsg(d.id); if (!m) return;
@@ -301,12 +327,16 @@
     },
     'p-hbm': () => askTf(true),
     diag: () => diag(),
-    addbook: () => pickFile('.txt,text/plain', async (f) => {
-      const buf = await f.arrayBuffer(); let t;
-      try { t = new win.TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new win.TextDecoder('gbk').decode(buf); }
-      t = t.replace(/\r/g, ''); const id = uid();
-      await IDB.run('readwrite', (s) => s.put(t, id));
-      S.books.push({ id, title: f.name.replace(/\.txt$/i, ''), pos: 0, len: t.length }); saveS(); render();
+    addbook: () => pickFile('.txt,.md,.markdown,.html,.htm,.xhtml,.epub,.docx,text/plain,text/markdown,text/html,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document', async (f) => {
+      try {
+        const r = await bookText(f); let t = String(r.text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+        if (!t) return toast('这个文件里没有读出文字');
+        if (t.length > 8000000) t = t.slice(0, 8000000);
+        const id = uid();
+        await IDB.run('readwrite', (s) => s.put(t, id));
+        S.books.push({ id, title: r.title, pos: 0, len: t.length }); saveS(); render();
+        toast(`已导入《${r.title}》(约 ${(t.length / 10000).toFixed(1)} 万字)`);
+      } catch (e) { toast('导入失败:' + ((e && e.message) || e)); }
     }),
     openbook: async (d) => { const b = S.books[+d.i]; const t = await IDB.run('readonly', (s) => s.get(b.id)).catch(() => null); if (!t) return toast('这本书的文件不在这台设备上了,请重新导入'); go({ p: 'read', i: +d.i, text: t }); rtop(); },
     delbook: (d) => { const b = S.books.splice(+d.i, 1)[0]; saveS(); if (b) IDB.run('readwrite', (s) => s.delete(b.id)).catch(() => {}); render(); },
@@ -438,13 +468,13 @@
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
       if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
-      const img = d.k === 'img', see = d.k === 'see', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : see ? (S.seeUrl || S.apiUrl) : tts ? S[tc.host] : S.apiUrl;
-      if (!base) return toast(img ? '先填生图的接口地址' : see ? '先填识图接口地址(或用上面的独立 API)' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
+      const img = d.k === 'img', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : tts ? S[tc.host] : S.apiUrl;
+      if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : see ? (S.seeKey || S.apiKey) : S.apiKey);
-        const cur = tts ? S[tc.model] : (img ? S.imgModel : see ? (S.seeModel || S.apiModel) : S.apiModel);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : see ? 'seeModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : S.apiKey);
+        const cur = tts ? S[tc.model] : (img ? S.imgModel : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
@@ -532,7 +562,7 @@
     lpStop(); const ms = msgOf(e); if (!ms || ms.classList.contains('me') || !e.target.closest('.av')) return;
     const now = Date.now(); if (avTap[0] === ms.dataset.mid && now - avTap[1] < 380) { avTap = ['', 0]; pat(top().cid, ms.dataset.mid); } else avTap = [ms.dataset.mid, now];
   });
-  root.addEventListener('contextmenu', (e) => { const ms = msgOf(e); if (ms && ms.dataset.mid) { e.preventDefault(); lpStop(); msgMenu(ms.dataset.mid); } });
+  root.addEventListener('contextmenu', (e) => { const ms = msgOf(e); if (ms && ms.dataset.mid) { e.preventDefault(); lpStop(); msgMenu(ms.dataset.mid); return; } const mc = e.target.closest && e.target.closest('.mng i[data-i]'); if (mc && top().p === 'mine') { e.preventDefault(); A.mnflag({ i: mc.dataset.i }); } });
   let sw = null;
   root.addEventListener('pointerdown', (e) => { sw = top().p === 'g2048' && e.target.closest && e.target.closest('.g48') ? [e.clientX, e.clientY] : null; });
   root.addEventListener('pointerup', (e) => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; A.g48({ d: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1) }); });
@@ -540,6 +570,12 @@
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName === 'TEXTAREA') return;
     const m = { ci: 'send', cmi: 'cmt', mq: 'msearch', cli: 'csay', shq: 'shopgo', csq: 'csgo' }[e.target.id];
     if (m) { e.preventDefault(); A[m](); } else if (e.target.id === 'sq') { top().q = e.target.value.trim(); render(); } else if (e.target.closest('.sheet')) A.sheetok();
+  });
+  // 游戏键盘: 俄罗斯方块 / 贪吃蛇(canvas 拿到焦点时方向键生效)
+  root.addEventListener('keydown', (e) => {
+    const o = top(); if (!shown || !o || (e.target && e.target.closest && e.target.closest('input,textarea,select'))) return;
+    if (o.p === 'tet') { const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'rot', ' ': 'drop', Spacebar: 'drop', p: 'pause', P: 'pause' }[e.key]; if (k) { e.preventDefault(); tetKey(o, k); } }
+    else if (o.p === 'snake') { const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ' ': 'pause', Spacebar: 'pause', p: 'pause', P: 'pause' }[e.key]; if (k) { e.preventDefault(); snKey(o, k); } }
   });
   root.addEventListener('input', (e) => { if (e.target.id !== 'pf') return; const q = e.target.value.trim().toLowerCase(); view.querySelectorAll('.plist a').forEach((a) => { a.style.display = a.textContent.toLowerCase().includes(q) ? '' : 'none'; }); });
   root.addEventListener('change', (e) => {
