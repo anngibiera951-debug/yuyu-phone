@@ -48,7 +48,8 @@
     fixImgs(view);
     tick(); badge(); charm();
   }
-  const ask = (title, fields, cb) => { sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) e.focus(); };
+  // vals = 输入框预填的内容(可选; 比如识图结果, 用户可以改一下再点确定)
+  const ask = (title, fields, cb, vals) => { const v = vals || []; sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}" value="${esc(v[i] || '')}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (er) { /* */ } } };
   let askCb = null;
   // 列表选择弹层(选模型 / 选音色): list = [{ id, label, sub }]
   let pickCb = null, pickList = [];

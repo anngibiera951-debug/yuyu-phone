@@ -84,7 +84,8 @@
     const o = top(); if (o.p !== 'chat') return;
     const m = chatOf(o.cid).find((x) => x.id === mid); if (!m) return;
     const plain = m.type !== 'transfer' && m.type !== 'order';
-    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
+    const canSee = m.type === 'image' && !!m.url && m.from !== 'sys' && seeReady();
+    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${canSee ? `<a data-act="msee" data-id="${m.id}">AI 识图</a>` : ''}${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
     render();
   }
   // 拍一拍: 双击对方头像。只留一行提示, 不调用 API
@@ -141,7 +142,7 @@
 /* ---------- 字体(整台手机) ---------- */
 /* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
 `;
-  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
+  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey', 'seeKey', 'seeUrl'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
   const A = {
@@ -396,7 +397,33 @@
     'p-tfm': () => askTf(false),
     'p-loc': () => ask('发送位置', ['地点名称', '详细地址(可选)'], (a, b) => { if (a) { panel = ''; sendMsg(top().cid, { type: 'location', name: a, addr: b }); } }),
     'p-voi': () => ask('发送语音', ['你说的话'], (a) => { if (a) { panel = ''; sendMsg(top().cid, { type: 'voice', text: a }); } }),
-    'p-img': () => { const cid = top().cid; pickImg(720, (u) => ask('图片里是什么?(可不填;填了 TA 才知道内容)', ['例如:我刚做的晚饭'], (a) => { panel = ''; sendMsg(cid, { type: 'image', url: u, text: a || '一张照片' }); })); },
+    'p-img': () => { const cid = top().cid; pickImg(720, async (u) => {
+      // 开了 AI 识图: 先让 AI 看图写下内容描述, 预填到输入框里(可以改), TA 据此知道图片里是什么
+      let pre = '';
+      // (没配置识图接口时不提示, 照旧手写描述)
+      if (seeOn() && seeReady()) { toast('正在识图…'); try { pre = await aiSee(u); } catch (e) { toast(e.message || String(e)); } }
+      ask('图片里是什么?(可不填;填了 TA 才知道内容)', ['例如:我刚做的晚饭'], (a) => { panel = ''; sendMsg(cid, { type: 'image', url: u, text: a || '一张照片' }); }, [pre]);
+    }); },
+    // 长按图片消息 → AI 识图: 结果记在这张图上(D.see), 相册里也能看到
+    msee: async (d) => {
+      const o = top(), m = chatOf(o.cid).find((x) => x.id === d.id); if (!m || !m.url) return;
+      const key = seeKey(m.url); seeBusy.add(key);
+      sheet = `<h3>AI 识图</h3><p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#8e8e93;text-align:left">正在看这张图…</p><div><a data-act="closesheet">关闭</a></div>`; render();
+      let t = '', er = '';
+      try { t = await aiSee(m.url); m.see = t; seePut(m.url, t); saveD(); } catch (e) { er = (e && e.message) || String(e); }
+      seeBusy.delete(key);
+      if (!sheet || !/AI 识图/.test(String(sheet))) return;   // 中途已经关掉或打开了别的弹层
+      sheet = `<h3>AI 识图</h3><p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#333;text-align:left;white-space:pre-wrap;-webkit-user-select:text;user-select:text">${esc(er ? er : t)}</p><div><a data-act="closesheet">关闭</a></div>`; render();
+    },
+    // 相册看照片 → AI 识图
+    phsee: async (d) => {
+      const u = d.u, key = seeKey(u); if (seeBusy.has(key)) return;
+      let real = u; if (isRef(u)) real = (await imgGet(u.slice(IMGREF.length))) || '';
+      if (!real) return toast('这张图不在这台设备上,没法识图');
+      seeBusy.add(key); render();
+      try { const t = await aiSee(real); seePut(u, t); saveD(); } catch (e) { toast(e.message || String(e)); }
+      seeBusy.delete(key); if (top().p === 'album' && top().i != null) render();
+    },
     'p-shm': () => { if (!M.cur) return toast('先在音乐里放一首歌'); panel = ''; sendMsg(top().cid, { type: 'music', name: M.cur.name, artist: M.cur.artist }); },
     'p-poke': () => { panel = ''; render(); if (isMain()) flushMain(); else reply(top().cid); },
     'p-clr': () => { sheet = '<h3>清空和 TA 的聊天记录?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="clrok">清空</a></div>'; render(); },
@@ -411,13 +438,13 @@
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
       if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
-      const img = d.k === 'img', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : tts ? S[tc.host] : S.apiUrl;
-      if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
+      const img = d.k === 'img', see = d.k === 'see', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : see ? (S.seeUrl || S.apiUrl) : tts ? S[tc.host] : S.apiUrl;
+      if (!base) return toast(img ? '先填生图的接口地址' : see ? '先填识图接口地址(或用上面的独立 API)' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : S.apiKey);
-        const cur = tts ? S[tc.model] : (img ? S.imgModel : S.apiModel);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : see ? (S.seeKey || S.apiKey) : S.apiKey);
+        const cur = tts ? S[tc.model] : (img ? S.imgModel : see ? (S.seeModel || S.apiModel) : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : see ? 'seeModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
@@ -526,7 +553,7 @@
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
     if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
-    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn', 'trOn', 'trApi'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
+    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'seeOn', 'iconGlass', 'autoOn', 'trOn', 'trApi'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
     const was = inlineOn();

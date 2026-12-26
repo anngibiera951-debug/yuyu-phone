@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:47 yuyu-stamp:9e7ae7f010 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:48 yuyu-stamp:462611ae57 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -58,7 +58,7 @@
     x: null, y: null, shown: true, inline: true, charm: '🧸', charmOn: true, bead: '#f7b5c8', lock: true, favs: [], myStickers: [], books: [], api: true, toMain: false, cav: {}, chatBg: '', lockBg: '', server: 'netease',
     autoReply: true, xAdult: false, shopAdult: false, cmtNow: false, pyqCover: '', persona: {}, plans: {}, voices: {}, peekMe: false,
     imgUrl: '', imgKey: '', imgModel: '', imgSize: '1024x1024', imgStyle: '', imgAuto: false, myLook: '', iconGlass: true, css: '', cssInline: '', cssOn: true, imgMax: 3, imgProv: 'openai', naiKey: '', naiModel: 'nai-diffusion-4-5-full', naiSize: '832x1216', naiNeg: '', naiSteps: 28, naiScale: 5, naiSampler: 'k_euler_ancestral', tone: '', ring: '',
-    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', trApi: false, bbiSave: true, stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
+    ttsOn: false, ttsAuto: false, ttsHost: 'https://api.minimaxi.com', ttsKey: '', ttsGroup: '', ttsModel: 'speech-02-hd', ttsVoice: 'female-shaonv', ttsUserVoice: 'male-qn-qingse', ttsSpeed: 1, ttsProv: 'minimax', autoOn: true, trOn: true, trLang: '', trApi: false, bbiSave: true, stkTa: true, freqOn: true, remTalk: true, oaHost: '', oaKey: '', oaModel: 'tts-1', oaVoice: 'alloy', oaUserVoice: '', oaVoices: {}, elKey: '', elHost: 'https://api.elevenlabs.io', elModel: 'eleven_multilingual_v2', elVoice: '', elUserVoice: '', elVoices: {}, seeOn: true, seeUrl: '', seeKey: '', seeModel: '', inlineStrong: false, listenTalk: true, idleOn: false, idleMin: 30, shared: {}, sharedMin: {}, sound: true, vib: true, callIn: true, keyLocal: false,
     musicApi: ['https://api.qijieya.cn/meting/', 'https://metingapi.nanorocky.top/', 'https://api.i-meto.com/meting/api', 'https://api.injahow.cn/meting/', 'https://api.amarea.cn/meting/', 'https://api.moeyao.cn/meting/'],
   }, lsS, srvPick);
   /* 本机的大图(没传上酒馆的头像/壁纸/表情, 以 data: 开头的整张图)不放 localStorage —— 浏览器给每个网站只有约 5MB, 很容易被撑满。
@@ -111,7 +111,7 @@
   }).catch(() => { bigKeys = []; });
   let bigT = 0;
   // 打开"密钥只存本机"后, 这些键不会同步到酒馆服务器的 settings.json
-  const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
+  const KEYK = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey', 'seeKey', 'seeUrl'];
   // 生图是否可用: NovelAI(可以直接用酒馆里保存的密钥)或填了 OpenAI 兼容接口
   const imgOn = () => S.imgProv === 'nai' || S.imgProv === 'bbi' || !!S.imgUrl;
   let srvT = 0;
@@ -507,6 +507,60 @@
     const list = (Array.isArray(j) ? j : j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x && (x.id || x.name))).filter(Boolean).map(String);
     if (!list.length) throw new Error('接口没有返回模型列表,请手动填写模型名');
     return [...new Set(list)].sort();
+  }
+
+  /* ---------- AI 识图(看图): OpenAI 兼容的 /chat/completions, content 里带 image_url ---------- */
+  // 识图接口: 设置里的 seeUrl/seeKey/seeModel; 地址留空时用"独立 API"(apiUrl/apiKey/apiModel)
+  const seeCfg = () => {
+    const su = String(S.seeUrl || '').trim();
+    return { url: su || String(S.apiUrl || '').trim(), key: String((su ? S.seeKey : (S.apiKey || S.seeKey)) || '').trim(), model: String(S.seeModel || S.apiModel || '').trim() };
+  };
+  const seeOn = () => S.seeOn !== false;
+  const seeReady = () => { const c = seeCfg(); return !!(c.url && c.model); };
+  const seeBusy = new Set();   // 正在识图的照片(相册里按图片地址记)
+  const SEE_PROMPT = '请用中文简洁描述这张图片:画面里有什么、人物的动作和表情、场景和氛围。像给看不见图片的朋友描述照片一样,1~3 句话,不超过 120 字;如果是截图、文字图片或表情包,就写出上面主要的文字和意思。只输出描述本身,不要寒暄,不要用"这张图片"开头。';
+  // 太长会切坏 emoji(个别接口会报 failed to read request body), 按字符截断
+  const clipSee = (s, n) => { const a = Array.from(String(s || '')); let r = a.slice(0, n).join(''); while (r && !r.isWellFormed()) r = r.slice(0, -1); return r; };
+  // 识图: src 可以是 data:、酒馆服务器上的路径、http(s) 链接或本机图 mpimg: 记号; 返回一段中文描述
+  async function aiSee(src, extra) {
+    const c = seeCfg();
+    if (!c.url || !c.model) throw new Error('先在 设置 → AI 接口、生图与语音 → AI 识图 里填识图接口和模型(要支持看图)');
+    let url = String(src || '');
+    // 本机存的图、服务器上的相对路径: 先取成 data URL 再交给接口(远程接口拿不到本机路径)
+    try {
+      if (isRef(url)) url = (await imgGet(url.slice(IMGREF.length))) || '';
+      else if (url && !/^(?:data:|https?:)/i.test(url)) {
+        const r = await win.fetch(url, { headers: ctx().getRequestHeaders ? ctx().getRequestHeaders() : {} });
+        if (r && r.ok) { const b = await r.blob(); url = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); }
+      }
+    } catch (e) { /* 取不到就按原链接传 */ }
+    if (!url) throw new Error('找不到这张图片');
+    if (/^data:/i.test(url)) url = await shrink(url);
+    const base = c.url.replace(/\/+$/, '').replace(/\/(?:chat\/completions|completions)$/i, '');
+    const ep = base + (/\/v\d+[a-z]*$/i.test(base) ? '' : '/v1') + '/chat/completions';
+    const text = String(extra || '').trim() || SEE_PROMPT;
+    const r = await xfetch(ep, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, c.key ? { Authorization: 'Bearer ' + c.key } : {}), body: JSON.stringify({ model: c.model, stream: false, messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url } }] }] }) });
+    const raw = await r.text().catch(() => '');
+    if (!r.ok) throw new Error(`识图失败 ${r.status} ${raw.slice(0, 140)}`);
+    let out = '';
+    if (/^\s*data:/m.test(raw)) {
+      // 有的中转不管 stream:false 都回 SSE
+      out = raw.split(/\n/).map((l) => { const m = /^data:\s*(.*)$/.exec(l.trim()); if (!m || m[1] === '[DONE]') return ''; try { const j = JSON.parse(m[1]), d = (j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message)) || {}; return typeof d.content === 'string' ? d.content : ''; } catch (e) { return ''; } }).join('');
+    } else {
+      let j = {}; try { j = JSON.parse(raw); } catch (e) { /* */ }
+      const msg = ((j.choices || [])[0] || {}).message || {};
+      out = typeof msg.content === 'string' ? msg.content : Array.isArray(msg.content) ? msg.content.map((p) => (p && (p.text || '') ) || '').join('') : '';
+    }
+    out = String(out || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/^[\s\S]*<\/think(?:ing)?>/i, '').trim().replace(/^["“「]+|["”」]+$/g, '').replace(/^这张(?:图片|照片|图)(?:里|上|中)?(?:是|有|显示了?)?[:：,]?\s*/, '').trim();
+    if (!out) throw new Error('识图接口没有返回内容');
+    return clipSee(out, 300);
+  }
+  // 照片的识图结果记在哪(D.see): 按图片地址记, 相册、聊天里共用; 最多留 200 条
+  const seeKey = (u) => hashS('see|' + String(u || ''));
+  function seePut(u, t) {
+    if (!D || !u || !t) return;
+    D.see = D.see || {}; D.see[seeKey(u)] = t;
+    const ks = Object.keys(D.see); if (ks.length > 200) ks.slice(0, 60).forEach((k) => delete D.see[k]);
   }
 
   /* ---------- 同步到主线剧情 ---------- */
@@ -1718,7 +1772,10 @@ ${o.quote ? `<div class="qbar"><span>引用 ${esc(o.quote.who)}: ${esc(o.quote.t
   };
   P.album = (o) => {
     const l = albumList(), x = o.i != null ? l[o.i] : null;
-    if (x) return `<div class="app phv">${nb(`${o.i + 1} / ${l.length}`)}<div class="body"><img data-act="zoom" src="${esc(x.u)}"><p>${esc(x.by)}${x.ts ? ' · ' + ago(x.ts) : ''}</p>${x.t ? `<p>${esc(x.t.slice(0, 140))}</p>` : ''}<div class="tbtn"><a data-act="phnav" data-d="-1">‹ 上一张</a><a data-act="phwall" data-u="${esc(x.u)}" style="background:#34c759">设为壁纸</a><a data-act="phnav" data-d="1">下一张 ›</a></div><div class="tbtn" style="margin-top:10px"><a data-act="phwallta" data-u="${esc(x.u)}" style="background:#0a84ff">设为 ${esc(dname(contact(soloId())))} 的手机壁纸</a></div></div></div>`;
+    if (x) {
+      const vk = seeKey(x.u), sv = (D.see || {})[vk] || '', sb = seeBusy.has(vk);
+      return `<div class="app phv">${nb(`${o.i + 1} / ${l.length}`)}<div class="body"><img data-act="zoom" src="${esc(x.u)}"><p>${esc(x.by)}${x.ts ? ' · ' + ago(x.ts) : ''}</p>${x.t ? `<p>${esc(x.t.slice(0, 140))}</p>` : ''}${sv ? `<p style="text-align:left;max-width:300px;margin:10px auto 0;padding:9px 12px;border-radius:10px;background:rgba(0,0,0,.05);color:#333;font-size:13.5px;line-height:1.55;white-space:pre-wrap"><b style="display:block;font-size:11.5px;font-weight:600;color:#8e8e93;margin-bottom:2px">AI 识图</b>${esc(sv)}</p>` : sb ? '<p>AI 正在看这张图…</p>' : ''}<div class="tbtn"><a data-act="phnav" data-d="-1">‹ 上一张</a><a data-act="phwall" data-u="${esc(x.u)}" style="background:#34c759">设为壁纸</a><a data-act="phnav" data-d="1">下一张 ›</a></div><div class="tbtn" style="margin-top:10px"><a data-act="phwallta" data-u="${esc(x.u)}" style="background:#0a84ff">设为 ${esc(dname(contact(soloId())))} 的手机壁纸</a>${seeReady() ? `<a data-act="phsee" data-u="${esc(x.u)}" style="background:#5e5ce6">${sb ? '识图中…' : sv ? '重新识图' : 'AI 识图'}</a>` : ''}</div></div></div>`;
+    }
     return `<div class="app">${nb('相册')}<div class="body">${l.length ? `<div class="albg">${l.map((p, i) => `<a data-act="phopen" data-i="${i}"><img src="${esc(p.u)}" loading="lazy"></a>`).join('')}</div>` : '<p class="emp">还没有照片<br>聊天里发的图片、朋友圈 / 小红书 / X 的配图会自动收进这里</p>'}</div></div>`;
   };
   P.find = (o) => {
@@ -1769,6 +1826,8 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       : nai
       ? f('naiKey', 'NovelAI Token(留空 = 使用酒馆里已经保存的 NovelAI 密钥)', 'pst-...', 'pw') + f('naiModel', '模型(可以手填:官方出了新型号,直接填它的名字就能用)', 'nai-diffusion-5-full(V5) / nai-diffusion-4-5-full') + '<a class="upbtn" data-act="getmodels" data-k="img">选择模型</a>' + f('naiSize', '尺寸(宽x高)', '832x1216 竖图 / 1216x832 横图 / 1024x1024 方图') + f('naiSteps', '步数(超过 28 会额外消耗点数)', '28', 'n') + f('naiScale', '提示词相关度(Scale)', '5', 'n') + f('naiSampler', '采样器', 'k_euler_ancestral') + f('naiNeg', '负面提示词(留空用默认)', 'lowres, bad anatomy, bad hands, worst quality …') + f('imgStyle', '固定画风 / 质量词前缀(英文 tag,可选)', 'masterpiece, best quality, very aesthetic') + '<p class="tip">需要 NovelAI 订阅账号。Token 在 NovelAI 网站的 设置 → Account → Get Persistent API Token 里获取;已经在酒馆里连接过 NovelAI 的可以留空。用最新的 V5 模型(nai-diffusion-5-full)时建议在这里填 Token:留空走的是酒馆自带的 NovelAI 接口,酒馆版本旧的话不认新模型。</p>'
       : f('imgUrl', '接口地址', 'https://xxx/v1 或完整的 /v1/images/generations') + f('imgKey', '密钥', 'sk-...', 'pw') + f('imgModel', '模型', 'dall-e-3 / flux / gpt-image-1 …') + '<a class="upbtn" data-act="getmodels" data-k="img">' + ico('arrow-clockwise') + ' 拉取模型列表</a>' + f('imgSize', '尺寸', '1024x1024') + f('imgStyle', '固定画风前缀(英文,可选)', 'photo, iphone snapshot, natural light')) + f('imgMax', '每条帖子最多几张配图(1~9;每张图调用一次生图接口)', '3', 'n') + tg('imgAuto', '自动生成配图(刷新帖子时前 3 条;TA 的手机相册;购物搜索结果前 4 件)') + `<label>TA 的外貌(当前角色卡:${esc(cardName())};画到 TA 的时候带上,NovelAI 写英文 tag)<input data-look value="${esc(taLook())}" placeholder="1boy, short black hair, tall, black suit"></label>` + f('myLook', '我的外貌(画到"我"的时候带上:聊天里的"拍照"、我发帖的 AI 配图、TA 拍到我的照片;NovelAI 写英文 tag)', '1girl, long black hair, brown eyes, white dress');
+    const sc = seeCfg(), seeOK = seeReady();
+    const seeRows = `${tg('seeOn', 'AI 识图:发图片时先让 AI 看图并写下内容描述(TA 据此知道图片里是什么);长按聊天里的图片、相册里看照片也能点"AI 识图"')}${f('seeUrl', '识图接口地址(留空则用上面"独立 API"里的接口地址)', 'https://xxx/v1 或完整的 /v1/chat/completions')}${f('seeKey', '识图密钥(留空则用上面"独立 API"里的密钥)', 'sk-...', 'pw')}${f('seeModel', '识图模型(要能看图:gpt-4o / gemini-2.5-flash / qwen-vl-max / glm-4v 等;留空则用上面的模型名)', 'gpt-4o')}<a class="upbtn" data-act="getmodels" data-k="see">${ico('arrow-clockwise')} 拉取模型列表</a>${seeOK ? `<p class="tip" style="text-align:left">✓ 识图已可用:${esc(sc.model)} @ ${esc(sc.url.replace(/^https?:\/\//, '').slice(0, 48))}</p>` : `<p class="tip" style="text-align:left">⚠ 还不能识图:需要填识图接口地址和模型(或先填好上面"独立 API"的地址和模型)</p>`}<p class="tip">走 OpenAI 兼容的 /chat/completions 接口,请求里带图片(image_url)。每次识图调用一次 API。识图结果会写进图片消息的描述里:聊天气泡、相册、正文气泡(正文气泡模式)里显示的都是这段描述。</p>`;
     const ck = D.clk, pn = pnow(), p2 = (n) => String(n).padStart(2, '0');
     const clkBox = `<div class="mseg"><a data-act="clkreal" class="${ck ? '' : 'on'}">现实时间</a><a data-act="clkcus" class="${ck ? 'on' : ''}">自定义时间</a></div><p class="mtip">${ck ? '手机上的日期和时间按下面设的来,并且会告诉 AI"现在"是什么时候。' : '手机上的日期和时间和现实一样。剧情不在现在这个时间时,可以改成自定义。'}</p>${ck ? `<label>手机现在的日期和时间<input type="datetime-local" id="clkv" value="${pn.getFullYear()}-${p2(pn.getMonth() + 1)}-${p2(pn.getDate())}T${p2(pn.getHours())}:${p2(pn.getMinutes())}"></label><label class="tg">让时间停在这一刻(关掉则从设定的时间开始照常往前走)<input type="checkbox" id="clkfz" ${ck.fix != null ? 'checked' : ''}><i></i></label><button data-act="clkset" style="background:#007aff">保存</button>` : ''}<p class="tip">只对当前这个聊天生效(每个聊天可以有自己的时间)。状态栏、主屏、日历和消息时间都会跟着变。</p>`;
     const SEC = [
@@ -1783,6 +1842,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['ai', 'wand-stars #5856d6', 'AI 接口', '默认跟随酒馆当前 API;也可以单独指定接口', `${tg('api', '允许小手机调用 API(关闭后社交、查找、通话等都不再请求 AI)')}${tg('usePreset', '生成时使用酒馆预设(需要破限时开启)')}${tg('aiStream', '手机请求使用流式(接口只支持流式时开启;遇到 not valid JSON 报错会自动开启)')}<label>自定义提示词 / 破限词(可选;手机的每一次请求都会放在最前面。只想用酒馆预设里的破限,开上面的"使用酒馆预设"就行)<textarea data-set="jb" rows="4" placeholder="留空则不加">${esc(S.jb || '')}</textarea></label>${f('ctxN', '参考主线剧情的楼层数', '', 'n')}${f('histN', '参考微信记录条数', '', 'n')}<h4>独立 API(可选,留空则用酒馆当前 API)</h4>${f('apiUrl', '接口地址', 'https://xxx/v1')}${f('apiKey', '密钥', 'sk-...', 'pw')}${f('apiModel', '模型名', '可手动填写,或点下面的按钮选择')}<a class="upbtn" data-act="getmodels" data-k="api">${ico('arrow-clockwise')} 拉取模型列表</a>`],
       ['soc', 'globe #32ade6', '社交平台', '朋友圈、小红书、微博、X、购物', `${tg('aiPost', '允许 AI 替我发帖(朋友圈 / 小红书 / 微博 / X,会标注"AI 代发")')}${tg('cmtNow', '我发帖/评论后立即获得回复(关掉则等下次刷新时一起回复,省 API)')}${tg('xAdult', 'X 以成人向内容为主(仅限成年角色)')}<label>小红书的自定义提示词(留空用默认;写你想要的内容方向和风格,刷新小红书时生效)<textarea data-set="pXhs" rows="3" placeholder="例:多发校园八卦和探店,语气夸张,少用 emoji">${esc(S.pXhs || '')}</textarea></label><label>微博的自定义提示词(留空用默认)<textarea data-set="pWb" rows="3" placeholder="例:以娱乐圈八卦和超话为主,热搜多一些明星相关">${esc(S.pWb || '')}</textarea></label><label>X 的自定义提示词(留空用默认)<textarea data-set="pX" rows="3" placeholder="例:以游戏圈和同人圈的讨论为主">${esc(S.pX || '')}</textarea></label>${tg('shopAdult', '购物/外卖可以出现成人用品(仅限成年角色)')}`],
       ['img', 'photo-fill #ff9500', '生图', '朋友圈 / X / 小红书配图:OpenAI 兼容接口或 NovelAI', imgRows],
+      ['see', 'eye-fill #5856d6', 'AI 识图', '发图时自动识别图片内容;长按图片、相册里也能识图', seeRows],
       ['tts', 'mic-fill #00c7be', '语音', 'MiniMax / ElevenLabs / OpenAI 兼容接口,朗读语音消息', `${tg('ttsOn', '开启语音:点语音消息会朗读')}${tg('ttsAuto', '对方发来语音消息时自动播放')}${ttsRows}${f('ttsSpeed', el ? '语速(0.7~1.2)' : oa ? '语速(0.25~4,1 是正常)' : '语速(0.5~2)', '1', 'n')}<p class="tip">每个联系人可在聊天右上角 ··· 里单独设置音色</p><button data-act="ttstest" style="background:#5e5ce6">试听 TA 的声音</button>`],
       ['other', 'square-grid-2x2-fill #8e8e93', '其他', '表情包线路、音乐接口', `<label>表情包线路(图片裂了就换)<select data-set="cdn">${CDNS.map((c, i) => `<option value="${i}" ${+S.cdn === i ? 'selected' : ''}>线路${i + 1} · ${c.split('/')[2]}</option>`).join('')}</select></label><label>音乐接口(一行一个,按顺序尝试)<textarea data-set="musicApi" rows="4">${esc(S.musicApi.join('\n'))}</textarea></label>`],
       ['data', 'tray-full-fill #636366', '数据与诊断', '多端同步、导入导出、密钥保存位置、清空', `<p class="tip">多端同步:聊天里的手机数据跟着聊天存在酒馆;设置(人设、歌单、表情、音色、各 API 密钥等)也会自动存到酒馆服务器,换设备登录同一个酒馆、刷新页面就能读到。手机位置和大小、阅读里的小说、上传的铃声只留在本机。</p>${tg('keyLocal', 'API 密钥和独立接口地址只存在本机(不同步到酒馆服务器;换设备要重新填)')}<button data-act="stor" style="background:#8e8e93">查看本机存储占用 / 清理</button><button data-act="expd" style="background:#34c759">导出手机数据(本聊天 + 设置)</button><button data-act="impd" style="background:#ff9f0a">导入手机数据</button><p class="tip">导出文件不含各种 API 密钥;导入会覆盖本聊天的手机数据。阅读里的小说存在本机,不随数据导出。</p>
@@ -1795,7 +1855,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
       ['role', 'person-2-fill #af52de', '角色与时间', '补充人设、多人卡名单、剧情里的日期时间', ['role', 'time']],
       ['auto', 'hand-raised-fill #ff9f0a', '角色自主行为', 'TA 主动找我、来电、发表情包、加好友、偷看手机、写日记', ['auto']],
       ['chat', 'chat-bubble-2-fill #34c759', '聊天与通知', '小手机 / 正文气泡模式、自动回复、提示音、来电', ['chat', 'noti']],
-      ['ai', 'wand-stars #5856d6', 'AI 接口、生图与语音', '聊天用的 API、生图接口、朗读语音的接口', ['ai', 'img', 'tts']],
+      ['ai', 'wand-stars #5856d6', 'AI 接口、生图与语音', '聊天用的 API、生图接口、AI 识图、朗读语音的接口', ['ai', 'img', 'see', 'tts']],
       ['soc', 'globe #32ade6', '社交与其他功能', '朋友圈、小红书、微博、X、购物、表情包线路、音乐接口', ['soc', 'other']],
       ['data', 'tray-full-fill #636366', '数据与诊断', '多端同步、导入导出、密钥保存位置、清空', ['data']],
     ];
@@ -2078,7 +2138,8 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     fixImgs(view);
     tick(); badge(); charm();
   }
-  const ask = (title, fields, cb) => { sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) e.focus(); };
+  // vals = 输入框预填的内容(可选; 比如识图结果, 用户可以改一下再点确定)
+  const ask = (title, fields, cb, vals) => { const v = vals || []; sheet = `<h3>${title}</h3>${fields.map((f, i) => `<input id="sf${i}" placeholder="${esc(f)}" value="${esc(v[i] || '')}">`).join('')}<div><a data-act="closesheet">取消</a><a class="ok" data-act="sheetok">确定</a></div>`; askCb = cb; render(); const e = view.querySelector('#sf0'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (er) { /* */ } } };
   let askCb = null;
   // 列表选择弹层(选模型 / 选音色): list = [{ id, label, sub }]
   let pickCb = null, pickList = [];
@@ -2170,7 +2231,8 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const o = top(); if (o.p !== 'chat') return;
     const m = chatOf(o.cid).find((x) => x.id === mid); if (!m) return;
     const plain = m.type !== 'transfer' && m.type !== 'order';
-    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
+    const canSee = m.type === 'image' && !!m.url && m.from !== 'sys' && seeReady();
+    sheet = `<h3 style="font-weight:400;font-size:14px;color:#666">${esc(clip(msgText(m, contact(o.cid)), 40))}</h3><div>${canSee ? `<a data-act="msee" data-id="${m.id}">AI 识图</a>` : ''}${plain ? `<a data-act="mq" data-id="${m.id}">引用</a><a data-act="mcopy" data-id="${m.id}">复制</a>` : ''}${m.from === 'me' && plain ? `<a data-act="mrecall" data-id="${m.id}">撤回</a>` : ''}<a data-act="mdel" data-id="${m.id}">删除</a></div>`;
     render();
   }
   // 拍一拍: 双击对方头像。只留一行提示, 不调用 API
@@ -2227,7 +2289,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
 /* ---------- 字体(整台手机) ---------- */
 /* .phone, .phone input, .phone textarea { font-family: "你的字体", sans-serif; } */
 `;
-  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey'];
+  const SECRET = ['apiKey', 'imgKey', 'ttsKey', 'elKey', 'oaKey', 'apiUrl', 'naiKey', 'seeKey', 'seeUrl'];
   const LOCAL = ['x', 'y', 'mx', 'my', 'bx', 'by', 'shown', 'zoom', 'books'];
   let pendImp = null;
   const A = {
@@ -2482,7 +2544,33 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     'p-tfm': () => askTf(false),
     'p-loc': () => ask('发送位置', ['地点名称', '详细地址(可选)'], (a, b) => { if (a) { panel = ''; sendMsg(top().cid, { type: 'location', name: a, addr: b }); } }),
     'p-voi': () => ask('发送语音', ['你说的话'], (a) => { if (a) { panel = ''; sendMsg(top().cid, { type: 'voice', text: a }); } }),
-    'p-img': () => { const cid = top().cid; pickImg(720, (u) => ask('图片里是什么?(可不填;填了 TA 才知道内容)', ['例如:我刚做的晚饭'], (a) => { panel = ''; sendMsg(cid, { type: 'image', url: u, text: a || '一张照片' }); })); },
+    'p-img': () => { const cid = top().cid; pickImg(720, async (u) => {
+      // 开了 AI 识图: 先让 AI 看图写下内容描述, 预填到输入框里(可以改), TA 据此知道图片里是什么
+      let pre = '';
+      // (没配置识图接口时不提示, 照旧手写描述)
+      if (seeOn() && seeReady()) { toast('正在识图…'); try { pre = await aiSee(u); } catch (e) { toast(e.message || String(e)); } }
+      ask('图片里是什么?(可不填;填了 TA 才知道内容)', ['例如:我刚做的晚饭'], (a) => { panel = ''; sendMsg(cid, { type: 'image', url: u, text: a || '一张照片' }); }, [pre]);
+    }); },
+    // 长按图片消息 → AI 识图: 结果记在这张图上(D.see), 相册里也能看到
+    msee: async (d) => {
+      const o = top(), m = chatOf(o.cid).find((x) => x.id === d.id); if (!m || !m.url) return;
+      const key = seeKey(m.url); seeBusy.add(key);
+      sheet = `<h3>AI 识图</h3><p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#8e8e93;text-align:left">正在看这张图…</p><div><a data-act="closesheet">关闭</a></div>`; render();
+      let t = '', er = '';
+      try { t = await aiSee(m.url); m.see = t; seePut(m.url, t); saveD(); } catch (e) { er = (e && e.message) || String(e); }
+      seeBusy.delete(key);
+      if (!sheet || !/AI 识图/.test(String(sheet))) return;   // 中途已经关掉或打开了别的弹层
+      sheet = `<h3>AI 识图</h3><p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#333;text-align:left;white-space:pre-wrap;-webkit-user-select:text;user-select:text">${esc(er ? er : t)}</p><div><a data-act="closesheet">关闭</a></div>`; render();
+    },
+    // 相册看照片 → AI 识图
+    phsee: async (d) => {
+      const u = d.u, key = seeKey(u); if (seeBusy.has(key)) return;
+      let real = u; if (isRef(u)) real = (await imgGet(u.slice(IMGREF.length))) || '';
+      if (!real) return toast('这张图不在这台设备上,没法识图');
+      seeBusy.add(key); render();
+      try { const t = await aiSee(real); seePut(u, t); saveD(); } catch (e) { toast(e.message || String(e)); }
+      seeBusy.delete(key); if (top().p === 'album' && top().i != null) render();
+    },
     'p-shm': () => { if (!M.cur) return toast('先在音乐里放一首歌'); panel = ''; sendMsg(top().cid, { type: 'music', name: M.cur.name, artist: M.cur.artist }); },
     'p-poke': () => { panel = ''; render(); if (isMain()) flushMain(); else reply(top().cid); },
     'p-clr': () => { sheet = '<h3>清空和 TA 的聊天记录?</h3><div><a data-act="closesheet">取消</a><a class="ok" data-act="clrok">清空</a></div>'; render(); },
@@ -2497,13 +2585,13 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     pickit: (d) => { const x = pickList[+d.i], cb = pickCb; sheet = null; pickCb = null; render(); if (x && cb) cb(x.id); },
     getmodels: async (d) => {
       if (d.k === 'img' && S.imgProv === 'nai') return pick('选择 NovelAI 模型', NAIM.map((m) => ({ id: m, label: m })), S.naiModel, (m) => { S.naiModel = m; saveS(); render(); toast('已选择 ' + m); });
-      const img = d.k === 'img', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : tts ? S[tc.host] : S.apiUrl;
-      if (!base) return toast(img ? '先填生图的接口地址' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
+      const img = d.k === 'img', see = d.k === 'see', tts = d.k === 'tts', tc = ttsCfg(), base = img ? S.imgUrl : see ? (S.seeUrl || S.apiUrl) : tts ? S[tc.host] : S.apiUrl;
+      if (!base) return toast(img ? '先填生图的接口地址' : see ? '先填识图接口地址(或用上面的独立 API)' : tts ? '先填语音接口地址' : '接口地址留空时跟随酒馆当前的 API,模型在酒馆里选;要单独指定就先填接口地址');
       toast('正在拉取模型列表…');
       try {
-        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : S.apiKey);
-        const cur = tts ? S[tc.model] : (img ? S.imgModel : S.apiModel);
-        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
+        const l = tts ? await fetchModels(isOa() ? base.replace(/\/audio\/speech\/?$/, '') : base, S[tc.key], !isOa()) : await fetchModels(base, img ? S.imgKey : see ? (S.seeKey || S.apiKey) : S.apiKey);
+        const cur = tts ? S[tc.model] : (img ? S.imgModel : see ? (S.seeModel || S.apiModel) : S.apiModel);
+        pick(`选择模型(共 ${l.length} 个)`, l.map((m) => ({ id: m, label: m })), cur, (m) => { S[tts ? tc.model : (img ? 'imgModel' : see ? 'seeModel' : 'apiModel')] = m; saveS(); render(); toast('已选择 ' + m); });
       } catch (e) { toast(e.message || String(e)); }
     },
     sheetok: () => { const v = [...view.querySelectorAll('.sheet input')].map((e) => e.value.trim()); sheet = null; const cb = askCb; askCb = null; render(); if (cb) cb(...v); render(); },
@@ -2612,7 +2700,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     S[k] = t.type === 'checkbox' ? t.checked : k === 'musicApi' ? t.value.split(/\n/).map((x) => x.trim()).filter(Boolean) : t.type === 'number' || k === 'cdn' ? +t.value : t.value.trim();
     if (k === 'idleMin') S.idleMin = Math.max(5, Math.round(+S.idleMin) || 30);
     if (/^css/.test(k)) { if (k !== 'cssOn') S[k] = t.value; applyCss(); }
-    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'iconGlass', 'autoOn', 'trOn', 'trApi'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
+    saveS(); syncInject(); if (['wall', 'charm', 'charmOn', 'bead', 'lock', 'idleOn', 'idleMin', 'ttsProv', 'imgProv', 'seeOn', 'iconGlass', 'autoOn', 'trOn', 'trApi'].includes(k)) render(); if (k === 'inline') { if (inlineOn()) scanInline(); else unInline(true); } if (k === 'zoom') { S.zoom = parseFloat(S.zoom) || 1; saveS(); layout(); }
   });
   function setMode(m) {
     const was = inlineOn();
@@ -3329,7 +3417,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #47', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #48', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -3749,13 +3837,19 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'47' || 0;
+  const BUILD = +'48' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 48, date: '2026-12-26', items: [
+      '新功能 AI 识图:在聊天里点 ＋ → 图片 选好照片后,AI 先看图把内容写下来,预填在描述框里(可以改),再发给 TA —— TA 就知道照片里是什么了,能接着照片的内容回你;正文气泡模式下这段描述也会写进正文',
+      '长按聊天里的图片(TA 发的或你发的)有"AI 识图";相册里看照片时也能点"AI 识图",结果会记在这张照片上',
+      '识图用的是 OpenAI 兼容的 /chat/completions 接口,模型要支持看图(如 gpt-4o、gemini-2.5-flash、qwen-vl-max、glm-4v)。设置 → AI 接口、生图与语音 → AI 识图 里填接口地址、密钥、模型;留空会用"独立 API"里的配置',
+      '默认开着"AI 识图";没配置识图接口时发图照旧手写描述,不会报错。识图会多调用一次 API,可以在设置里关掉',
+    ] },
     { v: 47, date: '2026-12-16', items: [
       '修复:正文里把手机里聊过的话又写了一遍时,手机里会多出重复的消息;没写收件人时还可能记到别人聊天里。现在正文 AI 复述已有的消息不再重复记',
       '修复:引用消息时 emoji 被截成半个字符,个别接口会因此报 failed to read request body',
@@ -3913,7 +4007,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = '9e7ae7f010';
+  const STAMP = '462611ae57';
   let upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
@@ -4023,7 +4117,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 47) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 48) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

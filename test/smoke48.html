@@ -1,0 +1,134 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+</div><pre id="out"></pre>
+<script>
+/* v48 冒烟测试: AI 识图 — 发图自动识图预填 / 长按图片识图 / 相册识图 / 设置页 / 正文气泡模式带入描述 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, inline: true, autoReply: false, api: false, iconGlass: false, seeOn: true, seeUrl: 'https://see.test/v1', seeKey: 'sk-see', seeModel: 'gpt-4o-vision', _ts: 1 }));
+let vars = {};
+const H = {}, inj = {};
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c48', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async (a) => { let s; try { s = JSON.stringify(a); } catch (e) { s = String(a); } return '[]'; };
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+// 识图接口的假回复: 第 1 次普通 JSON, 第 2 次 SSE 流, 第 3 次 content 数组, 第 4 次普通 JSON
+const SEE = [
+  JSON.stringify({ choices: [{ message: { content: '这张图片是:一张摆在桌上的草莓蛋糕,旁边有一杯咖啡' } }] }),
+  'data: {"choices":[{"delta":{"content":"一只橘猫懒洋洋地趴在"}}]}\n\ndata: {"choices":[{"delta":{"content":"窗台上晒太阳"}}]}\n\ndata: [DONE]\n',
+  JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '相册里的识别结果:一杯抹茶拿铁' }] } }] }),
+  JSON.stringify({ choices: [{ message: { content: '一碗热气腾腾的牛肉面' } }] }),
+];
+const seeReq = [];
+window.fetch = (u, o) => {
+  const url = String(u), body = o && o.body ? String(o.body) : '';
+  if (/\/api\/files\/upload/.test(url)) return Promise.resolve({ ok: false, json: async () => ({}) });
+  if (/\/chat\/completions/.test(url)) {
+    let j = {}; try { j = JSON.parse(body); } catch (e) { /* */ }
+    seeReq.push({ url, auth: (o.headers || {}).Authorization || '', j });
+    const t = SEE[seeReq.length - 1] || SEE[0];
+    return Promise.resolve({ ok: true, text: async () => t });
+  }
+  return Promise.reject(new TypeError('blocked'));
+};
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s);
+    const click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const D = () => vars.myphone, Ss = () => JSON.parse(localStorage.getItem('myphone_settings_v1') || '{}');
+    const msgs = () => (D().chats.main || []);
+    // 拦截 file input 的 click, 由测试直接喂一张 1x1 的 png
+    let finp = null; const oc = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (this.type === 'file') { finp = this; return; } return oc.call(this); };
+    const pick = async () => {
+      if (!finp) throw new Error('没有弹出选图框');
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(PX), (c) => c.charCodeAt(0))], 'a.png', { type: 'image/png' }));
+      finp.files = dt.files; await finp.onchange();
+    };
+    // 开微信 → 主聊天
+    click('.ic[data-app=wx]'); await sleep(150);
+    click('[data-act=chat][data-cid=main]'); await sleep(200);
+
+    // 1) ＋ → 图片: 自动识图, 把结果预填到描述框里
+    click('[data-act=pn][data-pn=plus]'); await sleep(150);
+    click('[data-act=p-img]'); await sleep(100);
+    log('FILE input=' + !!finp);
+    await pick(); await sleep(3000);
+    const sf = q('#sf0');
+    log('SEE1 prefilled=' + JSON.stringify(sf ? sf.value : null));
+    const r1 = seeReq[0] || { url: '', auth: '', j: {} };
+    const c1 = ((r1.j.messages || [])[0] || {}).content || [];
+    log('SEE1 req url=' + r1.url + ' model=' + r1.j.model + ' auth=' + r1.auth + ' parts=' + c1.map((x) => x.type).join(',') + ' img=' + String((c1[1] || {}).image_url && c1[1].image_url.url || '').slice(0, 22));
+    click('.sheet [data-act=sheetok]'); await sleep(1200);
+    const im1 = msgs().filter((m) => m.type === 'image').slice(-1)[0] || {};
+    log('SENT type=' + im1.type + ' text=' + JSON.stringify(im1.text) + ' url=' + String(im1.url || '').slice(0, 16) + ' toast=' + toasts.filter((t) => /识图/.test(t)).length);
+
+    // 2) 长按图片 → AI 识图(SSE 回复)
+    const mv = root.querySelectorAll('#msgs .msg'); const lastMsg = mv[mv.length - 1];
+    lastMsg.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(300);
+    const msee = q('[data-act=msee]');
+    log('MENU msee=' + !!msee);
+    if (msee) { msee.click(); await sleep(3000); }
+    const st = q('.sheet') ? q('.sheet').textContent : '';
+    log('SEE2 sheet=' + /一只橘猫懒洋洋地趴在窗台上晒太阳/.test(st) + ' req=' + seeReq.length);
+    click('[data-act=closesheet]'); await sleep(300);
+
+    // 3) 相册 → 看照片 → AI 识图(content 数组回复)
+    click('[data-act=back]'); await sleep(200); click('[data-act=back]'); await sleep(200);
+    click('.ic[data-app=album]'); await sleep(300);
+    click('[data-act=phopen][data-i="0"]'); await sleep(300);
+    const phb = q('[data-act=phsee]');
+    log('ALBUM btn=' + !!phb + ' req=' + seeReq.length);
+    if (phb) { phb.click(); await sleep(3000); }
+    const at = root.textContent;
+    log('SEE3 shown=' + /相册里的识别结果:一杯抹茶拿铁/.test(at) + ' saved=' + Object.keys(D().see || {}).length + ' req=' + seeReq.length);
+
+    // 4) 设置页: AI 识图小节
+    click('[data-act=back]'); await sleep(200); click('[data-act=back]'); await sleep(200);
+    click('.ic[data-app=set]'); await sleep(300);
+    click('[data-act=setsec][data-s=ai]'); await sleep(300);
+    const setTxt = root.textContent;
+    log('SET rows=' + ['seeOn', 'seeUrl', 'seeKey', 'seeModel'].map((k) => !!q('[data-set=' + k + ']')).join(',') + ' getmodels=' + !!q('[data-act=getmodels][data-k=see]') + ' title=' + /AI 识图/.test(setTxt) + ' ok=' + /识图已可用:gpt-4o-vision/.test(setTxt));
+    const sm = q('[data-set=seeModel]'); sm.value = 'qwen-vl-max'; sm.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+    log('SET saved model=' + Ss().seeModel);
+    q('[data-set=seeOn]').checked = false; q('[data-set=seeOn]').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+    log('SET seeOn=' + Ss().seeOn);
+    q('[data-set=seeOn]').checked = true; q('[data-set=seeOn]').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+
+    // 5) 正文气泡模式: 发图识别后的描述写进"待发到正文"
+    const home = async () => { for (let i = 0; i < 8 && !q('.ic[data-app=set]'); i++) { if (q('.sheet [data-act=closesheet]')) click('.sheet [data-act=closesheet]'); else click('[data-act=back]'); await sleep(180); } };
+    click('[data-act=back]'); await sleep(200);
+    click('[data-act=setsec][data-s=chat]'); await sleep(300);
+    click('[data-act=mode][data-m=main]'); await sleep(400);
+    await home();
+    click('.ic[data-app=wx]'); await sleep(200);
+    click('[data-act=chat][data-cid=main]'); await sleep(200);
+    click('[data-act=pn][data-pn=plus]'); await sleep(150);
+    click('[data-act=p-img]'); await sleep(100);
+    await pick(); await sleep(3000);
+    const sf2 = q('#sf0');
+    log('MAIN prefilled=' + JSON.stringify(sf2 ? sf2.value : null) + ' req=' + seeReq.length);
+    click('.sheet [data-act=sheetok]'); await sleep(1200);
+    const im2 = msgs().filter((m) => m.type === 'image').slice(-1)[0] || {};
+    const ci = q('#ci');
+    log('MAIN msg text=' + JSON.stringify(im2.text) + ' placeholder=' + JSON.stringify(ci ? ci.placeholder : '') + ' mode=' + Ss().mode);
+
+    // 6) 没配置识图接口时: 设置页提示未配置, 发图退回手写描述(不报错)
+    await home(); click('.ic[data-app=set]'); await sleep(200); click('[data-act=setsec][data-s=ai]'); await sleep(300);
+    for (const k of ['seeUrl', 'seeModel']) { const e = q('[data-set=' + k + ']'); e.value = ''; e.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300); }
+    await home(); click('.ic[data-app=set]'); await sleep(200); click('[data-act=setsec][data-s=ai]'); await sleep(300);
+    log('NOCFG warn=' + /还不能识图/.test(root.textContent) + ' seeUrl=' + JSON.stringify(Ss().seeUrl) + ' seeModel=' + JSON.stringify(Ss().seeModel));
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

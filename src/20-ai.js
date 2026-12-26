@@ -102,3 +102,57 @@
     return [...new Set(list)].sort();
   }
 
+  /* ---------- AI 识图(看图): OpenAI 兼容的 /chat/completions, content 里带 image_url ---------- */
+  // 识图接口: 设置里的 seeUrl/seeKey/seeModel; 地址留空时用"独立 API"(apiUrl/apiKey/apiModel)
+  const seeCfg = () => {
+    const su = String(S.seeUrl || '').trim();
+    return { url: su || String(S.apiUrl || '').trim(), key: String((su ? S.seeKey : (S.apiKey || S.seeKey)) || '').trim(), model: String(S.seeModel || S.apiModel || '').trim() };
+  };
+  const seeOn = () => S.seeOn !== false;
+  const seeReady = () => { const c = seeCfg(); return !!(c.url && c.model); };
+  const seeBusy = new Set();   // 正在识图的照片(相册里按图片地址记)
+  const SEE_PROMPT = '请用中文简洁描述这张图片:画面里有什么、人物的动作和表情、场景和氛围。像给看不见图片的朋友描述照片一样,1~3 句话,不超过 120 字;如果是截图、文字图片或表情包,就写出上面主要的文字和意思。只输出描述本身,不要寒暄,不要用"这张图片"开头。';
+  // 太长会切坏 emoji(个别接口会报 failed to read request body), 按字符截断
+  const clipSee = (s, n) => { const a = Array.from(String(s || '')); let r = a.slice(0, n).join(''); while (r && !r.isWellFormed()) r = r.slice(0, -1); return r; };
+  // 识图: src 可以是 data:、酒馆服务器上的路径、http(s) 链接或本机图 mpimg: 记号; 返回一段中文描述
+  async function aiSee(src, extra) {
+    const c = seeCfg();
+    if (!c.url || !c.model) throw new Error('先在 设置 → AI 接口、生图与语音 → AI 识图 里填识图接口和模型(要支持看图)');
+    let url = String(src || '');
+    // 本机存的图、服务器上的相对路径: 先取成 data URL 再交给接口(远程接口拿不到本机路径)
+    try {
+      if (isRef(url)) url = (await imgGet(url.slice(IMGREF.length))) || '';
+      else if (url && !/^(?:data:|https?:)/i.test(url)) {
+        const r = await win.fetch(url, { headers: ctx().getRequestHeaders ? ctx().getRequestHeaders() : {} });
+        if (r && r.ok) { const b = await r.blob(); url = await new Promise((res, rej) => { const fr = new win.FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); }
+      }
+    } catch (e) { /* 取不到就按原链接传 */ }
+    if (!url) throw new Error('找不到这张图片');
+    if (/^data:/i.test(url)) url = await shrink(url);
+    const base = c.url.replace(/\/+$/, '').replace(/\/(?:chat\/completions|completions)$/i, '');
+    const ep = base + (/\/v\d+[a-z]*$/i.test(base) ? '' : '/v1') + '/chat/completions';
+    const text = String(extra || '').trim() || SEE_PROMPT;
+    const r = await xfetch(ep, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, c.key ? { Authorization: 'Bearer ' + c.key } : {}), body: JSON.stringify({ model: c.model, stream: false, messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url } }] }] }) });
+    const raw = await r.text().catch(() => '');
+    if (!r.ok) throw new Error(`识图失败 ${r.status} ${raw.slice(0, 140)}`);
+    let out = '';
+    if (/^\s*data:/m.test(raw)) {
+      // 有的中转不管 stream:false 都回 SSE
+      out = raw.split(/\n/).map((l) => { const m = /^data:\s*(.*)$/.exec(l.trim()); if (!m || m[1] === '[DONE]') return ''; try { const j = JSON.parse(m[1]), d = (j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message)) || {}; return typeof d.content === 'string' ? d.content : ''; } catch (e) { return ''; } }).join('');
+    } else {
+      let j = {}; try { j = JSON.parse(raw); } catch (e) { /* */ }
+      const msg = ((j.choices || [])[0] || {}).message || {};
+      out = typeof msg.content === 'string' ? msg.content : Array.isArray(msg.content) ? msg.content.map((p) => (p && (p.text || '') ) || '').join('') : '';
+    }
+    out = String(out || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/^[\s\S]*<\/think(?:ing)?>/i, '').trim().replace(/^["“「]+|["”」]+$/g, '').replace(/^这张(?:图片|照片|图)(?:里|上|中)?(?:是|有|显示了?)?[:：,]?\s*/, '').trim();
+    if (!out) throw new Error('识图接口没有返回内容');
+    return clipSee(out, 300);
+  }
+  // 照片的识图结果记在哪(D.see): 按图片地址记, 相册、聊天里共用; 最多留 200 条
+  const seeKey = (u) => hashS('see|' + String(u || ''));
+  function seePut(u, t) {
+    if (!D || !u || !t) return;
+    D.see = D.see || {}; D.see[seeKey(u)] = t;
+    const ks = Object.keys(D.see); if (ks.length > 200) ks.slice(0, 60).forEach((k) => delete D.see[k]);
+  }
+
