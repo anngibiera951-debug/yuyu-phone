@@ -98,11 +98,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     log('EDGE mine stays=' + !!q('.mng'));
     await home();
 
-    // ===== 5) userAvatar 兜底: 找不到 #user_avatar_block 时从聊天里"我"的消息头像取 =====
-    const ub = document.getElementById('user_avatar_block'); if (ub) ub.remove();
+    // ===== 5) 头像来源顺序: 酒馆聊天里"我"的消息头像 > #user_avatar_block > 名字首字; 设置里显示现在用哪个 =====
     click('.ic[data-app=wx]'); await sleep(180); click('.wtab [data-act=wxme]'); await sleep(200);
-    const meAv2 = q('.mecard .meav img');
-    log('ME fallback avatar=' + (meAv2 ? meAv2.getAttribute('src') : 'none'));
+    const srcOf = (s) => { const e = q(s); return e ? (e.getAttribute('src') || '') : ''; };
+    log('ME order1 chat-first=' + /fill=%27%23f00/.test(srcOf('.mecard .meav img')) + ' block2=' + /fill=%27%2300f/.test(srcOf('.mecard .meav img')));
+    const cimg = document.querySelector('#chat .mes[is_user="true"] .avatar img'); if (cimg) cimg.remove();
+    click('.wtab [data-act=wxhome]'); await sleep(140); click('.wtab [data-act=wxme]'); await sleep(200);
+    log('ME order2 block=' + /fill=%27%2300f/.test(srcOf('.mecard .meav img')));
+    const ub = document.getElementById('user_avatar_block'); if (ub) ub.remove();
+    click('.wtab [data-act=wxhome]'); await sleep(140); click('.wtab [data-act=wxme]'); await sleep(200);
+    log('ME order3 none img=' + !!q('.mecard .meav img') + ' letter=' + ((q('.mecard .meav b') || {}).textContent || ''));
+    // 设置 → 个人资料: 现在用的头像预览
+    click('.mecard'); await sleep(220); click('[data-act=setsec][data-s=me]'); await sleep(220);
+    log('ME set preview=' + !!q('.avcur .av') + ' txt=' + ((q('.avcur p') || {}).textContent || '') + ' clrBtn=' + !!q('.avcur [data-act=avclr]'));
+    // 更新日志: 更早的只显示一句话, 最近的保留完整内容
+    await home(); click('.ic[data-app=set]'); await sleep(200); click('[data-act=setsec][data-s=news]'); await sleep(220);
+    const nw = root.getElementById('myphone-news');
+    log('NEWS card=' + !!nw + ' earlyLines=' + (nw ? [...nw.querySelectorAll('div')].filter((e) => /^V\d/.test(e.textContent) && e.children.length === 0 && e.textContent.length < 40).length : 0) + ' hasOldV06=' + (nw ? /V0\.6/.test(nw.textContent) : false));
+    if (nw) { const ok = nw.querySelector('a'); ok && ok.click(); } await sleep(150);
     await home();
   } catch (e) { log('TEST ERR ' + (e.stack || e)); }
   log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');

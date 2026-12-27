@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:50 yuyu-stamp:__STAMP__ (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:51 yuyu-stamp:__STAMP__ (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -42,13 +42,23 @@
   const charName = () => { try { if (D && D.mainName) return D.mainName; } catch (e) { /* D 还没准备好 */ } return cardName(); };
   const userName = () => S.nick || ctx().name1 || '我';
   const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
-  // 酒馆里"我的头像": 不同的酒馆版本/主题里 DOM 不太一样, 按顺序多找几个地方(img 的 src / 背景图 / 酒馆上下文里的 user_avatar)
+  // 酒馆里"我的头像": 不同的酒馆版本/主题里 DOM 不太一样, 按顺序多找几个地方
+  // 先看酒馆聊天里"我"的消息旁边显示的那个头像(就是酒馆里你看到的自己的头像), 再看酒馆的用户头像列表, 最后看酒馆上下文/设置里的头像文件名
   const userAvatar = () => {
     try {
-      const pick = (el) => { if (!el) return ''; const u = (el.currentSrc || el.getAttribute('src') || el.dataset.src || '').trim(); if (u) return u; const m = ((el.style && el.style.backgroundImage) || '').match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : ''; };
-      const sels = ['#user_avatar_block .avatar-container.selected img', '#user_avatar_block .avatar-container.selected .avatar', '#user_avatar_block .selected img', '#user_avatar_block img.selected', '#user_avatar_block .avatar.selected', '#chat .mes[is_user="true"] .avatar img', '#chat .mes[is_user="true"] img.avatar'];
+      const pick = (el) => {
+        if (!el) return '';
+        const u = (el.currentSrc || el.getAttribute('src') || el.dataset.src || '').trim();
+        if (u && !/^data:image\/gif;base64,R0lGODlhAQAB/i.test(u) && u !== 'about:blank') return u;   // 跳过 1x1 透明占位图
+        let bg = (el.style && el.style.backgroundImage) || '';
+        if (!bg || bg === 'none') { try { bg = win.getComputedStyle(el).backgroundImage || ''; } catch (e2) { bg = ''; } }
+        const m = bg.match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : '';
+      };
+      const sels = ['#chat .mes[is_user="true"] .avatar img', '#chat .mes[is_user="true"] img.avatar', '#chat .mes[is_user="true"] .avatar',
+        '#user_avatar_block .avatar-container.selected img', '#user_avatar_block .avatar-container.selected .avatar', '#user_avatar_block .selected img', '#user_avatar_block img.selected', '#user_avatar_block .avatar.selected'];
       for (const s of sels) { const u = pick(doc.querySelector(s)); if (u) return u; }
-      const c = ctx(), a = c && (c.user_avatar || c.userAvatar || c.user_avatar_id);
+      const c = ctx() || {};
+      const a = c.user_avatar || c.userAvatar || c.user_avatar_id || (c.powerUserSettings && c.powerUserSettings.default_persona) || (win.power_user && win.power_user.default_persona);
       if (typeof a === 'string' && a) return /^(data:|https?:|\/\/|\/)/.test(a) ? a : `/thumbnail?type=avatar&file=${encodeURIComponent(a)}`;
     } catch (e) { /* */ }
     return '';

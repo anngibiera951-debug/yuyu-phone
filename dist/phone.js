@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:50 yuyu-stamp:c2f21f92fd (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:51 yuyu-stamp:7da78ae7c7 (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -42,13 +42,23 @@
   const charName = () => { try { if (D && D.mainName) return D.mainName; } catch (e) { /* D 还没准备好 */ } return cardName(); };
   const userName = () => S.nick || ctx().name1 || '我';
   const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
-  // 酒馆里"我的头像": 不同的酒馆版本/主题里 DOM 不太一样, 按顺序多找几个地方(img 的 src / 背景图 / 酒馆上下文里的 user_avatar)
+  // 酒馆里"我的头像": 不同的酒馆版本/主题里 DOM 不太一样, 按顺序多找几个地方
+  // 先看酒馆聊天里"我"的消息旁边显示的那个头像(就是酒馆里你看到的自己的头像), 再看酒馆的用户头像列表, 最后看酒馆上下文/设置里的头像文件名
   const userAvatar = () => {
     try {
-      const pick = (el) => { if (!el) return ''; const u = (el.currentSrc || el.getAttribute('src') || el.dataset.src || '').trim(); if (u) return u; const m = ((el.style && el.style.backgroundImage) || '').match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : ''; };
-      const sels = ['#user_avatar_block .avatar-container.selected img', '#user_avatar_block .avatar-container.selected .avatar', '#user_avatar_block .selected img', '#user_avatar_block img.selected', '#user_avatar_block .avatar.selected', '#chat .mes[is_user="true"] .avatar img', '#chat .mes[is_user="true"] img.avatar'];
+      const pick = (el) => {
+        if (!el) return '';
+        const u = (el.currentSrc || el.getAttribute('src') || el.dataset.src || '').trim();
+        if (u && !/^data:image\/gif;base64,R0lGODlhAQAB/i.test(u) && u !== 'about:blank') return u;   // 跳过 1x1 透明占位图
+        let bg = (el.style && el.style.backgroundImage) || '';
+        if (!bg || bg === 'none') { try { bg = win.getComputedStyle(el).backgroundImage || ''; } catch (e2) { bg = ''; } }
+        const m = bg.match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : '';
+      };
+      const sels = ['#chat .mes[is_user="true"] .avatar img', '#chat .mes[is_user="true"] img.avatar', '#chat .mes[is_user="true"] .avatar',
+        '#user_avatar_block .avatar-container.selected img', '#user_avatar_block .avatar-container.selected .avatar', '#user_avatar_block .selected img', '#user_avatar_block img.selected', '#user_avatar_block .avatar.selected'];
       for (const s of sels) { const u = pick(doc.querySelector(s)); if (u) return u; }
-      const c = ctx(), a = c && (c.user_avatar || c.userAvatar || c.user_avatar_id);
+      const c = ctx() || {};
+      const a = c.user_avatar || c.userAvatar || c.user_avatar_id || (c.powerUserSettings && c.powerUserSettings.default_persona) || (win.power_user && win.power_user.default_persona);
       if (typeof a === 'string' && a) return /^(data:|https?:|\/\/|\/)/.test(a) ? a : `/thumbnail?type=avatar&file=${encodeURIComponent(a)}`;
     } catch (e) { /* */ }
     return '';
@@ -1577,6 +1587,13 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
 .mecard b{display:block;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mecard p{font-size:13.5px;color:#8e8e93;margin-top:5px}
 .mecard>small{color:#c7c7cc;font-size:22px}
+/* 设置 → 个人资料: 现在用的头像(酒馆头像还是上传的) + 改回酒馆头像 */
+.avcur{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
+.avcur .av{width:46px;height:46px;border-radius:8px;font-size:18px}
+.avcur>div{flex:1;min-width:0}
+.avcur b{display:block;font-size:14px;font-weight:600}
+.avcur p{font-size:12px;color:#8e8e93;margin-top:2px}
+.avcur a{flex:none;font-size:13px;color:#007aff;cursor:pointer}
 </style>
 <div class="ball" data-act="toggle"><i></i><em></em></div>
 <div class="phone"><div class="charm"><i class="cord"></i><i class="bd"></i><i class="bd"></i><i class="bd"></i><div class="pd"><b class="ring"></b><span></span></div></div><div class="scr">
@@ -2113,7 +2130,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     const ck = D.clk, pn = pnow(), p2 = (n) => String(n).padStart(2, '0');
     const clkBox = `<div class="mseg"><a data-act="clkreal" class="${ck ? '' : 'on'}">现实时间</a><a data-act="clkcus" class="${ck ? 'on' : ''}">自定义时间</a></div><p class="mtip">${ck ? '手机上的日期和时间按下面设的来,并且会告诉 AI"现在"是什么时候。' : '手机上的日期和时间和现实一样。剧情不在现在这个时间时,可以改成自定义。'}</p>${ck ? `<label>手机现在的日期和时间<input type="datetime-local" id="clkv" value="${pn.getFullYear()}-${p2(pn.getMonth() + 1)}-${p2(pn.getDate())}T${p2(pn.getHours())}:${p2(pn.getMinutes())}"></label><label class="tg">让时间停在这一刻(关掉则从设定的时间开始照常往前走)<input type="checkbox" id="clkfz" ${ck.fix != null ? 'checked' : ''}><i></i></label><button data-act="clkset" style="background:#007aff">保存</button>` : ''}<p class="tip">只对当前这个聊天生效(每个聊天可以有自己的时间)。状态栏、主屏、日历和消息时间都会跟着变。</p>`;
     const SEC = [
-      ['me', 'person-crop-circle-fill #007aff', '个人资料', '昵称、头像、零钱余额', `${f('nick', '我的昵称', '留空则使用酒馆用户名')}${f('myAvatar', '我的头像链接', '留空则使用酒馆头像', 'up')}<label>零钱余额<input data-bal type="number" value="${money(D.balance)}"></label>`],
+      ['me', 'person-crop-circle-fill #007aff', '个人资料', '昵称、头像、零钱余额', `${f('nick', '我的昵称', '留空则使用酒馆用户名')}<div class="avcur">${av(S.myAvatar || userAvatar(), userName())}<div><b>现在用的头像</b><p>${S.myAvatar ? '你上传的头像' : userAvatar() ? '酒馆头像' : '没找到酒馆头像,先用名字首字'}</p></div>${S.myAvatar ? '<a data-act="avclr">改回酒馆头像</a>' : ''}</div>${f('myAvatar', '我的头像链接', '留空则使用酒馆头像', 'up')}<label>零钱余额<input data-bal type="number" value="${money(D.balance)}"></label>`],
       ['look', 'paintbrush-fill #ff2d55', '外观', '壁纸、聊天背景、挂饰、气泡颜色、手机大小', `${f('wall', '主屏壁纸', '留空使用默认壁纸', 'up')}${f('lockBg', '锁屏壁纸', '留空则和主屏相同', 'up')}${f('chatBg', '聊天背景', '留空为默认', 'up')}${f('pyqCover', '朋友圈封面', '留空为默认', 'up')}${tg('iconGlass', '主屏图标用毛玻璃风格(关掉是彩色图标)')}<h4>主屏图标美化</h4>${iconsRows}${tg('charmOn', '显示手机挂饰')}${f('charm', '挂饰吊坠(emoji 或图片)', '🧸', 'up')}<label>串珠颜色<input type="color" data-set="bead" value="${esc(S.bead)}"></label><label>我的气泡颜色<input type="color" data-set="bubbleColor" value="${esc(S.bubbleColor || '#95ec69')}"></label>${tg('autoDark', '夜间自动切换深色模式(22:00-07:00)')}${tg('lock', '显示锁屏和通知')}${f('zoom', '手机大小(0.5 ~ 1,越小越不挡屏幕)', '1')}`],
       ['time', 'timer #5ac8fa', '日期与时间', '用现实时间,或给这个聊天设一个剧情里的时间', clkBox],
       ['css', 'square-pencil #ff9500', '自定义美化', '用自己的 CSS 改主屏、聊天界面、正文气泡的样子', `${tg('cssOn', '启用自定义美化')}<label>手机界面 CSS(主屏、微信、聊天、各个 App;只影响小手机)<textarea data-set="css" rows="8" spellcheck="false" placeholder="/* 例:把我的聊天气泡改成粉色 */&#10;.msg.me .bb { background: #ffc0cb; }">${esc(S.css || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="css">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><label>正文气泡 CSS(正文里穿插的气泡;选择器请以 #chat .mp- 开头,否则会影响到酒馆页面)<textarea data-set="cssInline" rows="5" spellcheck="false" placeholder="#chat .mp-b { border-radius: 18px; }">${esc(S.cssInline || '')}</textarea></label><a class="upbtn" data-act="upcss" data-k="cssInline">${ico('tray-arrow-up-fill')} 上传 CSS 文件(替换上面的内容)</a><button data-act="csstpl" style="background:#007aff">下载模板(带各个页面的选择器说明)</button><button data-act="cssexp" style="background:#34c759">导出我现在的美化(可以分享给别人)</button><button class="danger" data-act="cssclr">清空自定义美化</button><p class="tip">改完点一下输入框外面就生效。美化把界面改坏、点不到设置时:点酒馆助手里的「手机位置重置」按钮,会暂时关闭自定义美化。别人分享的 CSS 请确认来源可信再用。</p>`],
@@ -3081,6 +3098,7 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     },
     isl: () => { const el = $('.isl'); faceI++; island(); el.classList.remove('boing'); void el.offsetWidth; el.classList.add('boing'); if (M.cur && M.audio && !M.audio.paused && top().p !== 'player') go({ p: 'player' }); },
     up: (d) => pickImg(['wall', 'lockBg', 'chatBg', 'pyqCover'].includes(d.k) ? 1200 : 300, (u) => { S[d.k] = u; saveS(); render(); }, d.k === 'myAvatar'),
+    avclr: () => { S.myAvatar = ''; saveS(); render(); toast('已改回酒馆头像'); },
     upstk: () => pickImg(300, (u) => ask('这个表情的含义', ['如:开心 / 抱抱'], (c) => { S.myStickers.push({ url: u, cap: c || '表情' }); saveS(); })),
     home: () => { nav = [{ p: 'home' }]; panel = ''; sheet = null; render(); },
     back: () => { panel = ''; sheet = null; back(); },
@@ -4004,7 +4022,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #50', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #51', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -4457,13 +4475,18 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'50' || 0;
+  const BUILD = +'51' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 51, date: '2026-12-28', items: [
+      '修复:聊天里"我"的头像变成一块白(或没显示)的问题——现在优先用酒馆聊天里你自己消息旁边的那个头像,找不到再看酒馆的用户头像列表和设置里的头像;都没有就显示昵称第一个字',
+      '设置 → 个人资料 新增"现在用的头像":一眼看出现在用的是酒馆头像还是你上传的;上传过的话旁边有"改回酒馆头像"一键清掉',
+      '更新日志瘦身:只保留最近 10 次更新的完整内容,更早的版本各自收成一句话(V1.0 以前的全收起来了),脚本小了一圈',
+    ] },
     { v: 50, date: '2026-12-28', items: [
       '微信/通讯录/发现/我的页面恢复了左上角返回箭头;另外新增手势:从手机屏幕左边缘往右滑 = 返回(iOS 那种滑动手势)——聊天里滑一下回到微信列表,再滑一下回到主屏,微信/通讯录/发现/我 滑一下直接回主屏。扫雷、俄罗斯方块、贪吃蛇和 2048 里不生效',
       '微信底部的"我"改成了仿微信的个人页:顶部显示我的头像、昵称和微信号,下面是 钱包 / 朋友圈 / 设置 入口(点顶部也能直接进设置)',
@@ -4514,86 +4537,23 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
       '开关和"翻译成什么语言"在 设置 → 聊天与通知 → 聊天模式 里(默认开,默认翻成简体中文;每条翻译调用一次 API,翻过的会记住)',
       '正文里的微信群:群名由 AI 按剧情起,第一次出现时写清成员;我不在的群会收进"TA 的聊天"',
     ] },
-    { v: 41, date: '2026-12-13', items: [
-      '正文里的微信群消息会显示成一张群聊卡片(群名、人数、头像、名字、气泡,和真的微信群一样),并且直接进手机里的那个群;手机里没有这个群会自动建。写法:【群聊】发言人→群名:内容',
-      '修复:群名比较长(比如带书名号的项目群)时,正文里的群消息不显示成气泡',
-      '设置里新增"角色自主行为":TA 主动发微信、来电、发表情包、加好友、偷看手机、写日记、听歌搭话、到点提醒都收在这里,上面有一个总开关,关掉后里面的全部不生效',
-      '新开关:TA 可以发表情包(关掉后 TA 不再发表情包)',
-      '新开关:剧情里的角色可以主动加我微信(正文里新认识的人会发好友申请,在"新的朋友"里通过或拒绝)',
-      'NovelAI 生图支持最新的 V5 模型(nai-diffusion-5-full 等),在 设置 → 生图 → 选择模型 里选;NovelAI 和 MiniMax 的模型名都可以手填,官方出了新型号直接填名字就能用',
-    ] },
-    { v: 40, date: '2026-12-12', items: [
-      '语音多了一种接法:OpenAI 兼容接口(中转站 / 自建的语音服务)。设置 → AI 接口、生图与语音 → 语音服务商里选它,填接口地址、密钥、模型和音色就能朗读',
-    ] },
-    { v: 39, date: '2026-12-12', items: [
-      '设置重新整理成 7 个大类:外观和自定义美化放在一起,人设 / 多人卡和日期时间放在一起,AI 接口、生图、语音放在一起,聊天模式和通知铃声放在一起;里面的选项一个没少',
-      '去掉了"全部展开"',
-    ] },
-    { v: 38, date: '2026-12-11', items: [
-      'TA 的手机 → 购物 换成了淘宝"我的订单"的样子:店铺、订单状态、商品图(点一下生成)、实付款;以前生成的记录不用重来',
-      'TA 的手机相册点 ↻ 刷新时,已经画出来的照片会留着(新照片排在前面,最多留 20 张),不会白画;重新生成正当壁纸的那张照片时,壁纸跟着换成新图',
-      '备注名现在到处都生效:通知、锁屏、群里的发言人、搜索、查找、正文气泡上的名字',
-      '修复:给模拟器 / 世界卡指定主角色后,"TA 的聊天"标题里主角色的名字出现两次',
-      'TA 购物记录里的外卖订单认得更准了',
-    ] },
-    { v: 35, date: '2026-12-11', items: [
-      'TA 的手机相册可以出图了:设置 → 生图 填好接口后,点照片就能生成;打开"自动生成配图"的话,刷新相册会自动一张张画出来',
-      'TA 的手机可以换壁纸:TA 相册里的照片、你自己相册里的图都能设成 TA 的壁纸;TA 拍到你的照片,有一半可能被 TA 自己设成壁纸',
-      '设置 → 生图 新增"我的外貌"(所有角色卡通用):画到你的时候会带上。聊天 ＋ 里新增"拍照",写一句描述就生成一张你的照片发给 TA',
-      '能出图的地方都能生图了:TA 在微信里发的 [图片](小手机里和正文气泡里都是点一下生成,开了自动生成配图会自己画)、TA 和别人的聊天、你发帖时的"AI 生成配图"、聊天里的外卖 / 购物卡片(点卡片上的小图)、TA 购物记录里的商品。设置 → 生图 里还能写"TA 的外貌"(每张角色卡各写各的),画到 TA 时前后一致',
-      '购物换成了淘宝那样的两列瀑布流:有促销标签、优惠前价格、已售数量,点进去是商品详情页(发货、保障、划重点、评价),商品图也能生成',
-    ] },
-    { v: 33, date: '2026-12-11', items: [
-      '版本号换了写法:从这一版起叫 V1.0,之后 V1.1、V1.2 … 到 V1.9 的下一版是 V2.0',
-      '设置 → 本次更新 里,之前的更新收成一行一行的,没看过的带小红点,点一下展开详情,看过红点就消失;只保留最近 10 次更新',
-    ] },
-    { v: 32, date: '2026-12-11', items: [
-      '模拟器 / 世界卡可以指定主角色了:卡名是"XX模拟器"时,聊天右上角 ··· → 改角色名,或在某个联系人的 ··· 里点"设为主角色"(会把 TA 的聊天记录和手机内容并进主聊天)。之后主聊天、TA 的手机、备忘录、提醒都用这个角色的名字。这类卡第一次打开微信时会主动问一次',
-      '新增备注名:聊天右上角 ··· → 备注名,只改手机里显示的名字,不影响剧情',
-      'TA 的手机换了新样子:先是 TA 的主屏,点图标进备忘录、照片、Safari、购物、朋友圈,备忘录和照片可以点开看',
-      '修复:正文里的 [收款] / [退回] 被重 roll 掉后,那笔转账会变回待收款,记的账也撤回',
-      '修复:以前写在正文里、被收进小红书的【微博】旧帖,现在会自动搬到微博',
-    ] },
-    { v: 31, date: '2026-12-11', items: [
-      '悬浮球不碰它几秒后会自动变淡(贴在屏幕边上时更淡),不再挡正文;碰一下就恢复',
-      '新增拉黑:聊天右上角 ··· → 拉黑;正文气泡里点对方的头像也能拉黑。拉黑后收不到对方的微信,正文里 TA 发来的气泡会显示"被拒收"',
-      '被拉黑的人会不会重新来加你,由 TA 的人设决定:会的话,好友申请出现在 微信 → 新的朋友(正文气泡里是一张申请卡片),可以通过或拒绝;黑名单也在这里管理',
-    ] },
-    { v: 30, date: '2026-12-10', items: [
-      '微博回来了:主屏新增微博,顶上是热搜榜(点 ↻ 刷新),点一条热搜能看这个词条下面大家在说什么;正文里写的【微博】也会收进这里。设置 → 社交平台 可以给微博写自定义提示词',
-      '新增提醒事项:在 备忘录 或 日历 里点"＋ 新提醒",写上要做的事和时间;到点手机会响,TA 也会来提醒你(不想让 TA 提醒可以关掉)',
-    ] },
-    { v: 29, date: '2026-12-10', items: [
-      '正文里的小红书 / X / 微博 / 朋友圈:帖子和它的评论合成一张卡片显示;评论进手机后挂在帖子下面,不再变成单独的帖子(旧楼层可以在 设置 → 数据与诊断 → 从正文重建)',
-      '新增 设置 → 日期与时间:手机可以用现实时间,也可以给当前聊天设一个剧情里的日期时间(可以让时间停住),AI 也会知道"现在"是什么时候',
-      '小红书、X 的帖子和评论区也会显示你给这个人设的头像',
-    ] },
-    { v: 28, date: '2026-12-09', items: [
-      '修复:正文里 TA 和别人先后给你发消息时,前半段被收进"TA 的聊天"、你这边只剩后半段(已经错位的,可以在 设置 → 数据与诊断 → 从正文重建)',
-      '头像统一:朋友圈、群聊里的发言人、"TA 的聊天"里的 NPC,都会用你在通讯录里给这个人设的头像;"TA 的聊天"里也能直接换头像',
-      '主屏的朋友圈图标收进微信了(微信底部的"朋友圈"),新动态的红点显示在微信图标上',
-      '可以自己写提示词:设置 → AI 接口 里的"自定义提示词 / 破限词";设置 → 社交平台 里小红书和 X 各有一个自定义提示词',
-    ] },
-    { v: 27, date: '2026-12-08', items: [
-      '新 App「天气」:填上你所在的城市,主屏显示实时天气和未来几天;TA 也会知道你那边的冷暖,在聊天和剧情里提醒你加衣、带伞',
-      '小手机模式下,TA 每天会主动发一次微信关心天气(天气 App 里可以关;每天多调用一次 API)',
-      '新 App「专注」(番茄钟):开始后酒馆和小手机会被锁住,到时间才能继续用;刷新也会接着锁,实在要提前结束就长按"放弃"2 秒',
-      '专注结束后 TA 会来说两句(可以关)',
-    ] },
-    { v: 25, date: '2026-12-08', items: [
-      '正文气泡:重 roll、切换、编辑、删除楼层后,手机里的微信和朋友圈会跟着更新,不再留着上一次的内容',
-      '数据更稳:每次保存都在本机留一份备份,酒馆重启没存上时自动恢复;手机空了还能按正文找回(设置 → 数据与诊断 → 从正文重建)',
-      '朋友圈:新的在上、先发的在下;发圈和评论的人会记得之前发过什么;正文里可以写"评论人→发圈的人"给朋友圈留评论',
-      '朋友圈 / 小红书 / X 新增「管理」:批量删帖、逐条删评论、清空点赞',
-      'AI 不会再替你点赞、评论;关掉"允许 AI 替我发帖"后,正文里替你发的帖也不会进手机',
-      '换头像可以自己裁剪:拖动、缩放选出要用的那一块',
-      '正文里的位置卡片和微信里的样子统一了',
-      '新增更新报告(就是这个):以后每次更新了什么都会在这里告诉你',
-    ] },
-    { v: 24, date: '2026-12-07', items: ['看大图更容易关闭:点任意位置、点 ✕ 或往下滑', '修复滑动后第一次点击无效'] },
-    { v: 23, date: '2026-12-07', items: ['看大图改在手机屏幕内显示,不再超出小手机'] },
-    { v: 22, date: '2026-12-07', s: '自定义美化(CSS)', items: ['自定义美化:可以填写 / 上传 CSS,下载模板,导出分享'] },
-    { v: 21, date: '2026-12-07', s: '设置页毛玻璃风格', items: ['设置页统一为毛玻璃风格'] },
+    { v: 41, date: '2026-12-13', s: '角色自主行为开关、群聊、NAI V5' },
+    { v: 40, date: '2026-12-12', s: '语音可选OpenAI兼容接口' },
+    { v: 39, date: '2026-12-12', s: '设置整理成7个大类' },
+    { v: 38, date: '2026-12-11', s: 'TA相册刷新保留已画照片' },
+    { v: 35, date: '2026-12-11', s: 'TA相册可出图、换壁纸、购物瀑布流' },
+    { v: 33, date: '2026-12-11', s: '版本号改叫V1.0;旧更新折叠' },
+    { v: 32, date: '2026-12-11', s: '可指定主角色、备注名;TA手机换新样' },
+    { v: 31, date: '2026-12-11', s: '拉黑、好友申请、悬浮球变淡' },
+    { v: 30, date: '2026-12-10', s: '微博回归(热搜榜)、提醒事项' },
+    { v: 29, date: '2026-12-10', s: '正文帖子+评论合成卡片;剧情时间' },
+    { v: 28, date: '2026-12-09', s: '头像统一、自定义提示词' },
+    { v: 27, date: '2026-12-08', s: '新App:天气、专注(番茄钟)' },
+    { v: 25, date: '2026-12-08', s: '正文对账、本机备份、朋友圈管理' },
+    { v: 24, date: '2026-12-07', s: '看大图更易关闭' },
+    { v: 23, date: '2026-12-07', s: '看大图限制在手机屏幕内' },
+    { v: 22, date: '2026-12-07', s: '自定义美化(CSS)' },
+    { v: 21, date: '2026-12-07', s: '设置页毛玻璃风格' },
   ];
   let newsPending = false;
   /* 盖在手机屏幕上的卡片(不走 sheet: 切换聊天时 sheet 会被清掉)。all = 从设置里点进来, 连最近几版一起显示 */
@@ -4643,7 +4603,7 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = 'c2f21f92fd';
+  const STAMP = '7da78ae7c7';
   let upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
@@ -4753,7 +4713,7 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 50) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 51) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }

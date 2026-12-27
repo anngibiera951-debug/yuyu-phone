@@ -410,6 +410,7 @@
     },
     isl: () => { const el = $('.isl'); faceI++; island(); el.classList.remove('boing'); void el.offsetWidth; el.classList.add('boing'); if (M.cur && M.audio && !M.audio.paused && top().p !== 'player') go({ p: 'player' }); },
     up: (d) => pickImg(['wall', 'lockBg', 'chatBg', 'pyqCover'].includes(d.k) ? 1200 : 300, (u) => { S[d.k] = u; saveS(); render(); }, d.k === 'myAvatar'),
+    avclr: () => { S.myAvatar = ''; saveS(); render(); toast('已改回酒馆头像'); },
     upstk: () => pickImg(300, (u) => ask('这个表情的含义', ['如:开心 / 抱抱'], (c) => { S.myStickers.push({ url: u, cap: c || '表情' }); saveS(); })),
     home: () => { nav = [{ p: 'home' }]; panel = ''; sheet = null; render(); },
     back: () => { panel = ''; sheet = null; back(); },

@@ -171,6 +171,13 @@
 .mecard b{display:block;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mecard p{font-size:13.5px;color:#8e8e93;margin-top:5px}
 .mecard>small{color:#c7c7cc;font-size:22px}
+/* 设置 → 个人资料: 现在用的头像(酒馆头像还是上传的) + 改回酒馆头像 */
+.avcur{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
+.avcur .av{width:46px;height:46px;border-radius:8px;font-size:18px}
+.avcur>div{flex:1;min-width:0}
+.avcur b{display:block;font-size:14px;font-weight:600}
+.avcur p{font-size:12px;color:#8e8e93;margin-top:2px}
+.avcur a{flex:none;font-size:13px;color:#007aff;cursor:pointer}
 </style>
 <div class="ball" data-act="toggle"><i></i><em></em></div>
 <div class="phone"><div class="charm"><i class="cord"></i><i class="bd"></i><i class="bd"></i><i class="bd"></i><div class="pd"><b class="ring"></b><span></span></div></div><div class="scr">
