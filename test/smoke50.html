@@ -1,0 +1,110 @@
+<html><head><meta charset="utf-8"></head><body><div id="chat">
+<div class="mes" mesid="0" is_user="false"><div class="mes_text"><p>开场。</p></div></div>
+<div class="mes" mesid="1" is_user="true"><div class="avatar"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%2710%27%3E%3Crect width=%2710%27 height=%2710%27 fill=%27%23f00%27/%3E%3C/svg%3E"></div><div class="mes_text"><p>我发的</p></div></div>
+</div><div id="user_avatar_block"><div class="avatar-container selected"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%2710%27%3E%3Crect width=%2710%27 height=%2710%27 fill=%27%2300f%27/%3E%3C/svg%3E"></div></div><pre id="out"></pre>
+<script>
+/* v50 冒烟测试: 微信/通讯录/发现/我 的返回箭头 + "我"页(用户头像/昵称/微信号) + 左边缘右滑返回手势 + userAvatar 多路兜底 */
+const errs = [], log = (s) => { document.getElementById('out').textContent += s + '\n'; };
+window.onerror = (m, s, l, c) => errs.push('ERR ' + m + ' @' + l + ':' + c);
+const toasts = []; window.toastr = { info(m) { toasts.push(m); } };
+localStorage.clear();
+localStorage.setItem('myphone_settings_v1', JSON.stringify({ lock: false, mode: 'phone', seenBuild: 999, inline: true, autoReply: false, api: false, iconGlass: false, _ts: 1 }));
+const vars = { myphone: { chats: { main: [{ id: 'm1', from: 'me', type: 'text', text: '你好呀', ts: Date.now() - 5000 }, { id: 'm2', from: 'other', who: '阿哲', type: 'text', text: '嗯', ts: Date.now() - 4000 }] } } };
+const H = {}, inj = {};
+const chat = [...document.querySelectorAll('.mes_text')].map((e) => ({ mes: e.innerHTML.replace(/<\/p><p>|<br>/g, '\n').replace(/<\/?p>/g, ''), name: '阿哲', is_user: false }));
+window.SillyTavern = { getContext: () => ({ name1: '小鱼', name2: '阿哲', chat, characters: [], characterId: 0, getCurrentChatId: () => 'c50', getRequestHeaders: () => ({}), setExtensionPrompt(k, t) { inj[k] = t; }, saveMetadataDebounced() {}, saveMetadata() {}, extensionSettings: {}, saveSettingsDebounced() {}, messageFormatting: (r) => '<p>' + String(r).replace(/\n/g, '<br>') + '</p>', eventSource: { on() {}, removeListener() {} }, eventTypes: {} }) };
+window.getVariables = () => vars; window.updateVariablesWith = async (f) => { vars = f(vars); };
+window.eventOn = (n, f) => { (H[n] = H[n] || []).push(f); }; window.getButtonEvent = (n) => 'btn_' + n; window.tavern_events = {};
+const G = async () => '[]';
+window.generateRaw = G; window.generate = G; window.Audio = class { pause() {} play() { return Promise.resolve(); } addEventListener() {} removeAttribute() {} };
+window.fetch = () => Promise.reject(new TypeError('blocked'));
+const _st = {};
+window.indexedDB = { open(name) { const req = {}; setTimeout(() => { const db = { createObjectStore(sn) { (_st[name] = _st[name] || {})[sn] = _st[name][sn] || {}; }, transaction(sn, mode) { (_st[name] = _st[name] || {})[sn] = _st[name][sn] || {}; const tx = {}, st = { put(v, k) { _st[name][sn][k] = v; return {}; }, get(k) { return { result: _st[name][sn][k] }; }, delete(k) { delete _st[name][sn][k]; return {}; }, count() { return { result: Object.keys(_st[name][sn]).length }; }, getAllKeys() { return { result: Object.keys(_st[name][sn]) }; } }; tx.objectStore = () => st; setTimeout(() => tx.oncomplete && tx.oncomplete(), 0); return tx; } }; req.result = db; req.onupgradeneeded && req.onupgradeneeded(); req.onsuccess && req.onsuccess(); }, 0); return req; } };
+</script><script src="../dist/phone.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  try {
+    await sleep(5000);
+    const root = document.getElementById('myphone-host').shadowRoot, q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)];
+    const click = (s) => { const e = q(s); if (e) e.click(); return !!e; };
+    const home = async () => { for (let i = 0; i < 12 && !q('.ic[data-app=set]'); i++) { if (q('.sheet [data-act=closesheet]')) click('.sheet [data-act=closesheet]'); else if (!click('[data-act=back]')) click('.hi[data-act=home]'); await sleep(120); } };
+    const atHome = () => !!q('.ic[data-app=set]');
+    // 模拟手指在手机屏幕上从 (x0,y0) 划到 (x1,y1)
+    const pe = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', button: 0 }));
+    const swipe = async (x0, y0, x1, y1) => { const el = q('.view') || root; pe(el, 'pointerdown', x0, y0); await sleep(25); pe(el, 'pointermove', (x0 + x1) / 2, (y0 + y1) / 2); await sleep(25); pe(el, 'pointermove', x1, y1); await sleep(25); pe(el, 'pointerup', x1, y1); await sleep(220); };
+    const pr = q('.phone').getBoundingClientRect();
+    const edgeSwipe = async () => swipe(pr.left + 6, pr.top + pr.height / 2, pr.left + pr.width * 0.6, pr.top + pr.height / 2 + 6);
+    const midSwipe = async () => swipe(pr.left + pr.width * 0.45, pr.top + pr.height / 2, pr.left + pr.width * 0.9, pr.top + pr.height / 2 + 6);
+    const where = () => { const el = q('.view') && q('.view').firstElementChild; return (el ? el.className.replace(/\s+/g, '.') : 'none') + '|' + ((q('.nb b') || {}).textContent || ''); };
+
+    // ===== 1) 返回箭头 =====
+    click('.ic[data-app=wx]'); await sleep(200);
+    log('WX back=' + !!q('.app.wxl .nb [data-act=back]') + ' title=' + (q('.nb b') || {}).textContent + ' tabs=' + qa('.wtab a').length);
+    click('.wtab [data-act=contacts]'); await sleep(180);
+    log('CS back=' + !!q('.cslist .nb [data-act=back]') + ' title=' + (q('.nb b') || {}).textContent);
+    click('.wtab [data-act=discover]'); await sleep(180);
+    log('DIS back=' + !!q('.discover .nb [data-act=back]') + ' title=' + (q('.nb b') || {}).textContent);
+    click('.wtab [data-act=wxhome]'); await sleep(180);
+    log('WX tab back again=' + !!q('.app.wxl .nb [data-act=back]'));
+    click('.nb [data-act=back]'); await sleep(200);
+    log('WX arrow -> home=' + atHome());
+
+    // ===== 2) "我" 页 =====
+    click('.ic[data-app=wx]'); await sleep(200);
+    click('.wtab [data-act=wxme]'); await sleep(200);
+    const meAv = q('.mecard .meav img');
+    log('ME title=' + (q('.nb b') || {}).textContent + ' avatar=' + (meAv ? meAv.getAttribute('src') : 'none') + ' name=' + ((q('.mecard b') || {}).textContent || '') + ' wxid=' + /wxid_[0-9a-z]+/.test(root.textContent) + ' tabsOn=' + ((q('.wtab a.on') || {}).textContent || '').replace(/\s+/g, '') + ' back=' + !!q('.mepage .nb [data-act=back]'));
+    log('ME rows=' + ['wallet', 'pyq', 'set'].map((a) => !!q('.mepage [data-act=open][data-app=' + a + ']')).join(',') + ' wallet=' + /¥/.test(root.textContent));
+    click('.mepage [data-act=open][data-app=wallet]'); await sleep(180);
+    log('ME wallet page=' + (q('.nb b') || {}).textContent + ' back2me=' + !!q('.nb [data-act=back]'));
+    click('.nb [data-act=back]'); await sleep(180);
+    log('ME back -> me=' + !!q('.mepage'));
+    click('.wtab [data-act=wxhome]'); await sleep(160);
+    log('WX from me=' + !!q('.app.wxl') + ' on=' + ((q('.wtab a.on') || {}).textContent || '').replace(/\s+/g, ''));
+
+    // ===== 3) 聊天里的用户头像(来自酒馆 #user_avatar_block) =====
+    click('.wxl .row[data-cid=main]'); await sleep(220);
+    const bAv = q('.msg.me .av img');
+    log('CHAT page=' + !!q('.app.chat') + ' meAvatar=' + (bAv ? bAv.getAttribute('src') : 'none') + ' meText=' + /你好呀/.test(root.textContent));
+
+    // ===== 4) 左边缘右滑返回: 聊天 -> 微信列表 -> 主屏 =====
+    await midSwipe();
+    log('MID swipe stays chat=' + !!q('.app.chat'));
+    await edgeSwipe();
+    log('EDGE chat -> ' + (q('.app.wxl') ? 'wx' : q('.app.chat') ? 'chat' : atHome() ? 'home' : 'other'));
+    await edgeSwipe();
+    log('EDGE wx -> home=' + atHome() + ' where=' + where());
+
+    // 四个 tab 页: 滑一下直接回主屏
+    await home();
+    click('.ic[data-app=wx]'); await sleep(180);
+    click('.wtab [data-act=contacts]'); await sleep(160); log('PRE contacts=' + where()); await edgeSwipe();
+    log('EDGE contacts -> home=' + atHome() + ' where=' + where());
+    await home();
+    click('.ic[data-app=wx]'); await sleep(180);
+    click('.wtab [data-act=discover]'); await sleep(160); await edgeSwipe();
+    log('EDGE discover -> home=' + atHome() + ' where=' + where());
+    await home();
+    click('.ic[data-app=wx]'); await sleep(180);
+    click('.wtab [data-act=wxme]'); await sleep(160); await edgeSwipe();
+    log('EDGE me -> home=' + atHome() + ' where=' + where());
+
+    // 主页滑了不动; 扫雷里滑了不返回(扫雷自己用滑动)
+    await edgeSwipe();
+    log('EDGE home stays=' + atHome());
+    click('.ic[data-app=game]'); await sleep(200); click('[data-act=mnopen]'); await sleep(200);
+    await edgeSwipe();
+    log('EDGE mine stays=' + !!q('.mng'));
+    await home();
+
+    // ===== 5) userAvatar 兜底: 找不到 #user_avatar_block 时从聊天里"我"的消息头像取 =====
+    const ub = document.getElementById('user_avatar_block'); if (ub) ub.remove();
+    click('.ic[data-app=wx]'); await sleep(180); click('.wtab [data-act=wxme]'); await sleep(200);
+    const meAv2 = q('.mecard .meav img');
+    log('ME fallback avatar=' + (meAv2 ? meAv2.getAttribute('src') : 'none'));
+    await home();
+  } catch (e) { log('TEST ERR ' + (e.stack || e)); }
+  log('ERRORS ' + (errs.join(' ;; ') || 'none')); log('END');
+})();
+</script></body></html>

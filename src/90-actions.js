@@ -302,9 +302,10 @@
     mnflagmode: () => { const o = top(); if (o.p !== 'mine') return; o.flag = !o.flag; render(); },
     mnflag: (d) => { const o = top(); if (o.p !== 'mine' || o.over) return; const c = o.cells[+d.i]; if (c && !c.o) { c.f = c.f ? 0 : 1; render(); } },
     // 微信底部 tab: 微信 / 通讯录 / 发现 / 我
-    wxhome: () => { const o = top(); if (o.p === 'wx') { if (o.tab) { o.tab = ''; render(); } } else if (o.p === 'contacts' || o.p === 'discover') { nav[nav.length - 1] = { p: 'wx' }; render(); } else go({ p: 'wx' }); },
-    contacts: () => { const o = top(); if (o.p === 'contacts') return; if (o.p === 'wx' || o.p === 'discover') { nav[nav.length - 1] = { p: 'contacts' }; render(); } else go({ p: 'contacts' }); },
-    discover: () => { const o = top(); if (o.p === 'discover') return; if (o.p === 'wx' || o.p === 'contacts') { nav[nav.length - 1] = { p: 'discover' }; render(); } else go({ p: 'discover' }); },
+    wxhome: () => { const o = top(); if (o.p === 'wx') { if (o.tab) { o.tab = ''; render(); } } else if (o.p === 'contacts' || o.p === 'discover' || o.p === 'me') { nav[nav.length - 1] = { p: 'wx' }; render(); } else go({ p: 'wx' }); },
+    contacts: () => { const o = top(); if (o.p === 'contacts') return; if (o.p === 'wx' || o.p === 'discover' || o.p === 'me') { nav[nav.length - 1] = { p: 'contacts' }; render(); } else go({ p: 'contacts' }); },
+    discover: () => { const o = top(); if (o.p === 'discover') return; if (o.p === 'wx' || o.p === 'contacts' || o.p === 'me') { nav[nav.length - 1] = { p: 'discover' }; render(); } else go({ p: 'discover' }); },
+    wxme: () => { const o = top(); if (o.p === 'me') return; if (o.p === 'wx' || o.p === 'contacts' || o.p === 'discover') { nav[nav.length - 1] = { p: 'me' }; render(); } else go({ p: 'me' }); },
     groups: () => go({ p: 'groups' }),
     blklist: () => go({ p: 'freq', blk: 1 }),
     csidx: (d, el) => { const L = d.l; const t = view.querySelector('#csg_' + L); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
@@ -566,6 +567,32 @@
   let sw = null;
   root.addEventListener('pointerdown', (e) => { sw = top().p === 'g2048' && e.target.closest && e.target.closest('.g48') ? [e.clientX, e.clientY] : null; });
   root.addEventListener('pointerup', (e) => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; A.g48({ d: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1) }); });
+  // 左边缘往右滑 = 返回(仿 iOS): 聊天 → 上一页 → 主屏; 微信/通讯录/发现/我 → 主屏
+  let sb = null;
+  const sbSkip = (p) => p === 'home' || p === 'g2048' || p === 'tet' || p === 'snake' || p === 'mine';
+  root.addEventListener('pointerdown', (e) => {
+    sb = null;
+    if (!shown || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = phone.getBoundingClientRect(); if (e.clientX - r.left > 30) return;
+    if (sbSkip(top().p)) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,.g48,canvas')) return;
+    sb = { x: e.clientX, y: e.clientY, t: Date.now(), on: false };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!sb) return; const dx = e.clientX - sb.x, dy = e.clientY - sb.y;
+    if (!sb.on) { if (dx > 24 && dx > Math.abs(dy) * 1.4) { sb.on = true; lpStop(); } return; }
+    lpStop();
+  });
+  root.addEventListener('pointerup', (e) => {
+    if (!sb) return; const g = sb; sb = null; if (!g.on) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (dx < 64 || Math.abs(dy) > dx * 0.8 || Date.now() - g.t > 900) return;
+    moved = true; setTimeout(() => { moved = false; }, 60);
+    if (sheet) { sheet = null; render(); return; }
+    if (panel) { panel = ''; render(); return; }
+    A.back();
+  });
+  root.addEventListener('pointercancel', () => { sb = null; });
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName === 'TEXTAREA') return;
     const m = { ci: 'send', cmi: 'cmt', mq: 'msearch', cli: 'csay', shq: 'shopgo', csq: 'csgo' }[e.target.id];

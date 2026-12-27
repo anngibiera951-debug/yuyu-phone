@@ -36,7 +36,7 @@
   // 微信底部四个 tab: 微信 / 通讯录 / 发现 / 我(仿微信)
   const wxTab = (on) => {
     const un = D.contacts.reduce((a, c) => a + (c.unread || 0), 0), fq = fqNew();
-    return `<div class="tab wtab"><a class="${on === 'wx' ? 'on' : ''}" data-act="wxhome">${ico('chat-bubble-fill')}<br>微信${un ? `<em>${un}</em>` : ''}</a><a class="${on === 'cs' ? 'on' : ''}" data-act="contacts">${ico('person-2-fill')}<br>通讯录${fq ? `<em>${fq}</em>` : ''}</a><a class="${on === 'dis' ? 'on' : ''}" data-act="discover">${ico('compass-fill')}<br>发现${D.pyqNew ? `<em>${D.pyqNew}</em>` : ''}</a><a data-act="open" data-app="wallet">${ico('person-fill')}<br>我</a></div>`;
+    return `<div class="tab wtab"><a class="${on === 'wx' ? 'on' : ''}" data-act="wxhome">${ico('chat-bubble-fill')}<br>微信${un ? `<em>${un}</em>` : ''}</a><a class="${on === 'cs' ? 'on' : ''}" data-act="contacts">${ico('person-2-fill')}<br>通讯录${fq ? `<em>${fq}</em>` : ''}</a><a class="${on === 'dis' ? 'on' : ''}" data-act="discover">${ico('compass-fill')}<br>发现${D.pyqNew ? `<em>${D.pyqNew}</em>` : ''}</a><a class="${on === 'me' ? 'on' : ''}" data-act="wxme">${ico('person-fill')}<br>我</a></div>`;
   };
   P.wx = (o) => {
     const ta = o.tab === 'ta', ch = charName();
@@ -44,7 +44,7 @@
     let rows;
     if (ta) rows = Object.keys(D.tchats).map((k) => { const t = D.tchats[k], m = t.msgs[t.msgs.length - 1]; return `<div class="row" data-act="tchat" data-k="${esc(k)}">${av(nameAv(t.name.split('、')[0]), t.name)}<div><b>${esc(t.name)}</b><p>${m ? esc(m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')) : ''}</p></div><small>${m ? hm(m.ts) : ''}</small></div>`; }).join('') || `<p class="emp">${esc(ch)}和别人的微信会出现在这里<br>(正文里 ${esc(ch)} 和 NPC 的微信对话会自动归到这一栏)</p>`;
     else rows = D.contacts.map((c) => { const l = chatOf(c.id); const m = l[l.length - 1]; return `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b><p>${c.blocked ? '<i style="font-style:normal;color:#fa5151">[已拉黑] </i>' : ''}${m ? esc(line(m, c).replace(/^[^:]*: /, '')) : '点击开始聊天'}</p></div><small>${m ? hm(m.ts) : ''}${c.unread ? `<em>${c.unread}</em>` : ''}</small></div>`; }).join('');
-    return `<div class="app wxl">${nb('微信', `<a data-act="csearch" style="font-size:19px;margin-right:14px">${ico('search')}</a><a data-act="addc">⊕</a>`, true)}<div class="body">${seg}${rows}</div>${wxTab('wx')}</div>`;
+    return `<div class="app wxl">${nb('微信', `<a data-act="csearch" style="font-size:19px;margin-right:14px">${ico('search')}</a><a data-act="addc">⊕</a>`)}<div class="body">${seg}${rows}</div>${wxTab('wx')}</div>`;
   };
   // 名字的首字母(通讯录用): 英文直接取大写字母; 中文用浏览器自带的中文拼音排序和边界字比较, 取不到就归到 #
   const PY_L = 'ABCDEFGHJKLMNOPQRSTWXYZ'.split(''), PY_B = ['啊', '八', '嚓', '哒', '蛾', '发', '旮', '哈', '讥', '喀', '垃', '妈', '拿', '哦', '啪', '七', '然', '撒', '塌', '挖', '昔', '压', '匝'];
@@ -61,7 +61,7 @@
     const groups = {}; cs.forEach((c) => { const L = pinyinL(dname(c)); (groups[L] = groups[L] || []).push(c); });
     const order = Object.keys(groups).sort((a, b) => (a === '#' ? 1 : b === '#' ? -1 : a < b ? -1 : 1));
     const rowC = (c) => `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b></div></div>`;
-    return `<div class="app wxl cslist">${nb('通讯录', `<a data-act="addc" class="addp" title="添加朋友">${ico('person-2-fill')}<u>+</u></a>`, true)}<div class="body">${cs.length ? `<div class="csbar"><a data-act="csearch">${ico('search')}<span>搜索</span></a></div>` : ''}
+    return `<div class="app wxl cslist">${nb('通讯录', `<a data-act="addc" class="addp" title="添加朋友">${ico('person-2-fill')}<u>+</u></a>`)}<div class="body">${cs.length ? `<div class="csbar"><a data-act="csearch">${ico('search')}<span>搜索</span></a></div>` : ''}
 <div class="csfix">
   <div class="row" data-act="freq"><i class="cf" style="background:#fa9d3b">${ico('person-2-fill')}</i><div><b>新的朋友</b></div>${n ? `<small><em>${n}</em></small>` : ''}</div>
   ${n && f ? `<div class="csreq" data-act="fqopen" data-id="${f.id}">${av(nameAv(f.name), f.name)}<div><b>${esc(f.name)}</b><span>${esc(f.msg)}</span></div>${n > 1 ? `<small><em>${n}</em></small>` : ''}</div>` : ''}
@@ -76,7 +76,17 @@ ${cs.length ? '' : '<p class="emp">还没有联系人<br>点右上角 ＋ 添加
     const gs = D.contacts.filter((c) => c.group);
     return `<div class="app wxl">${nb('群聊')}<div class="body">${gs.map((c) => `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b><p>${esc((c.members || []).join('、'))}</p></div></div>`).join('') || '<p class="emp">还没有群聊</p>'}</div></div>`;
   };
-  P.discover = () => `<div class="app discover">${nb('发现', '', true)}<div class="body"><div class="sgrp"><div class="row srow" data-act="open" data-app="pyq"><i style="background:#07c160">${ico('camera-fill')}</i><div><b>朋友圈</b></div><small>${D.pyqNew ? `<em>${D.pyqNew}</em>` : '›'}</small></div><div class="row srow" data-act="csearch"><i style="background:#ff9500">${ico('search')}</i><div><b>搜一搜</b></div><small>›</small></div></div><div class="sgrp" style="margin-top:14px"><div class="row srow" data-act="open" data-app="game"><i style="background:linear-gradient(135deg,#a78bfa,#6d4bf0)">${ico('gamecontroller-fill')}</i><div><b>游戏</b></div><small>›</small></div></div></div>${wxTab('dis')}</div>`;
+  P.discover = () => `<div class="app discover">${nb('发现', '')}<div class="body"><div class="sgrp"><div class="row srow" data-act="open" data-app="pyq"><i style="background:#07c160">${ico('camera-fill')}</i><div><b>朋友圈</b></div><small>${D.pyqNew ? `<em>${D.pyqNew}</em>` : '›'}</small></div><div class="row srow" data-act="csearch"><i style="background:#ff9500">${ico('search')}</i><div><b>搜一搜</b></div><small>›</small></div></div><div class="sgrp" style="margin-top:14px"><div class="row srow" data-act="open" data-app="game"><i style="background:linear-gradient(135deg,#a78bfa,#6d4bf0)">${ico('gamecontroller-fill')}</i><div><b>游戏</b></div><small>›</small></div></div></div>${wxTab('dis')}</div>`;
+  // 我(仿微信): 顶部是我的头像 + 昵称 + 微信号, 下面是 钱包 / 朋友圈 / 设置
+  P.me = () => {
+    const un = userName(), ua = S.myAvatar || userAvatar();
+    if (!D.wxid) { let h = 0; for (const ch of un + charName()) h = (h * 31 + ch.codePointAt(0)) >>> 0; D.wxid = h.toString(36).slice(0, 8) || 'me'; }
+    const row = (app, ic, bg, lb, right) => `<div class="row srow" data-act="open" data-app="${app}"><i style="background:${bg}">${ico(ic)}</i><div><b>${lb}</b></div><small>${right || '›'}</small></div>`;
+    return `<div class="app mepage">${nb('我')}<div class="body"><div class="mecard" data-act="open" data-app="set">${av(ua, un, 'meav')}<div><b>${esc(un)}</b><p>微信号：wxid_${esc(D.wxid)}</p></div><small>›</small></div>
+<div class="sgrp">${row('wallet', 'creditcard-fill', '#07c160', '钱包', `¥${money(D.balance)} ›`)}</div>
+<div class="sgrp">${row('pyq', 'camera-fill', '#07c160', '朋友圈', '›')}${row('set', 'gear-alt-fill', '#ff9500', '设置', '›')}</div>
+</div>${wxTab('me')}</div>`;
+  };
   // char 和 NPC 之间的私聊(TA 手机里的), char 在右边
   P.tchat = (o) => {
     const t = D.tchats[o.k]; if (!t) return P.wx({ tab: 'ta' });

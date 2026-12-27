@@ -162,6 +162,15 @@
 .seg{background:rgba(118,118,128,.14);border-radius:9px;margin:8px 12px}
 .seg a{font-size:13.5px;padding:6px 0}
 .seg a.on{box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+/* ===== V2.7: 微信"我"页(头像 + 昵称 + 微信号) ===== */
+.mepage .body{background:#ededed}
+.mepage .nb,.discover .nb{border-bottom:.5px solid rgba(0,0,0,.16);background:rgba(237,237,237,.94)}
+.mecard{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;margin:12px 12px 0;padding:18px 14px;cursor:pointer}
+.mecard .meav{width:64px;height:64px;border-radius:8px;font-size:24px}
+.mecard>div{flex:1;min-width:0}
+.mecard b{display:block;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mecard p{font-size:13.5px;color:#8e8e93;margin-top:5px}
+.mecard>small{color:#c7c7cc;font-size:22px}
 </style>
 <div class="ball" data-act="toggle"><i></i><em></em></div>
 <div class="phone"><div class="charm"><i class="cord"></i><i class="bd"></i><i class="bd"></i><i class="bd"></i><div class="pd"><b class="ring"></b><span></span></div></div><div class="scr">

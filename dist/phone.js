@@ -1,5 +1,5 @@
 /* 鱼鱼小手机 · 酒馆助手脚本 · 作者:鱼鱼 · 原创,禁止抄袭、盗用署名与倒卖
-   yuyu-build:49 yuyu-stamp:0896746be7 (加载器靠这个数字判断新旧, 每次发布加 1)
+   yuyu-build:50 yuyu-stamp:c2f21f92fd (加载器靠这个数字判断新旧, 每次发布加 1)
    iOS 风格:微信(聊天/转账/位置/语音/表情包)、小红书、微博、X、音乐、查找(定位)、设置
    特点:手机自己向 AI 请求回复并做容错解析,不依赖正文格式,所以不会"掉格式"。 */
 (function () {
@@ -42,7 +42,17 @@
   const charName = () => { try { if (D && D.mainName) return D.mainName; } catch (e) { /* D 还没准备好 */ } return cardName(); };
   const userName = () => S.nick || ctx().name1 || '我';
   const charAvatar = () => { try { const c = ctx(); const a = c.characters && c.characters[c.characterId] && c.characters[c.characterId].avatar; return a ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : ''; } catch (e) { return ''; } };
-  const userAvatar = () => { const i = doc.querySelector('#user_avatar_block .avatar-container.selected img'); return (i && i.getAttribute('src')) || ''; };
+  // 酒馆里"我的头像": 不同的酒馆版本/主题里 DOM 不太一样, 按顺序多找几个地方(img 的 src / 背景图 / 酒馆上下文里的 user_avatar)
+  const userAvatar = () => {
+    try {
+      const pick = (el) => { if (!el) return ''; const u = (el.currentSrc || el.getAttribute('src') || el.dataset.src || '').trim(); if (u) return u; const m = ((el.style && el.style.backgroundImage) || '').match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : ''; };
+      const sels = ['#user_avatar_block .avatar-container.selected img', '#user_avatar_block .avatar-container.selected .avatar', '#user_avatar_block .selected img', '#user_avatar_block img.selected', '#user_avatar_block .avatar.selected', '#chat .mes[is_user="true"] .avatar img', '#chat .mes[is_user="true"] img.avatar'];
+      for (const s of sels) { const u = pick(doc.querySelector(s)); if (u) return u; }
+      const c = ctx(), a = c && (c.user_avatar || c.userAvatar || c.user_avatar_id);
+      if (typeof a === 'string' && a) return /^(data:|https?:|\/\/|\/)/.test(a) ? a : `/thumbnail?type=avatar&file=${encodeURIComponent(a)}`;
+    } catch (e) { /* */ }
+    return '';
+  };
 
   /* ---------- 设置(全局, localStorage) ---------- */
   const SKEY = 'myphone_settings_v1';
@@ -1558,6 +1568,15 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
 .seg{background:rgba(118,118,128,.14);border-radius:9px;margin:8px 12px}
 .seg a{font-size:13.5px;padding:6px 0}
 .seg a.on{box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+/* ===== V2.7: 微信"我"页(头像 + 昵称 + 微信号) ===== */
+.mepage .body{background:#ededed}
+.mepage .nb,.discover .nb{border-bottom:.5px solid rgba(0,0,0,.16);background:rgba(237,237,237,.94)}
+.mecard{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;margin:12px 12px 0;padding:18px 14px;cursor:pointer}
+.mecard .meav{width:64px;height:64px;border-radius:8px;font-size:24px}
+.mecard>div{flex:1;min-width:0}
+.mecard b{display:block;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mecard p{font-size:13.5px;color:#8e8e93;margin-top:5px}
+.mecard>small{color:#c7c7cc;font-size:22px}
 </style>
 <div class="ball" data-act="toggle"><i></i><em></em></div>
 <div class="phone"><div class="charm"><i class="cord"></i><i class="bd"></i><i class="bd"></i><i class="bd"></i><div class="pd"><b class="ring"></b><span></span></div></div><div class="scr">
@@ -1811,7 +1830,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
   // 微信底部四个 tab: 微信 / 通讯录 / 发现 / 我(仿微信)
   const wxTab = (on) => {
     const un = D.contacts.reduce((a, c) => a + (c.unread || 0), 0), fq = fqNew();
-    return `<div class="tab wtab"><a class="${on === 'wx' ? 'on' : ''}" data-act="wxhome">${ico('chat-bubble-fill')}<br>微信${un ? `<em>${un}</em>` : ''}</a><a class="${on === 'cs' ? 'on' : ''}" data-act="contacts">${ico('person-2-fill')}<br>通讯录${fq ? `<em>${fq}</em>` : ''}</a><a class="${on === 'dis' ? 'on' : ''}" data-act="discover">${ico('compass-fill')}<br>发现${D.pyqNew ? `<em>${D.pyqNew}</em>` : ''}</a><a data-act="open" data-app="wallet">${ico('person-fill')}<br>我</a></div>`;
+    return `<div class="tab wtab"><a class="${on === 'wx' ? 'on' : ''}" data-act="wxhome">${ico('chat-bubble-fill')}<br>微信${un ? `<em>${un}</em>` : ''}</a><a class="${on === 'cs' ? 'on' : ''}" data-act="contacts">${ico('person-2-fill')}<br>通讯录${fq ? `<em>${fq}</em>` : ''}</a><a class="${on === 'dis' ? 'on' : ''}" data-act="discover">${ico('compass-fill')}<br>发现${D.pyqNew ? `<em>${D.pyqNew}</em>` : ''}</a><a class="${on === 'me' ? 'on' : ''}" data-act="wxme">${ico('person-fill')}<br>我</a></div>`;
   };
   P.wx = (o) => {
     const ta = o.tab === 'ta', ch = charName();
@@ -1819,7 +1838,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     let rows;
     if (ta) rows = Object.keys(D.tchats).map((k) => { const t = D.tchats[k], m = t.msgs[t.msgs.length - 1]; return `<div class="row" data-act="tchat" data-k="${esc(k)}">${av(nameAv(t.name.split('、')[0]), t.name)}<div><b>${esc(t.name)}</b><p>${m ? esc(m.who + ': ' + line(m, {}).replace(/^[^:]*: /, '')) : ''}</p></div><small>${m ? hm(m.ts) : ''}</small></div>`; }).join('') || `<p class="emp">${esc(ch)}和别人的微信会出现在这里<br>(正文里 ${esc(ch)} 和 NPC 的微信对话会自动归到这一栏)</p>`;
     else rows = D.contacts.map((c) => { const l = chatOf(c.id); const m = l[l.length - 1]; return `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b><p>${c.blocked ? '<i style="font-style:normal;color:#fa5151">[已拉黑] </i>' : ''}${m ? esc(line(m, c).replace(/^[^:]*: /, '')) : '点击开始聊天'}</p></div><small>${m ? hm(m.ts) : ''}${c.unread ? `<em>${c.unread}</em>` : ''}</small></div>`; }).join('');
-    return `<div class="app wxl">${nb('微信', `<a data-act="csearch" style="font-size:19px;margin-right:14px">${ico('search')}</a><a data-act="addc">⊕</a>`, true)}<div class="body">${seg}${rows}</div>${wxTab('wx')}</div>`;
+    return `<div class="app wxl">${nb('微信', `<a data-act="csearch" style="font-size:19px;margin-right:14px">${ico('search')}</a><a data-act="addc">⊕</a>`)}<div class="body">${seg}${rows}</div>${wxTab('wx')}</div>`;
   };
   // 名字的首字母(通讯录用): 英文直接取大写字母; 中文用浏览器自带的中文拼音排序和边界字比较, 取不到就归到 #
   const PY_L = 'ABCDEFGHJKLMNOPQRSTWXYZ'.split(''), PY_B = ['啊', '八', '嚓', '哒', '蛾', '发', '旮', '哈', '讥', '喀', '垃', '妈', '拿', '哦', '啪', '七', '然', '撒', '塌', '挖', '昔', '压', '匝'];
@@ -1836,7 +1855,7 @@ ${app === 'weibo' && !topic ? '热搜 = {"title":"词条(不带#号,15字以内)
     const groups = {}; cs.forEach((c) => { const L = pinyinL(dname(c)); (groups[L] = groups[L] || []).push(c); });
     const order = Object.keys(groups).sort((a, b) => (a === '#' ? 1 : b === '#' ? -1 : a < b ? -1 : 1));
     const rowC = (c) => `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b></div></div>`;
-    return `<div class="app wxl cslist">${nb('通讯录', `<a data-act="addc" class="addp" title="添加朋友">${ico('person-2-fill')}<u>+</u></a>`, true)}<div class="body">${cs.length ? `<div class="csbar"><a data-act="csearch">${ico('search')}<span>搜索</span></a></div>` : ''}
+    return `<div class="app wxl cslist">${nb('通讯录', `<a data-act="addc" class="addp" title="添加朋友">${ico('person-2-fill')}<u>+</u></a>`)}<div class="body">${cs.length ? `<div class="csbar"><a data-act="csearch">${ico('search')}<span>搜索</span></a></div>` : ''}
 <div class="csfix">
   <div class="row" data-act="freq"><i class="cf" style="background:#fa9d3b">${ico('person-2-fill')}</i><div><b>新的朋友</b></div>${n ? `<small><em>${n}</em></small>` : ''}</div>
   ${n && f ? `<div class="csreq" data-act="fqopen" data-id="${f.id}">${av(nameAv(f.name), f.name)}<div><b>${esc(f.name)}</b><span>${esc(f.msg)}</span></div>${n > 1 ? `<small><em>${n}</em></small>` : ''}</div>` : ''}
@@ -1851,7 +1870,17 @@ ${cs.length ? '' : '<p class="emp">还没有联系人<br>点右上角 ＋ 添加
     const gs = D.contacts.filter((c) => c.group);
     return `<div class="app wxl">${nb('群聊')}<div class="body">${gs.map((c) => `<div class="row" data-act="chat" data-cid="${c.id}">${av(cavatar(c), dname(c))}<div><b>${esc(dname(c))}</b><p>${esc((c.members || []).join('、'))}</p></div></div>`).join('') || '<p class="emp">还没有群聊</p>'}</div></div>`;
   };
-  P.discover = () => `<div class="app discover">${nb('发现', '', true)}<div class="body"><div class="sgrp"><div class="row srow" data-act="open" data-app="pyq"><i style="background:#07c160">${ico('camera-fill')}</i><div><b>朋友圈</b></div><small>${D.pyqNew ? `<em>${D.pyqNew}</em>` : '›'}</small></div><div class="row srow" data-act="csearch"><i style="background:#ff9500">${ico('search')}</i><div><b>搜一搜</b></div><small>›</small></div></div><div class="sgrp" style="margin-top:14px"><div class="row srow" data-act="open" data-app="game"><i style="background:linear-gradient(135deg,#a78bfa,#6d4bf0)">${ico('gamecontroller-fill')}</i><div><b>游戏</b></div><small>›</small></div></div></div>${wxTab('dis')}</div>`;
+  P.discover = () => `<div class="app discover">${nb('发现', '')}<div class="body"><div class="sgrp"><div class="row srow" data-act="open" data-app="pyq"><i style="background:#07c160">${ico('camera-fill')}</i><div><b>朋友圈</b></div><small>${D.pyqNew ? `<em>${D.pyqNew}</em>` : '›'}</small></div><div class="row srow" data-act="csearch"><i style="background:#ff9500">${ico('search')}</i><div><b>搜一搜</b></div><small>›</small></div></div><div class="sgrp" style="margin-top:14px"><div class="row srow" data-act="open" data-app="game"><i style="background:linear-gradient(135deg,#a78bfa,#6d4bf0)">${ico('gamecontroller-fill')}</i><div><b>游戏</b></div><small>›</small></div></div></div>${wxTab('dis')}</div>`;
+  // 我(仿微信): 顶部是我的头像 + 昵称 + 微信号, 下面是 钱包 / 朋友圈 / 设置
+  P.me = () => {
+    const un = userName(), ua = S.myAvatar || userAvatar();
+    if (!D.wxid) { let h = 0; for (const ch of un + charName()) h = (h * 31 + ch.codePointAt(0)) >>> 0; D.wxid = h.toString(36).slice(0, 8) || 'me'; }
+    const row = (app, ic, bg, lb, right) => `<div class="row srow" data-act="open" data-app="${app}"><i style="background:${bg}">${ico(ic)}</i><div><b>${lb}</b></div><small>${right || '›'}</small></div>`;
+    return `<div class="app mepage">${nb('我')}<div class="body"><div class="mecard" data-act="open" data-app="set">${av(ua, un, 'meav')}<div><b>${esc(un)}</b><p>微信号：wxid_${esc(D.wxid)}</p></div><small>›</small></div>
+<div class="sgrp">${row('wallet', 'creditcard-fill', '#07c160', '钱包', `¥${money(D.balance)} ›`)}</div>
+<div class="sgrp">${row('pyq', 'camera-fill', '#07c160', '朋友圈', '›')}${row('set', 'gear-alt-fill', '#ff9500', '设置', '›')}</div>
+</div>${wxTab('me')}</div>`;
+  };
   // char 和 NPC 之间的私聊(TA 手机里的), char 在右边
   P.tchat = (o) => {
     const t = D.tchats[o.k]; if (!t) return P.wx({ tab: 'ta' });
@@ -2944,9 +2973,10 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
     mnflagmode: () => { const o = top(); if (o.p !== 'mine') return; o.flag = !o.flag; render(); },
     mnflag: (d) => { const o = top(); if (o.p !== 'mine' || o.over) return; const c = o.cells[+d.i]; if (c && !c.o) { c.f = c.f ? 0 : 1; render(); } },
     // 微信底部 tab: 微信 / 通讯录 / 发现 / 我
-    wxhome: () => { const o = top(); if (o.p === 'wx') { if (o.tab) { o.tab = ''; render(); } } else if (o.p === 'contacts' || o.p === 'discover') { nav[nav.length - 1] = { p: 'wx' }; render(); } else go({ p: 'wx' }); },
-    contacts: () => { const o = top(); if (o.p === 'contacts') return; if (o.p === 'wx' || o.p === 'discover') { nav[nav.length - 1] = { p: 'contacts' }; render(); } else go({ p: 'contacts' }); },
-    discover: () => { const o = top(); if (o.p === 'discover') return; if (o.p === 'wx' || o.p === 'contacts') { nav[nav.length - 1] = { p: 'discover' }; render(); } else go({ p: 'discover' }); },
+    wxhome: () => { const o = top(); if (o.p === 'wx') { if (o.tab) { o.tab = ''; render(); } } else if (o.p === 'contacts' || o.p === 'discover' || o.p === 'me') { nav[nav.length - 1] = { p: 'wx' }; render(); } else go({ p: 'wx' }); },
+    contacts: () => { const o = top(); if (o.p === 'contacts') return; if (o.p === 'wx' || o.p === 'discover' || o.p === 'me') { nav[nav.length - 1] = { p: 'contacts' }; render(); } else go({ p: 'contacts' }); },
+    discover: () => { const o = top(); if (o.p === 'discover') return; if (o.p === 'wx' || o.p === 'contacts' || o.p === 'me') { nav[nav.length - 1] = { p: 'discover' }; render(); } else go({ p: 'discover' }); },
+    wxme: () => { const o = top(); if (o.p === 'me') return; if (o.p === 'wx' || o.p === 'contacts' || o.p === 'discover') { nav[nav.length - 1] = { p: 'me' }; render(); } else go({ p: 'me' }); },
     groups: () => go({ p: 'groups' }),
     blklist: () => go({ p: 'freq', blk: 1 }),
     csidx: (d, el) => { const L = d.l; const t = view.querySelector('#csg_' + L); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
@@ -3208,6 +3238,32 @@ ${M.cur ? `<div class="mini" data-act="player"><span class="cvr">${M.cur.pic ? `
   let sw = null;
   root.addEventListener('pointerdown', (e) => { sw = top().p === 'g2048' && e.target.closest && e.target.closest('.g48') ? [e.clientX, e.clientY] : null; });
   root.addEventListener('pointerup', (e) => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; A.g48({ d: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1) }); });
+  // 左边缘往右滑 = 返回(仿 iOS): 聊天 → 上一页 → 主屏; 微信/通讯录/发现/我 → 主屏
+  let sb = null;
+  const sbSkip = (p) => p === 'home' || p === 'g2048' || p === 'tet' || p === 'snake' || p === 'mine';
+  root.addEventListener('pointerdown', (e) => {
+    sb = null;
+    if (!shown || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = phone.getBoundingClientRect(); if (e.clientX - r.left > 30) return;
+    if (sbSkip(top().p)) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,.g48,canvas')) return;
+    sb = { x: e.clientX, y: e.clientY, t: Date.now(), on: false };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!sb) return; const dx = e.clientX - sb.x, dy = e.clientY - sb.y;
+    if (!sb.on) { if (dx > 24 && dx > Math.abs(dy) * 1.4) { sb.on = true; lpStop(); } return; }
+    lpStop();
+  });
+  root.addEventListener('pointerup', (e) => {
+    if (!sb) return; const g = sb; sb = null; if (!g.on) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (dx < 64 || Math.abs(dy) > dx * 0.8 || Date.now() - g.t > 900) return;
+    moved = true; setTimeout(() => { moved = false; }, 60);
+    if (sheet) { sheet = null; render(); return; }
+    if (panel) { panel = ''; render(); return; }
+    A.back();
+  });
+  root.addEventListener('pointercancel', () => { sb = null; });
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName === 'TEXTAREA') return;
     const m = { ci: 'send', cmi: 'cmt', mq: 'msearch', cli: 'csay', shq: 'shopgo', csq: 'csgo' }[e.target.id];
@@ -3948,7 +4004,7 @@ ${S.inlineStrong ? '' : `大多数回复不需要任何手机内容,照常写正
     try { scanInline(); } catch (e) { err = String((e && e.stack) || e).slice(0, 240); }
     const rows = doc.querySelectorAll('#chat .mp-r, #chat .mp-c'), r = rows[0], cs = r ? win.getComputedStyle(r) : null, bx = r ? r.getBoundingClientRect() : null;
     const html = last ? last.innerHTML : '';
-    const rep = [WM + '诊断 #49', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
+    const rep = [WM + '诊断 #50', `模式=${isMain() ? '正文气泡' : '小手机'} 气泡=${inlineOn()} API=${!!S.api} 占用=${busy} 正文生成中=${!!doc.body.dataset.generating} 数据=${!!D} 聊天区=${!!doc.getElementById('chat')}`, `楼层=${els.length} 气泡总数=${rows.length}`, `最后一楼: 命中=${(html.match(LINE) || []).length} 已渲染=${last ? last.querySelectorAll('.mp-r,.mp-c').length : 0}`,
       r ? `首个气泡: display=${cs.display} 尺寸=${Math.round(bx.width)}x${Math.round(bx.height)} 透明度=${cs.opacity} ${cs.visibility}` : '页面上没有气泡元素', err ? '错误: ' + err : '无错误',
       `助手接口: 事件=${!!fn('eventOn')} 生成=${!!fn('generateRaw')} 变量=${!!fn('getVariables')} 原生事件=${stEvs.length}`, (() => { try { const j = JSON.stringify(D || {}); return `手机数据=${Math.round(j.length / 1024)}KB 整张存着的图=${(j.match(/"data:image/g) || []).length} 本机图=${(j.match(/"mpimg:/g) || []).length}`; } catch (e) { return '手机数据=?'; } })(), '最后一楼开头: ' + html.slice(0, 240)].join('\n');
     try { win.navigator.clipboard.writeText(rep); } catch (e) { /* */ }
@@ -4401,13 +4457,18 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   window.addEventListener('pagehide', () => { win.clearInterval(lifeIv); win.clearInterval(remIv); focusClose(); });
   setTimeout(() => { try { focusResume(); if (S.wCity) wxFetch(); } catch (e) { console.warn('[小手机] 天气/专注启动出错', e); } }, 1200);
   /* ---------- 更新报告 ---------- */
-  const BUILD = +'49' || 0;
+  const BUILD = +'50' || 0;
   // 有值得告诉玩家的更新时在最前面加一条(v 写当时的 build 号, 显示时用 ver() 换成 V1.0 这种); 弹窗只显示最新的一条;
   // 设置 → 本次更新 里: 最新一条展开, 之前的折叠(带小红点, 点开过就消失), 只保留最近 NEWS_KEEP 条;
   // 再早的只显示 s(20 字以内的一句话), 没写 s 的不显示 —— 一条快掉出最近 10 条时, 给它补一个 s 并可以删掉 items
   const NEWS_KEEP = 10;
   // 只是小修小补、不加条目的版本不会弹窗
   const NEWS = [
+    { v: 50, date: '2026-12-28', items: [
+      '微信/通讯录/发现/我的页面恢复了左上角返回箭头;另外新增手势:从手机屏幕左边缘往右滑 = 返回(iOS 那种滑动手势)——聊天里滑一下回到微信列表,再滑一下回到主屏,微信/通讯录/发现/我 滑一下直接回主屏。扫雷、俄罗斯方块、贪吃蛇和 2048 里不生效',
+      '微信底部的"我"改成了仿微信的个人页:顶部显示我的头像、昵称和微信号,下面是 钱包 / 朋友圈 / 设置 入口(点顶部也能直接进设置)',
+      '修复:我的头像在有些酒馆里显示不出来的问题(换了更稳的读取方式,找不到时还会试着从聊天记录里"我"的消息头像取)',
+    ] },
     { v: 49, date: '2026-12-26', items: [
       '游戏里新增:俄罗斯方块、贪吃蛇、扫雷(不调用 API)。俄罗斯方块和贪吃蛇用屏幕按键、滑动或键盘方向键玩;扫雷可以切"插旗模式",电脑上右键也能插旗',
       '主屏图标可以自己换了:设置 → 外观与美化 → 主屏图标美化,点任意 App 图标,可以上传自己的图片,或者用 emoji / 1~2 个字加个背景色。改完主屏立刻生效,TA 的手机里同名的 App 也会跟着换',
@@ -4582,7 +4643,7 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   /* ---------- 不刷新页面更新 ----------
      发现仓库里有新版本时, 设置里出现"立即更新": 点了以后把当前这一份收掉(复用页面关闭时的清理: 定时器、监听、界面、正文气泡),
      再当场运行新代码。加载器不用改: 顺手把新代码写进加载器的缓存, 下次刷新也是新的 */
-  const STAMP = '0896746be7';
+  const STAMP = 'c2f21f92fd';
   let upd = null, upBusy = false;
   const UP_REPO = 'anngibiera951-debug/yuyu-phone', UP_FILE = 'dist/phone.js';
   const UP_SRC = ['https://raw.githubusercontent.com/' + UP_REPO + '/main/' + UP_FILE].concat(['https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/', 'https://testingcf.jsdelivr.net/', 'https://cdn.jsdmirror.com/'].map((m) => m + 'gh/' + UP_REPO + '@main/' + UP_FILE));
@@ -4692,7 +4753,7 @@ ${done ? `<p class="fqdone2">${fqSt[f.st] || '已处理'}</p>` : `<div class="fq
   doc.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', () => { onUnload(); doc.removeEventListener('visibilitychange', onHide); win.clearInterval(idleIv); win.removeEventListener('beforeunload', onUnload); clearInterval(timer); win.removeEventListener('resize', onResize); if (win.visualViewport) win.visualViewport.removeEventListener('resize', onResize); if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); } try { const un = fn('uninjectPrompts'); un && un(['myphone_sync', 'myphone_inline']); } catch (e) { /* */ } setInj('myphone_sync', ''); setInj('myphone_inline', ''); setInj('myphone_hint', ''); mo.disconnect(); win.clearTimeout(scanT); win.clearInterval(scanIv); stOff(); doc.removeEventListener('error', onImgErr, true); doc.removeEventListener('click', onVo); try { unInline(); } catch (e) { /* */ } istyle.remove(); ustyle2.remove(); host.remove(); });
   boot();
-  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 49) 已加载'); toast(WM + '已加载');
+  console.log('✅ 鱼鱼小手机 V' + ver(BUILD) + ' (build 50) 已加载'); toast(WM + '已加载');
   // 更新报告: 老用户升级后弹一次(手机收起时先提示, 打开手机再弹); 第一次安装的不弹
   if ((S.seenBuild || 0) < NEWS[0].v) {
     if (lsS._ts || srvS) { newsPending = true; if (shown) setTimeout(newsCheck, 900); else toast(`${WM} 已更新到 V${ver(BUILD)},打开小手机看看更新了什么`); }
